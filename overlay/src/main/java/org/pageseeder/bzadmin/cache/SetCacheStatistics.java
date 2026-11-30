@@ -33,7 +33,7 @@ public final class SetCacheStatistics implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     boolean enable = req.parameter("enable").asBoolean().required();
     CacheRequest request = CacheRequest.of(req);
     Lookup<CacheAdminCache> found = request.lookup(CacheCapability.STATISTICS_TOGGLE);

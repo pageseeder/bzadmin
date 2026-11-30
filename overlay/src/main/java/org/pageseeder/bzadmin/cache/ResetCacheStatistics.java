@@ -32,7 +32,7 @@ public final class ResetCacheStatistics implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     CacheRequest request = CacheRequest.of(req);
     Lookup<CacheAdminCache> found = request.lookup(CacheCapability.STATISTICS_RESET);
     @Nullable CacheProblem problem = found.problem();

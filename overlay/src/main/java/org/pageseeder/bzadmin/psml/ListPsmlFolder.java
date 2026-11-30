@@ -50,7 +50,7 @@ public final class ListPsmlFolder implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     String name = PsmlResponses.rootName(req);
     String path = req.parameter("path").asString().defaultValue("/");
     int offset = req.parameter(OFFSET).asInt().clamp(0, Integer.MAX_VALUE).defaultValue(0);

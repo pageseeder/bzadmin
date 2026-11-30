@@ -18,6 +18,7 @@ import org.pageseeder.berlioz.output.OutputWriter.ContextOption;
 import org.pageseeder.berlioz.output.OutputWriter;
 import org.pageseeder.berlioz.xslt.XsltCacheMode;
 import org.pageseeder.berlioz.xslt.XsltProcessorInfo;
+import org.pageseeder.bzadmin.access.AccessCeiling;
 import org.pageseeder.bzadmin.access.AdminFilter;
 import org.pageseeder.bzadmin.access.AdminGuard;
 import org.pageseeder.bzadmin.access.AdminPermission;
@@ -40,7 +41,7 @@ import org.pageseeder.bzadmin.log.LoggingBackends;
  *   <component name="container" product="jetty/10.0.26" servlet-api="4.0"/>
  *   <logging backend="logback" recent-events="true" log-files="backend" configuration="writing"/>
  *   <cache-provider id="ehcache2" label="EHCache 2.11.0.3.31" managers="2"/>
- *   <access roles="true" fallback-login="false"/>
+ *   <access roles="true" fallback-login="false" ceiling="operate" ceiling-source="default" permission="operate"/>
  *   <status services="ready" configuration="ready" properties="12" xslt-cache="manual"/>
  * </application-summary>
  * }</pre>
@@ -68,7 +69,7 @@ import org.pageseeder.bzadmin.log.LoggingBackends;
  * "cacheProviders": [{"id": "ehcache2", ...}], "access": {...}, "status": {...}}} (names in camel case).
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.2
  */
 public final class GetApplicationSummary implements Generator {
 
@@ -83,7 +84,7 @@ public final class GetApplicationSummary implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     out.startObject("application-summary");
     out.field("mode", GlobalSettings.getMode());
     out.startArray("components", ContextOption.JSON_ONLY);
@@ -95,7 +96,7 @@ public final class GetApplicationSummary implements Generator {
     out.endArray();
     logging(out);
     caches(out);
-    access(out);
+    access(req, out);
     status(out);
     out.endObject();
     return Response.ok();
@@ -171,10 +172,16 @@ public final class GetApplicationSummary implements Generator {
     out.endArray();
   }
 
-  private static void access(OutputWriter out) {
+  private static void access(Request req, OutputWriter out) {
     out.startObject("access");
     out.field("roles", isSet(AdminFilter.ROLE_VIEW) || isSet(AdminFilter.ROLE_OPERATE));
     out.field("fallback-login", isSet(AdminFilter.USERNAME));
+    AccessCeiling.Setting ceiling = AccessCeiling.current();
+    if (ceiling != null) {
+      out.field("ceiling", ceiling.ceiling().value());
+      out.field("ceiling-source", ceiling.source().value());
+    }
+    out.field("permission", AdminGuard.allows(req, AdminPermission.OPERATE) ? "operate" : "view");
     out.endObject();
   }
 

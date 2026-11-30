@@ -81,7 +81,7 @@ public final class GetLogEntries implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     int lines = req.parameter("lines").asInt().clamp(1, MAX_LINES).defaultValue(DEFAULT_LINES);
     @Nullable String id = req.getParameter("id");
     @Nullable String name = id == null ? req.getParameter("name") : null;

@@ -46,7 +46,7 @@ public final class ListThreads implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     ThreadMXBean bean = ManagementFactory.getThreadMXBean();
     Map<Thread, StackTraceElement[]> stacks = Thread.getAllStackTraces();
     List<Thread> threads = new ArrayList<>(stacks.keySet());

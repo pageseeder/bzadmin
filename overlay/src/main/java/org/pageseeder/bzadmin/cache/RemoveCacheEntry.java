@@ -36,7 +36,7 @@ public final class RemoveCacheEntry implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     CacheRequest request = CacheRequest.of(req);
     @Nullable String text = req.parameter("key").asString().optional();
     String type = req.parameter("key-type").asString().defaultValue(CacheKey.Type.STRING.toString());

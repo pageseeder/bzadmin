@@ -7,6 +7,7 @@
 
 import { clearFlash, dim, flash } from './dom.js';
 import { RELOAD_HEADER, reloadScopes } from './reload.js';
+import { refusalMessage } from './refusal.js';
 
 /**
  * Fetch a URL with the same defaults as jQuery for same-origin requests.
@@ -14,14 +15,20 @@ import { RELOAD_HEADER, reloadScopes } from './reload.js';
  * @param {string} url
  * @param {RequestInit} [init]
  * @returns {Promise<Response>}
- * @throws {Error} when the response status is not 2xx; the error has a `status` property
+ * @throws {Error} when the response status is not 2xx; the error has a `status` property, and the
+ *   message of the admin filter when it refused the request (403)
  */
 export async function request(url, init = {}) {
   const headers = new Headers(init.headers);
   headers.set('X-Requested-With', 'XMLHttpRequest');
   const response = await fetch(url, { credentials: 'same-origin', ...init, headers });
   if (!response.ok) {
-    const error = new Error(`${init.method ?? 'GET'} ${url} failed: ${response.status} ${response.statusText}`);
+    // The admin filter explains a refusal, such as operations disabled by its configuration
+    const reason =
+      response.status === 403 ? refusalMessage(response.headers.get('Content-Type'), await response.text()) : null;
+    const error = new Error(
+      reason ?? `${init.method ?? 'GET'} ${url} failed: ${response.status} ${response.statusText}`
+    );
     error.status = response.status;
     throw error;
   }

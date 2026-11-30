@@ -37,7 +37,7 @@ public final class GetCacheInfo implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     CacheRequest request = CacheRequest.of(req);
     Lookup<CacheAdminCache> found = request.lookup(null);
     @Nullable CacheProblem problem = found.problem();

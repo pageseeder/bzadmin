@@ -329,6 +329,9 @@
 </xsl:template>
 
 <!-- Why a Berlioz control button is disabled -->
+<xsl:template match="berlioz-control[@authorized != 'true'][@ceiling]" mode="bzadmin-control-disabled" priority="2">
+  Operations are disabled by the configuration (berlioz.admin.access=<xsl:value-of select="@ceiling"/>)
+</xsl:template>
 <xsl:template match="berlioz-control[@authorized != 'true']" mode="bzadmin-control-disabled">
   Requires the permission to operate Berlioz administration
 </xsl:template>

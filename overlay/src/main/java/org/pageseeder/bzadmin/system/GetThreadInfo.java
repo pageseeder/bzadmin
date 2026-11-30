@@ -47,7 +47,7 @@ public final class GetThreadInfo implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     Long id = req.parameter("id").asLong().inRange(1L, Long.MAX_VALUE).optional();
     if (id == null) return noThread(out, null, "invalid-id", ContentStatus.BAD_REQUEST);
     ThreadMXBean bean = ManagementFactory.getThreadMXBean();

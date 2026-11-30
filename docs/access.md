@@ -215,6 +215,34 @@ The account has `OPERATE`, with no read-only access, and the audit log cannot te
 logout: the browser sends the credentials with each request until it is closed. For several users, or read-only
 users, use [container authentication](#b-container-authentication-and-roles), which can apply to `/bzadmin` only.
 
+## 3. Limit access by mode (optional)
+
+The global property `berlioz.admin.access` caps the access granted in sections 1 and 2, so a mode can be
+read-only or closed without changing `web.xml` or the host's authentication. Set it in the mode's
+configuration (`config-<mode>.xml`):
+
+```xml
+<berlioz>
+  <admin access="view"/>
+</berlioz>
+```
+
+| Value | Effect |
+| --- | --- |
+| `operate` (default) | The permissions the host grants apply. |
+| `view` | Pages work for users the host lets view; every operation is refused with 403, even for a user with `OPERATE`. Disabled buttons give the setting as the reason. |
+| `off` | Every admin request that reaches `AdminFilter` gets the container's 404, before the fallback login asks for credentials. |
+
+It never grants a permission, and it applies from the next request after a configuration reload. Any other
+value, including an empty one, is `off`, with a warning in the log: check the value if the admin pages
+disappear. Application Overview shows the ceiling in effect and whether it was set.
+
+The ceiling applies within Berlioz Admin only. Authentication that answers before `AdminFilter`, such as a
+container security constraint, still answers first, with its 401 or 403: to answer 404 to everyone, block
+`/bzadmin` at the proxy or before the authentication. Host services and Berlioz control parameters on other
+URLs (`berlioz.control.key`, `berlioz.control.network`) are not affected. Recent log capture and the audit log
+continue; operations refused by the ceiling are recorded.
+
 ## Proxies and context paths
 
 - **TLS-terminating proxy.** The container must apply the forwarded headers (Jetty's
@@ -293,6 +321,7 @@ login, with the method, the path (no query or parameter value), the user and the
 ```
 INFO  org.pageseeder.bzadmin.audit - POST /bzadmin/api/cache/clear.xml user=admin status=200
 WARN  org.pageseeder.bzadmin.audit - POST /bzadmin/api/cache/clear.xml user=viewer status=403
+WARN  org.pageseeder.bzadmin.audit - POST /bzadmin/api/cache/clear.xml user=- status=404
 WARN  org.pageseeder.bzadmin.audit - Login failed: GET /bzadmin/config.html
 ```
 

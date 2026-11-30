@@ -13,23 +13,32 @@ import org.jspecify.annotations.Nullable;
  * the generators that report the deployment ({@link AdminGuard#context}).
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.2
  */
 public final class AdminVerdict {
 
   /** The name of the request attribute holding the verdict. */
   public static final String ATTRIBUTE = "org.pageseeder.bzadmin.access.AdminVerdict";
 
+  private final AdminAccess granted;
+
   private final AdminAccess access;
 
   private final @Nullable ServletContext context;
 
   AdminVerdict(AdminAccess access) {
-    this(access, null);
+    this(access, null, null);
   }
 
-  AdminVerdict(AdminAccess access, @Nullable ServletContext context) {
-    this.access = access;
+  /**
+   * @param granted The access granted by the host.
+   * @param ceiling The ceiling of {@link AccessCeiling#PROPERTY}, {@code null} when it could not be
+   *                read (the guard applies it when the generator runs).
+   * @param context The servlet context of the request.
+   */
+  AdminVerdict(AdminAccess granted, @Nullable AccessCeiling ceiling, @Nullable ServletContext context) {
+    this.granted = granted;
+    this.access = ceiling != null ? ceiling.cap(granted) : granted;
     this.context = context;
   }
 
@@ -41,7 +50,14 @@ public final class AdminVerdict {
   }
 
   /**
-   * @return the access allowed.
+   * @return the access granted by the host, before the ceiling ({@link AccessCeiling}).
+   */
+  AdminAccess granted() {
+    return this.granted;
+  }
+
+  /**
+   * @return the access allowed: the access granted by the host, within the ceiling.
    */
   public AdminAccess access() {
     return this.access;

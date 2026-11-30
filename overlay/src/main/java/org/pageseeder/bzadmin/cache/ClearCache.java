@@ -40,7 +40,7 @@ public final class ClearCache implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     CacheRequest request = CacheRequest.of(req);
     if (request.isEmpty()) return clearAll(out);
     Lookup<CacheAdminCache> found = request.lookup(CacheCapability.CLEAR);

@@ -39,7 +39,7 @@ public abstract class GuardedGenerator implements Generator {
 
   @Override
   public final Response generate(Request req, OutputWriter out) {
-    if (!allows(req)) return AdminGuard.denied(out);
+    if (!allows(req)) return AdminGuard.denied(req, out);
     return this.delegate.generate(req, out);
   }
 

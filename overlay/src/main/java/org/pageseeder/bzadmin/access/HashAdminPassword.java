@@ -44,7 +44,7 @@ public final class HashAdminPassword implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     @Nullable String password = req.getParameter("password");
     @Nullable String confirm = req.getParameter("confirm");
     String problem = problem(password, confirm);

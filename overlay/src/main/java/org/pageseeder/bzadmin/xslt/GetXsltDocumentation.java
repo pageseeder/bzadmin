@@ -48,7 +48,7 @@ public final class GetXsltDocumentation implements XmlGenerator {
 
   @Override
   public Response generate(Request req, XmlWriter xml) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied();
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req);
     String path = req.parameter("path").asString().required();
     XsltStylesheet stylesheet = XsltStylesheet.locate(req.getEnvironment(), path);
     XsltDocumenter documenter = new XsltDocumenter(stylesheet.folder, stylesheet.loader);

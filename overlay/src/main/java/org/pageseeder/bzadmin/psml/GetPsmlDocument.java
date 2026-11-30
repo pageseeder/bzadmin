@@ -41,7 +41,7 @@ public final class GetPsmlDocument implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     String name = PsmlResponses.rootName(req);
     String path = req.parameter("path").asString().required();
     PsmlRoot root = PsmlResponses.root(req);

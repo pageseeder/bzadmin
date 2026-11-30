@@ -13,6 +13,7 @@ import org.pageseeder.berlioz.content.Response;
 import org.pageseeder.berlioz.content.ServiceLoader;
 import org.pageseeder.berlioz.output.OutputWriter;
 import org.pageseeder.berlioz.xslt.XsltCacheMode;
+import org.pageseeder.bzadmin.access.AccessCeiling;
 import org.pageseeder.bzadmin.access.AdminGuard;
 import org.pageseeder.bzadmin.access.AdminPermission;
 
@@ -31,7 +32,8 @@ import org.pageseeder.bzadmin.access.AdminPermission;
  *
  * <p>{@link org.pageseeder.bzadmin.access.AdminFilter} authorises the control parameter of a POST
  * to its admin service for users with {@link AdminPermission#OPERATE}, and rejects control
- * parameters otherwise: {@code authorized} is whether the user has that permission. In the
+ * parameters otherwise: {@code authorized} is whether the user has that permission, and
+ * {@code ceiling} the ceiling ({@link AccessCeiling}) that removed it from the access granted. In the
  * response to such a POST, {@code authorized="true"} means that Berlioz applied the parameter
  * before the service ran. The control services of the internal API ({@code /bzadmin/api/}) are
  * direct services of this generator alone, so its response includes the load status.
@@ -42,7 +44,7 @@ import org.pageseeder.bzadmin.access.AdminPermission;
  * }</pre>
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.2
  */
 public final class GetBerliozControl implements Generator {
 
@@ -51,10 +53,12 @@ public final class GetBerliozControl implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     boolean authorized = AdminGuard.allows(req, AdminPermission.OPERATE);
     out.startObject("berlioz-control");
     out.field("authorized", authorized);
+    AccessCeiling ceiling = AdminGuard.limiting(req, AdminPermission.OPERATE);
+    if (ceiling != null) out.field("ceiling", ceiling.value());
     out.field("xslt-cache", XsltCacheMode.from(GlobalSettings.get(BerliozOption.XSLT_CACHE)).toString());
     out.field("services", ServiceLoader.getInstance().getLoadStatus());
     out.field("configuration", GlobalSettings.getLoadDiagnostics().status());

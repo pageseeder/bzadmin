@@ -45,7 +45,7 @@ public final class ListCacheEntries implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     CacheRequest request = CacheRequest.of(req);
     int offset = req.parameter("offset").asInt().clamp(0, CacheEntries.MAX_SCAN).defaultValue(0);
     int limit = req.parameter("limit").asInt().clamp(1, CacheEntries.MAX_LIMIT).defaultValue(DEFAULT_LIMIT);

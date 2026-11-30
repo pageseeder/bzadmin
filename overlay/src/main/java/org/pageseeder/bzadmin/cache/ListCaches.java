@@ -19,7 +19,7 @@ public final class ListCaches implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     CacheOutput.providers(CacheRegistry.global(), out);
     return Response.ok();
   }

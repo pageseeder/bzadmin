@@ -34,7 +34,7 @@ public final class ListXsltFiles implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     Path folder = req.getEnvironment().getPrivateFile("xslt").toPath().toAbsolutePath().normalize();
     Folder root = new Folder("xslt");
     ClassLoader loader = StylesheetLocation.resolveApplicationClassLoader();

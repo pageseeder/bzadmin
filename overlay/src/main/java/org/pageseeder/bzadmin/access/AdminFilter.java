@@ -60,14 +60,19 @@ import org.slf4j.LoggerFactory;
  *     {@code Retry-After}, without checking its credentials.</li>
  * </ol>
  *
+ * <p>The global property {@value AccessCeiling#PROPERTY} caps that access ({@link AccessCeiling}).
+ *
  * <p>For each request, in order:
  * <ol>
+ *   <li>with the ceiling {@code off}, the request is answered with the container's 404
+ *     ({@code sendError}), before any login;</li>
  *   <li>without any permission, the request is denied: 401 with a BASIC challenge when the
  *     fallback login applies, 403 otherwise;</li>
  *   <li>a method other than GET and HEAD is an operation: it requires {@link AdminPermission#OPERATE}
  *     (403 otherwise) and must come from a page of the same origin (403 otherwise): header
  *     {@code X-Requested-With: XMLHttpRequest}, and {@code Sec-Fetch-Site: same-origin} or, without
- *     that header, a same-origin {@code Origin} when present;</li>
+ *     that header, a same-origin {@code Origin} when present; with the ceiling {@code view}, it is
+ *     refused (403) after the permission check;</li>
  *   <li>a request with a Berlioz control parameter is rejected with 400, unless it is a POST to an
  *     admin service with only {@code berlioz-reload}, once, for the scopes of that service
  *     ({@link #CONTROL_SERVICES}), which is then authorised to use it
@@ -77,7 +82,8 @@ import org.slf4j.LoggerFactory;
  *   <li>a GET or HEAD request for the root of the admin services ({@code /bzadmin} or
  *     {@code /bzadmin/}, {@code /html/bzadmin} or {@code /html/bzadmin/} by prefix) is redirected
  *     (302) to the Application page;</li>
- *   <li>the filter sets an {@link AdminVerdict} as request attribute.</li>
+ *   <li>the filter sets an {@link AdminVerdict} as request attribute, with the access within the
+ *     ceiling.</li>
  * </ol>
  * A request denied or rejected does not reach Berlioz. Every response has
  * {@code Cache-Control: no-store} and the content security policy {@link #CSP}, added to the
@@ -91,7 +97,7 @@ import org.slf4j.LoggerFactory;
  * it starts when the filter is initialised and stops when it is destroyed.
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.2
  */
 public final class AdminFilter implements Filter {
 
@@ -135,6 +141,10 @@ public final class AdminFilter implements Filter {
 
   /** The message of an operation that does not come from a page of the same origin. */
   public static final String CROSS_SITE = "Berlioz administration operations are only accepted from its own pages.";
+
+  /** The message of an operation refused by the ceiling {@code view} ({@link AccessCeiling}). */
+  public static final String OPERATIONS_DISABLED =
+      "Berlioz administration operations are disabled by its configuration (" + AccessCeiling.PROPERTY + "=view).";
 
   /** The message of a request with a Berlioz control parameter outside its admin service. */
   public static final String CONTROL_REJECTED = "Berlioz control parameters are not accepted on this request.";
@@ -238,10 +248,17 @@ public final class AdminFilter implements Filter {
     // Never keep the verdict of an earlier dispatch of the request
     req.removeAttribute(AdminVerdict.ATTRIBUTE);
     boolean operation = !("GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod()));
+    AccessCeiling.Setting setting = AccessCeiling.current();
+    // Not read before Berlioz is set up: the guard applies it when the generator runs
+    AccessCeiling ceiling = setting != null ? setting.ceiling() : null;
+    if (ceiling == AccessCeiling.OFF) {
+      notFound(req, res, operation);
+      return;
+    }
     AdminAccess access = authenticate(req, res, operation);
-    if (access == null || !isAccepted(req, res, access, operation)) return;
+    if (access == null || !isAccepted(req, res, access, ceiling, operation)) return;
     if (!operation && redirectsHome(req, res)) return;
-    req.setAttribute(AdminVerdict.ATTRIBUTE, new AdminVerdict(access, req.getServletContext()));
+    req.setAttribute(AdminVerdict.ATTRIBUTE, new AdminVerdict(access, ceiling, req.getServletContext()));
     if (!operation) {
       chain.doFilter(req, res);
       return;
@@ -308,9 +325,13 @@ public final class AdminFilter implements Filter {
    * @return whether the request is accepted.
    */
   private boolean isAccepted(HttpServletRequest req, HttpServletResponse res, AdminAccess access,
-      boolean operation) throws IOException {
+      @Nullable AccessCeiling ceiling, boolean operation) throws IOException {
     if (operation && !access.has(AdminPermission.OPERATE)) {
       refuse(req, res, access, HttpServletResponse.SC_FORBIDDEN, DENIED, true);
+      return false;
+    }
+    if (operation && ceiling != null && !ceiling.permits(AdminPermission.OPERATE)) {
+      refuse(req, res, access, HttpServletResponse.SC_FORBIDDEN, OPERATIONS_DISABLED, true);
       return false;
     }
     if (operation && !isSameOrigin(req)) {
@@ -327,6 +348,18 @@ public final class AdminFilter implements Filter {
     }
     req.setAttribute(ControlAuthorization.CONTROL_AUTHORIZED_ATTRIBUTE, Boolean.TRUE);
     return true;
+  }
+
+  /**
+   * Answers a request with the ceiling {@code off}: the container's 404, as for a URL that does not
+   * exist, so the host's error page applies. An operation is recorded, without user.
+   */
+  private static void notFound(HttpServletRequest req, HttpServletResponse res, boolean operation) throws IOException {
+    if (!res.isCommitted()) {
+      res.resetBuffer();
+      res.sendError(HttpServletResponse.SC_NOT_FOUND);
+    }
+    if (operation) audit(req, null, HttpServletResponse.SC_NOT_FOUND);
   }
 
   /**

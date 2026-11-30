@@ -564,7 +564,7 @@
           </xsl:when>
           <xsl:otherwise>
             <button type="submit" class="button hollow" disabled="disabled" aria-describedby="password-hash-disabled">Make the hash</button>
-            <br/><small id="password-hash-disabled">Requires the permission to operate Berlioz administration</small>
+            <br/><small id="password-hash-disabled"><xsl:apply-templates select="../content[@name='berlioz-control']/berlioz-control" mode="bzadmin-control-disabled"/></small>
           </xsl:otherwise>
         </xsl:choose>
       </p>

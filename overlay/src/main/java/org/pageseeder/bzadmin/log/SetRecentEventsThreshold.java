@@ -35,7 +35,7 @@ public final class SetRecentEventsThreshold implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     EventLevel threshold = req.parameter("threshold").asEnum(EventLevel.class).required();
     return set(LoggingBackends.current(), threshold, out);
   }

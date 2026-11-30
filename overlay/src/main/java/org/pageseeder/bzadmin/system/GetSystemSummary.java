@@ -61,7 +61,7 @@ public final class GetSystemSummary implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     OperatingSystemMXBean os = ManagementFactory.getOperatingSystemMXBean();
     out.startObject("system-summary");
     out.field("processors", os.getAvailableProcessors());

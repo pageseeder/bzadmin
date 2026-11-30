@@ -39,7 +39,7 @@ public final class ListLogFiles implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     LogFiles logs = LogFiles.fromSettings();
     List<LogSource> sources = logs.list();
     out.startObject("log-files");

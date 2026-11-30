@@ -76,7 +76,7 @@ public final class GetRedirectFilters implements Generator {
 
   @Override
   public Response generate(Request req, OutputWriter out) {
-    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(out);
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     out.startObject("redirect-filters");
     @Nullable ServletContext context = AdminGuard.context(req);
     if (context == null) {

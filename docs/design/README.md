@@ -5,7 +5,7 @@ These documents explain current behavior, integration contracts and design ratio
 | Feature | Design | Main evidence |
 | --- | --- | --- |
 | Packaging, provider ownership and compatibility | [Build contract](build-contract.md) | Dependency-boundary and staged-artifact tests |
-| Access and operations | [Access design](access.md), [host integration guide](../access.md) | AccessPolicyTest, OperationDispatchTest, DirectInvocationTest |
+| Access and operations | [Access design](access.md), [host integration guide](../access.md) | AccessPolicyTest, OperationDispatchTest, DirectInvocationTest, AccessCeilingTest |
 | Configuration and services | [Metadata contract](metadata-contract.md) | BerliozMetadataTest, ConfigReloadTest, ServiceReloadTest |
 | Cache administration | [Cache contract](cache-contract.md) | CacheAdminTest and isolated provider tests in `overlay/src/cacheTest` |
 | PSML files | [Repository and browsing](psml.md) | PsmlFilesTest and repository unit tests |

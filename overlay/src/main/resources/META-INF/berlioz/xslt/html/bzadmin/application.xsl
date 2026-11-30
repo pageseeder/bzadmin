@@ -181,6 +181,21 @@
             <xsl:otherwise>No cache provider detected.</xsl:otherwise>
           </xsl:choose>
         </td></tr>
+      <xsl:for-each select="access[@ceiling]">
+        <tr><th scope="row">Access ceiling</th><td>
+          <p><code><xsl:value-of select="@ceiling"/></code>
+            <xsl:choose>
+              <xsl:when test="@ceiling-source = 'default'">, the default: <code>berlioz.admin.access</code> is not set.</xsl:when>
+              <xsl:otherwise>, from <code>berlioz.admin.access</code>.</xsl:otherwise>
+            </xsl:choose>
+            <xsl:choose>
+              <xsl:when test="@ceiling = 'view'"> Operations are disabled, whatever the permissions the application grants.</xsl:when>
+              <xsl:otherwise> The permissions the application grants apply.</xsl:otherwise>
+            </xsl:choose>
+          </p>
+          <p class="muted">This request can <xsl:value-of select="if (@permission = 'operate') then 'view and operate' else 'view only'"/>.</p>
+        </td></tr>
+      </xsl:for-each>
       <xsl:for-each select="access">
         <tr><th scope="row">Access</th><td><details class="application-access"><summary>Access configuration</summary>
           <p>Host access attribute<xsl:if test="@roles = 'true'">, container roles</xsl:if><xsl:if test="@fallback-login = 'true'">, fallback login</xsl:if>.</p>
