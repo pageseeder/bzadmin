@@ -222,6 +222,21 @@ the request and the service, failing closed when it denies or fails.
 - **Efficient:** one check per request instead of one per generator.
 - **Removes:** the guard delegates, and the class names shown through them.
 
+### Request parameters in error output
+
+Berlioz lists every request parameter in the header of its XML output (`header/http-parameters`), also
+when it renders an error page. On Tomcat, the error dispatch of a response the container sent itself, such
+as the 401 challenge of container authentication, carries the parameters of the original POST, so a
+password posted to an admin operation without credentials comes back in the `.xml` or `.src` error page.
+Berlioz already redacts the request parameters of its error details (`Redaction`), but not this header.
+Berlioz could leave out the parameters of the request body from the header while an error is rendered
+(`javax.servlet.error.status_code` set), as it already ignores reload scopes then, or redact
+`http-parameters` with `Redaction.redact(name, value)`, as it does the error details.
+
+- **Secure:** values posted to any service, not only bzadmin's, stay out of error pages and of the header.
+- **Removes:** the Tomcat exception in `AccessPolicyTest.assertChallenged` and the [known limitation of
+  0.14.2](../release/0.14.2.md#known-limitations).
+
 ## Rejected
 
 Proposed and declined on 2026-11-11. The overlay keeps the code named in each item.

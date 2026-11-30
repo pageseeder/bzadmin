@@ -118,6 +118,9 @@ final class AccessPolicyTest {
 
   private static final String[] CONTROL_KEY = {"Authorization", "Berlioz fixture-secret-control-key"};
 
+  /** The password that the tests post to the hash operation, which Tomcat's error page echoes. */
+  private static final String POSTED_SECRET = "fixture-secret-hash";
+
   /**
    * No admin data: not the global configuration (its property {@code fixture.colour}), the Berlioz
    * options or the admin page.
@@ -186,12 +189,21 @@ final class AccessPolicyTest {
    *
    * <p>For a POST, the container's error page (Berlioz's {@code ErrorHandlerServlet}, whose error
    * service only allows GET and HEAD) replaces the container's response without its challenge.
+   *
+   * <p>On Tomcat, that error page also receives the parameters posted, which Berlioz lists in the
+   * header of its XML output, so the client gets back the values it sent (known limitation in the
+   * release notes): the only secret allowed in the body is the one the test posts,
+   * {@value #POSTED_SECRET}.
    */
   private static void assertChallenged(HttpResponse<String> response, boolean byFilter, String label) {
     assertEquals(401, response.statusCode(), label);
     assertTrue(response.headers().firstValue("ETag").isEmpty(), "No ETag: " + label);
     assertFalse(response.body().contains("page-bzadmin"), label);
-    assertFalse(response.body().contains("fixture-secret"), label);
+    String body = response.body();
+    if (!byFilter && Container.tomcat() && "POST".equals(response.request().method())) {
+      body = body.replace(POSTED_SECRET, "");
+    }
+    assertFalse(body.contains("fixture-secret"), label);
     List<String> challenges = response.headers().allValues("WWW-Authenticate");
     if (byFilter) {
       assertEquals(List.of("Basic realm=\"Berlioz administration\", charset=\"UTF-8\""), challenges, label);
