@@ -64,6 +64,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>For each request, in order:
  * <ol>
+ *   <li>without a character encoding, the request is read as UTF-8, the encoding of the admin pages
+ *     and of their forms;</li>
  *   <li>with the ceiling {@code off}, the request is answered with the container's 404
  *     ({@code sendError}), before any login;</li>
  *   <li>without any permission, the request is denied: 401 with a BASIC challenge when the
@@ -247,6 +249,9 @@ public final class AdminFilter implements Filter {
     HttpServletResponse res = new AdminResponse((HttpServletResponse) response);
     // Never keep the verdict of an earlier dispatch of the request
     req.removeAttribute(AdminVerdict.ATTRIBUTE);
+    // The admin pages are UTF-8, so are their forms: without this, Tomcat decodes them as ISO-8859-1
+    // (no effect once the parameters have been read, as in a forward)
+    if (req.getCharacterEncoding() == null) req.setCharacterEncoding(StandardCharsets.UTF_8.name());
     boolean operation = !("GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod()));
     AccessCeiling.Setting setting = AccessCeiling.current();
     // Not read before Berlioz is set up: the guard applies it when the generator runs
