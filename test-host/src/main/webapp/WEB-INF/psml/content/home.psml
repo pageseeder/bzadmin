@@ -9,7 +9,7 @@
     <fragment id="intro">
       <heading level="1">Berlioz Admin development application</heading>
       <para>This is a small Berlioz application used to develop and try
-        <link href="/bzadmin/config.html">Berlioz Admin</link>, the admin overlay deployed with a Berlioz
+        <link href="/bzadmin">Berlioz Admin</link>, the admin overlay deployed with a Berlioz
         application at <monospace>/bzadmin/*</monospace>. It plays the part of the host: it is not distributed,
         and everything here only exists to give the admin pages something to show.</para>
     </fragment>
