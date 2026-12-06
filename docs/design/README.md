@@ -14,5 +14,6 @@ These documents explain current behavior, integration contracts and design ratio
 | Logging configuration | [Logging configuration](logging-configuration.md) | LogbackInspectionTest, LoggingConfigurationOutputTest, LogsXsltTest, LoggingConfigurationTest and NoLogbackHostTest |
 | XSLT | [Resources and documentation](xslt.md), [resolver decision](xslt-resolution-decision.md) | XsltDocumentationTest and resolver/documenter tests |
 | Application and system | [Diagnostics](diagnostics.md), [output schemas](metadata-contract.md) | DiagnosticsTest and frontend sampling tests |
+| Security view | [Security view](security.md), [guide](../guides/security.md) | SecurityChecksTest and SecurityReviewTest |
 
 What Berlioz could fix or expose to replace overlay workarounds: [proposals for Berlioz](berlioz-proposals.md).

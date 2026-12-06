@@ -32,7 +32,7 @@ import org.pageseeder.bzadmin.berlioz.BerliozMappings;
  * reports its own start. A check never prevents the application from starting.
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.2
  */
 public final class InstallationCheck implements ServletContainerInitializer {
 
@@ -96,14 +96,68 @@ public final class InstallationCheck implements ServletContainerInitializer {
    * @return the problems with the URLs covered by the admin filter.
    */
   static List<String> filterProblems(Set<String> mappings, Collection<String> patterns) {
+    return uncoveredRoots(mappings, patterns).stream()
+        .map(path -> "AdminFilter is not mapped to " + path + "*, so these admin services are denied." + SEE_ACCESS)
+        .collect(Collectors.toList());
+  }
+
+  /**
+   * @param mappings The URL patterns of the servlets.
+   * @param patterns The URL patterns of the admin filter.
+   * @return the roots of the admin services ({@code /bzadmin/}, {@code /html/bzadmin/},
+   *   {@code /xml/bzadmin/}) that Berlioz serves and the patterns do not cover.
+   */
+  static List<String> uncoveredRoots(Set<String> mappings, Collection<String> patterns) {
     List<String> paths = new ArrayList<>();
     if (mappings.contains(HTML_EXTENSION) || mappings.contains(XML_EXTENSION)) paths.add("/bzadmin/");
     if (mappings.contains(HTML_PREFIX)) paths.add("/html/bzadmin/");
     if (mappings.contains(XML_PREFIX)) paths.add("/xml/bzadmin/");
     return paths.stream()
         .filter(path -> patterns.stream().noneMatch(pattern -> covers(pattern, path)))
-        .map(path -> "AdminFilter is not mapped to " + path + "*, so these admin services are denied." + SEE_ACCESS)
         .collect(Collectors.toList());
+  }
+
+  /**
+   * What the Security view reports of the installation: the same rules as the warnings at startup.
+   *
+   * @param context The servlet context.
+   * @return the problems with the servlet mappings that prevent the admin pages from running.
+   */
+  public static List<String> servletProblems(ServletContext context) {
+    return servletProblems(BerliozMappings.of(context));
+  }
+
+  /**
+   * @param context The servlet context.
+   * @return whether the web application declares {@link AdminFilter}.
+   */
+  public static boolean isFilterDeclared(ServletContext context) {
+    return context.getFilterRegistrations().values().stream()
+        .anyMatch(filter -> AdminFilter.class.getName().equals(filter.getClassName()));
+  }
+
+  /**
+   * @param context The servlet context.
+   * @return whether a declaration of {@link AdminFilter} is mapped to servlets by name, so it covers
+   *   what they serve.
+   */
+  public static boolean isMappedByServletName(ServletContext context) {
+    return context.getFilterRegistrations().values().stream()
+        .filter(filter -> AdminFilter.class.getName().equals(filter.getClassName()))
+        .anyMatch(filter -> !filter.getServletNameMappings().isEmpty());
+  }
+
+  /**
+   * @param context The servlet context.
+   * @return the roots of the admin services that Berlioz serves and no URL pattern of a declaration
+   *   of {@link AdminFilter} covers.
+   */
+  public static List<String> uncoveredRoots(ServletContext context) {
+    List<String> patterns = new ArrayList<>();
+    for (FilterRegistration filter : context.getFilterRegistrations().values()) {
+      if (AdminFilter.class.getName().equals(filter.getClassName())) patterns.addAll(filter.getUrlPatternMappings());
+    }
+    return uncoveredRoots(BerliozMappings.of(context), patterns);
   }
 
   private static String missingXml(String html, String xml) {
@@ -118,11 +172,6 @@ public final class InstallationCheck implements ServletContainerInitializer {
     if (context.getAttribute(CHECKED) != null) return;
     context.setAttribute(CHECKED, Boolean.TRUE);
     servletProblems(BerliozMappings.of(context)).forEach(InstallationCheck::warn);
-  }
-
-  private static boolean isFilterDeclared(ServletContext context) {
-    return context.getFilterRegistrations().values().stream()
-        .anyMatch(filter -> AdminFilter.class.getName().equals(filter.getClassName()));
   }
 
   @SuppressWarnings("java:S106") // Logging is not configured yet and the host may have no backend

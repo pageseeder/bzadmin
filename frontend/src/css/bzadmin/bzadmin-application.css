@@ -154,3 +154,38 @@
     }
   }
 }
+
+/* Security view: each check with its result; Verify is outlined, so no result reads as a pass */
+.security-review {
+  .tag.verify {
+    background-color: transparent;
+    border-color: var(--text-muted);
+    color: var(--text);
+  }
+
+  .security-results {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  .security-checks {
+    /* The name of the check and its info button on one line */
+    tbody th {
+      white-space: nowrap;
+    }
+
+    td p {
+      margin: 0 0 var(--space-2);
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+  }
+}

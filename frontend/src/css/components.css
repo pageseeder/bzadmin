@@ -116,7 +116,8 @@
     background: var(--surface-raised);
   }
 
-  th {
+  /* The column headers only: row headers (`<th scope="row">`) keep the text colour of the rows */
+  thead th {
     background: var(--darker-primary);
     color: var(--text-on-color);
     border: 0 none;

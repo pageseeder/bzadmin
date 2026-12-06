@@ -155,6 +155,8 @@
       <parameter name="reset" value="false"/>
     </generator>
     <generator class="org.pageseeder.bzadmin.guard.berlioz.system.ListLibraries"     name="libraries"   target="main"/>
+    <!-- The Security view: settings and servlet context only, no secret or configured value -->
+    <generator class="org.pageseeder.bzadmin.application.GetSecurityReview"           name="security"    target="main"/>
   </service>
 
   <service id="bzadmin-application-statistics" method="get">

@@ -7,6 +7,7 @@ These are Berlioz global properties, usually set in `config-<mode>.xml`. The hos
 | `berlioz.admin.role.view` | Comma-separated container roles granting `VIEW` | No roles grant access |
 | `berlioz.admin.role.operate` | Comma-separated container roles granting `OPERATE`, including `VIEW` | No roles grant access |
 | `berlioz.admin.access` | Ceiling on the access the host grants: `operate`, `view` (no operation) or `off` (404); any other value is `off` | `operate` |
+| `berlioz.admin.environment` | Hint for the [Security view](../guides/security.md): `development` or `production`; changes no permission or operation | No hint: no environment-specific attention |
 | `berlioz.admin.username` | Fallback BASIC login user | No default account |
 | `berlioz.admin.password` | Fallback password; use a generated PBKDF2 hash for deployed hosts | No default password |
 | `berlioz.admin.logs` | Comma-separated log files/directories relative to the data folder | Discover logback file appenders when available |

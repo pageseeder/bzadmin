@@ -10,13 +10,13 @@
 <!--
   Returns the view of the application selected by the 'view' parameter: 'overview' (the default),
   'performance' and 'status-codes' (the generator statistics; 'statistics' for 'performance', the
-  name of the view before it was split), or 'libraries'
+  name of the view before it was split), 'libraries' or 'security'
 -->
 <xsl:function name="f:application-view" as="xs:string">
   <xsl:param name="root" as="node()"/>
   <xsl:variable name="view" select="string($root/root/header/http-parameters/parameter[@name = 'view'][1])"/>
   <xsl:sequence select="if ($view = ('performance', 'statistics')) then 'performance'
-                        else if ($view = ('status-codes', 'libraries')) then $view
+                        else if ($view = ('status-codes', 'libraries', 'security')) then $view
                         else 'overview'"/>
 </xsl:function>
 
@@ -24,7 +24,7 @@
 <xsl:template match="content[@name='summary']" mode="bzadmin-secondary-nav">
   <xsl:variable name="view" select="f:application-view(root(.))"/>
   <xsl:variable name="path" select="/root/header/location/@path"/>
-  <xsl:for-each select="('overview', 'performance', 'status-codes', 'libraries')">
+  <xsl:for-each select="('overview', 'performance', 'status-codes', 'libraries', 'security')">
     <xsl:call-template name="bzadmin-secondary-link">
       <xsl:with-param name="href"   select="concat($path, '?view=', if (. = 'overview') then '' else .)"/>
       <xsl:with-param name="label"  select="if (. = 'status-codes') then 'Status codes' else concat(upper-case(substring(., 1, 1)), substring(., 2))"/>
@@ -35,7 +35,7 @@
 
 <!--
   Display the view of the application selected by the 'view' parameter: the overview by default,
-  the generator statistics (performance or status codes) or the libraries.
+  the generator statistics (performance or status codes), the libraries or the security checks.
 -->
 <xsl:template match="content[@name='summary']" mode="bzadmin-content">
   <xsl:variable name="view" select="f:application-view(root(.))"/>
@@ -47,6 +47,9 @@
       <xsl:when test="$view = 'libraries'">
         <xsl:apply-templates select="../content[@name = 'libraries']" mode="bzadmin-application"/>
       </xsl:when>
+      <xsl:when test="$view = 'security'">
+        <xsl:apply-templates select="../content[@name = 'security']" mode="bzadmin-application"/>
+      </xsl:when>
       <xsl:otherwise>
         <xsl:apply-templates select="." mode="bzadmin-application"/>
       </xsl:otherwise>
@@ -54,8 +57,8 @@
   </div>
 </xsl:template>
 
-<!-- The statistics and libraries are only shown on their own, or in their view of the application -->
-<xsl:template match="content[@name='statistics' or @name='libraries']" mode="bzadmin-content">
+<!-- The statistics, libraries and security checks are only shown on their own, or in their view of the application -->
+<xsl:template match="content[@name='statistics' or @name='libraries' or @name='security']" mode="bzadmin-content">
   <xsl:if test="not(../content[@name='summary'])">
     <xsl:apply-templates select="." mode="bzadmin-application"/>
   </xsl:if>
@@ -828,5 +831,285 @@
     </xsl:non-matching-substring>
   </xsl:analyze-string>
 </xsl:function>
+
+<!--
+  The security checks (docs/design/security.md): key metrics, then each check with its result
+  (attention, observed, verify), a sentence and an explanation in a popover, in the order of the
+  generator; no score.
+-->
+<xsl:template match="content[@name='security']" mode="bzadmin-application">
+<xsl:for-each select="security-review">
+<xsl:variable name="security" select="."/>
+<xsl:variable name="config" select="f:to-path('/bzadmin/config')"/>
+<section id="security" class="security-review">
+  <h2>Security</h2>
+  <xsl:apply-templates select="." mode="bzadmin-security-key-metrics"/>
+  <div class="panel">
+  <p>Checks of what this application can observe of its own deployment, to encourage good practice.
+    They do not establish that the application is secure, and some settings can only be verified on the host.</p>
+  <xsl:choose>
+    <xsl:when test="@environment-source = 'invalid'">
+      <div class="alert callout" role="alert">
+        <p><svg-icon name="warning"/> The environment hint <code>berlioz.admin.environment</code> is not <code>development</code> or <code>production</code>: it is treated as not set.</p>
+      </div>
+    </xsl:when>
+    <xsl:when test="@environment = 'production'">
+      <div class="callout security-environment">
+        <p>Environment hint: <strong>production</strong> (<code>berlioz.admin.environment</code>). Settings meant for development need attention.</p>
+      </div>
+    </xsl:when>
+    <xsl:when test="@environment = 'development'">
+      <div class="warning callout security-environment">
+        <p><svg-icon name="warning"/> Environment hint: <strong>development</strong> (<code>berlioz.admin.environment</code>). Diagnostic and local settings are shown as expected.
+          If this host is not used for development, change the hint: it makes these settings look acceptable.</p>
+      </div>
+    </xsl:when>
+    <xsl:otherwise>
+      <div class="callout security-environment">
+        <p>No environment hint. Settings acceptable only in development are marked Verify. Set <code>berlioz.admin.environment</code>
+          to <code>production</code> or <code>development</code> in the configuration of this mode to check them.</p>
+      </div>
+    </xsl:otherwise>
+  </xsl:choose>
+  <dl class="security-results">
+    <dt><span class="tag warning">Attention</span></dt><dd>A setting that should change, for the environment shown.</dd>
+    <dt><span class="tag">Observed</span></dt><dd>A fact, or a setting as expected.</dd>
+    <dt><span class="tag verify">Verify</span></dt><dd>Something the application cannot establish: check it on the host.</dd>
+  </dl>
+  </div>
+  <div class="table-scroll" tabindex="0" role="group" aria-label="Security checks"><sortable-table>
+  <table class="basic-table security-checks is-panel" aria-label="Security checks">
+    <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col" data-sort="none">Finding</th></tr></thead>
+    <tbody>
+      <xsl:for-each select="('environment', 'access-ceiling', 'admin-mappings', 'fallback-login', 'configuration-load', 'control-network',
+                             'control-key', 'error-detail', 'profiling', 'session-tracking', 'session-cookie', 'session-timeout', 'transport')">
+        <xsl:variable name="id" select="."/>
+        <xsl:variable name="check" select="$security/check[@id = $id]"/>
+        <xsl:variable name="label" select="f:security-label($id)"/>
+        <xsl:variable name="result" select="string(($check/@result, 'unavailable')[1])"/>
+        <tr id="security-{$id}" data-result="{$result}">
+          <th scope="row" data-sort="{$label}">
+            <xsl:value-of select="$label"/>
+            <xsl:text> </xsl:text>
+            <button type="button" class="info-button link-button" popovertarget="security-info-{$id}" aria-label="About {$label}"><svg-icon name="info-circle"/></button>
+            <p id="security-info-{$id}" class="info-popover" popover=""><xsl:copy-of select="$security-explanations/explanation[@name = $id]/node()"/></p>
+          </th>
+          <!-- Sorted by need for action: attention, verify, observed, then unavailable -->
+          <td data-sort="{index-of(('attention', 'verify', 'observed', 'unavailable'), $result)}">
+            <xsl:choose>
+              <xsl:when test="$result = 'attention'"><span class="tag warning">Attention</span></xsl:when>
+              <xsl:when test="$result = 'verify'"><span class="tag verify">Verify</span></xsl:when>
+              <xsl:when test="$check"><span class="tag">Observed</span></xsl:when>
+              <xsl:otherwise><xsl:sequence select="f:not-available()"/></xsl:otherwise>
+            </xsl:choose>
+          </td>
+          <td>
+            <xsl:choose>
+              <xsl:when test="$check">
+                <xsl:apply-templates select="$check" mode="bzadmin-security">
+                  <xsl:with-param name="config" select="$config" tunnel="yes"/>
+                </xsl:apply-templates>
+              </xsl:when>
+              <xsl:otherwise><p class="muted">Not available: the container does not report it.</p></xsl:otherwise>
+            </xsl:choose>
+          </td>
+        </tr>
+      </xsl:for-each>
+    </tbody>
+  </table>
+  </sortable-table></div>
+</section>
+</xsl:for-each>
+</xsl:template>
+
+<!--
+  The key metrics of the security checks: the checks that need attention and those to verify on the
+  host, then the environment hint and the fallback login. The counts are of what to act on: there is
+  no count of observed checks, no total and no tick, so that they do not read as a score.
+-->
+<xsl:template match="security-review" mode="bzadmin-security-key-metrics">
+  <xsl:variable name="attention" select="check[@result = 'attention']"/>
+  <xsl:variable name="verify" select="check[@result = 'verify']"/>
+  <xsl:variable name="environment" select="check[@id = 'environment']"/>
+  <xsl:variable name="login" select="check[@id = 'fallback-login']"/>
+  <dl class="key-metrics" id="security-metrics">
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Attention'"/>
+      <xsl:with-param name="value" select="f:count(count($attention))"/>
+      <xsl:with-param name="detail" select="if ($attention) then string-join(for $c in $attention return f:security-label($c/@id), ', ')
+        else 'No setting to change for the environment shown'"/>
+      <xsl:with-param name="warning" select="exists($attention)"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'To verify'"/>
+      <xsl:with-param name="value" select="f:count(count($verify))"/>
+      <xsl:with-param name="zero-muted" select="false()"/>
+      <xsl:with-param name="detail" select="'The application cannot establish these: check them on the host'"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Environment hint'"/>
+      <xsl:with-param name="value" select="if ($environment/@value = 'production') then 'Production'
+        else if ($environment/@value = 'development') then 'Development'
+        else if ($environment/@source = 'invalid') then 'Invalid' else 'Not set'"/>
+      <xsl:with-param name="zero-muted" select="false()"/>
+      <xsl:with-param name="detail" select="if ($environment/@source = 'invalid') then 'Treated as not set'
+        else if ($environment/@value) then 'berlioz.admin.environment' else 'Development settings are marked Verify'"/>
+      <xsl:with-param name="warning" select="$environment/@result = 'attention'"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Fallback login'"/>
+      <xsl:with-param name="value" select="if ($login/@password = 'hash') then 'Password hash'
+        else if ($login/@password = 'plain') then 'Plain password'
+        else if ($login/@password = 'invalid') then 'Invalid hash'
+        else if ($login/@password = 'incomplete') then 'Incomplete'
+        else if ($login) then 'Not configured' else ()"/>
+      <xsl:with-param name="zero-muted" select="false()"/>
+      <xsl:with-param name="detail" select="if ($login/@local-proxy = 'true') then 'Accepts a local proxy over HTTP' else ()"/>
+      <xsl:with-param name="warning" select="$login/@result = 'attention'"/>
+    </xsl:call-template>
+  </dl>
+</xsl:template>
+
+<!--
+  What each security check is about and what to do: the explanation in the popover of its row, so
+  that the view is self-contained (docs/guides/security.md has the same guidance)
+-->
+<xsl:variable name="security-explanations">
+  <explanation name="environment">Set <code>berlioz.admin.environment</code> to <code>production</code> or <code>development</code> in the configuration of each mode, so that this view knows which settings to expect. It changes this view only: not permissions, the access ceiling or any operation. It is never inferred from the mode or the host name, so set it where it is true.</explanation>
+  <explanation name="access-ceiling"><code>berlioz.admin.access</code> limits what the host grants in this mode: <code>operate</code>, <code>view</code> or <code>off</code>. Use <code>view</code> where the admin pages should be read-only.</explanation>
+  <explanation name="admin-mappings">Berlioz must be mapped to <code>*.html</code> and <code>*.xml</code>, or to <code>/html/*</code> and <code>/xml/*</code>, and <code>AdminFilter</code> must be declared and cover the admin services. The application cannot read the dispatcher types of the filter or its order: check in <code>web.xml</code> that it comes after the host's authentication, for <code>REQUEST</code> and the <code>FORWARD</code> and <code>ERROR</code> dispatches the host uses.</explanation>
+  <explanation name="fallback-login">Outside local development, the fallback login needs a password hash, made in the Login view of the Config page, and <code>berlioz.admin.local-proxy</code> must not be set. An incomplete or invalid configuration denies access.</explanation>
+  <explanation name="configuration-load">When the global configuration fails to load, Berlioz keeps the last valid settings (a reload) or uses its defaults (at startup), so security settings may not be the ones in the file. The Config page shows the cause.</explanation>
+  <explanation name="control-network"><code>berlioz.control.network</code> lets requests from a network position use Berlioz control parameters (<code>berlioz-reload</code>, <code>berlioz-profile</code>) without a key. <code>loopback</code> and <code>lan</code> are for development: behind a proxy on the same machine, every request comes from loopback. Use <code>off</code> elsewhere, the default, with a control key or the admin pages for reloads.</explanation>
+  <explanation name="control-key"><code>berlioz.control.key</code> accepts control parameters on any URL with <code>Authorization: Berlioz &lt;key&gt;</code>. This view only says whether one is set. Keep it in configuration that is not shared, and block control parameters at the proxy if they are not needed from outside.</explanation>
+  <explanation name="error-detail"><code>berlioz.errors.detail=full</code> puts exception details in error responses, for development. Use <code>minimal</code>, the default, or <code>standard</code> elsewhere.</explanation>
+  <explanation name="profiling"><code>berlioz.profile=true</code> records the time of each generator and transformation, for development. Leave it off elsewhere.</explanation>
+  <explanation name="session-tracking">Session IDs in URLs (URL rewriting) leak through logs, browser history and the <code>Referer</code> header. Limit tracking to cookies in <code>web.xml</code>, with <code>&lt;tracking-mode&gt;COOKIE&lt;/tracking-mode&gt;</code> in <code>&lt;session-config&gt;</code>.</explanation>
+  <explanation name="session-cookie">The <code>Secure</code> and <code>HttpOnly</code> attributes configured in <code>web.xml</code> (<code>&lt;cookie-config&gt;</code>). Unset attributes read as no, and containers can add them themselves, so check the <code>Set-Cookie</code> header that browsers receive over HTTPS. A <code>__Host-</code> name also restricts the cookie to the host and HTTPS.</explanation>
+  <explanation name="session-timeout">How long a session lasts without a request, from <code>web.xml</code> or the container. No value is recommended: choose one for the application's users and risks.</explanation>
+  <explanation name="transport">The application cannot see what is in front of it. Check that every user reaches it over HTTPS (with HSTS), that the proxy restricts <code>/bzadmin</code> and Berlioz control parameters, and that the container cannot be reached without the proxy.</explanation>
+</xsl:variable>
+
+<!-- The label of a security check -->
+<xsl:function name="f:security-label" as="xs:string">
+  <xsl:param name="id" as="xs:string"/>
+  <xsl:sequence select="if ($id = 'environment') then 'Environment hint'
+    else if ($id = 'access-ceiling') then 'Access ceiling'
+    else if ($id = 'admin-mappings') then 'Admin mappings'
+    else if ($id = 'fallback-login') then 'Fallback login'
+    else if ($id = 'configuration-load') then 'Configuration load'
+    else if ($id = 'control-network') then 'Control network'
+    else if ($id = 'control-key') then 'Control key'
+    else if ($id = 'error-detail') then 'Error detail'
+    else if ($id = 'profiling') then 'Profiling'
+    else if ($id = 'session-tracking') then 'Session tracking'
+    else if ($id = 'session-cookie') then 'Session cookie'
+    else if ($id = 'session-timeout') then 'Session timeout'
+    else if ($id = 'transport') then 'Transport'
+    else $id"/>
+</xsl:function>
+
+<xsl:template match="check[@id = 'environment']" mode="bzadmin-security">
+  <p>
+    <xsl:choose>
+      <xsl:when test="@value"><code><xsl:value-of select="@value"/></code>, from <code>berlioz.admin.environment</code>.</xsl:when>
+      <xsl:when test="@source = 'invalid'">Not a recognized value: treated as not set.</xsl:when>
+      <xsl:otherwise>Not set: no warning depends on the environment.</xsl:otherwise>
+    </xsl:choose>
+    The hint only changes this view: not permissions or operations.
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'access-ceiling']" mode="bzadmin-security">
+  <p><code><xsl:value-of select="@ceiling"/></code><xsl:if test="@source = 'default'">, the default</xsl:if>
+    <xsl:if test="@source = 'configured'">, from <code>berlioz.admin.access</code></xsl:if>.
+    <xsl:value-of select="if (@ceiling = 'view') then 'Operations are disabled in this mode.' else 'The permissions the application grants apply.'"/>
+    <xsl:text> </xsl:text><a href="{f:to-path('/bzadmin/application')}">See the overview</a>.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'admin-mappings']" mode="bzadmin-security">
+  <p>Berlioz is mapped
+    <xsl:choose>
+      <xsl:when test="@berlioz = 'extension'">by extension (<code>*.html</code>, <code>*.xml</code>)</xsl:when>
+      <xsl:when test="@berlioz = 'prefix'">by prefix (<code>/html/*</code>, <code>/xml/*</code>)</xsl:when>
+      <xsl:otherwise>neither by extension nor by prefix</xsl:otherwise>
+    </xsl:choose>;
+    <xsl:value-of select="if (@filter = 'declared') then 'AdminFilter is declared' else 'AdminFilter is not declared'"/><xsl:if test="@by-servlet-name = 'true'">, mapped to servlets by name</xsl:if>.</p>
+  <xsl:if test="@servlet-problem = 'true'"><p>The servlet mappings do not let the admin pages and their operations run: the console shows the details at startup.</p></xsl:if>
+  <xsl:if test="@uncovered"><p>AdminFilter does not cover <xsl:value-of select="string-join(for $r in tokenize(@uncovered, ' ') return concat($r, '*'), ', ')"/>: those admin services are denied.</p></xsl:if>
+  <p>Check that AdminFilter runs after the host's authentication, for the dispatches the host uses (<code>REQUEST</code>, <code>FORWARD</code>, <code>ERROR</code>): the application cannot read these.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'fallback-login']" mode="bzadmin-security">
+  <xsl:param name="config" tunnel="yes"/>
+  <p>
+    <xsl:choose>
+      <xsl:when test="@password = 'hash'">The fallback login has a password hash.</xsl:when>
+      <xsl:when test="@password = 'plain'">The fallback login has the password itself, not a hash: use it for local development only.</xsl:when>
+      <xsl:when test="@password = 'invalid'">The password of the fallback login looks like a hash but is not valid: the fallback login denies access.</xsl:when>
+      <xsl:when test="@password = 'incomplete'">The fallback login is not used: it needs a user name without <code>:</code> and a password.</xsl:when>
+      <xsl:otherwise>No fallback login is configured.</xsl:otherwise>
+    </xsl:choose>
+    <xsl:if test="@local-proxy = 'true'"> It accepts plain HTTP through a proxy on this machine (<code>berlioz.admin.local-proxy</code>), for local development.</xsl:if>
+    <xsl:text> </xsl:text><a href="{$config}?view=login">See the Login view</a>.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'configuration-load']" mode="bzadmin-security">
+  <xsl:param name="config" tunnel="yes"/>
+  <p>
+    <xsl:choose>
+      <xsl:when test="@status = 'reload-failed'">The last reload of the global configuration failed: Berlioz keeps the last valid settings.</xsl:when>
+      <xsl:when test="@status = 'startup-failed'">The global configuration failed to load at startup: Berlioz uses its defaults.</xsl:when>
+      <xsl:when test="@status = 'pending'">The global configuration has not been loaded yet.</xsl:when>
+      <xsl:otherwise>The global configuration is loaded.</xsl:otherwise>
+    </xsl:choose>
+    <xsl:text> </xsl:text><a href="{$config}">See the configuration</a>.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'control-network']" mode="bzadmin-security">
+  <p><code>berlioz.control.network</code> is <code><xsl:value-of select="@value"/></code>:
+    <xsl:choose>
+      <xsl:when test="@value = 'off'">Berlioz control parameters are never accepted by network position alone.</xsl:when>
+      <xsl:when test="@value = 'loopback'">Berlioz control parameters are accepted from this machine without a key. Behind a proxy on the same machine, that includes every request.</xsl:when>
+      <xsl:otherwise>Berlioz control parameters are accepted from this machine and private networks without a key.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'control-key']" mode="bzadmin-security">
+  <p>
+    <xsl:choose>
+      <xsl:when test="@configured = 'true'">A control key is configured: Berlioz control parameters are accepted on any URL with the key. Keep it out of shared configuration.</xsl:when>
+      <xsl:otherwise>No control key is configured.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'error-detail']" mode="bzadmin-security">
+  <p><code>berlioz.errors.detail</code> is <code><xsl:value-of select="@value"/></code><xsl:if test="@value = 'full'">: error responses include exception details, for development</xsl:if>.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'profiling']" mode="bzadmin-security">
+  <p><xsl:value-of select="if (@enabled = 'true') then 'Berlioz records the time taken by each generator and transformation (berlioz.profile), for development.' else 'Berlioz profiling is off.'"/></p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'session-tracking']" mode="bzadmin-security">
+  <p>Sessions are tracked by <xsl:value-of select="if (normalize-space(@modes) = '') then 'no mode' else string-join(for $m in tokenize(@modes, ' ') return if ($m = 'URL') then 'URL rewriting' else if ($m = 'COOKIE') then 'cookie' else $m, ', ')"/>.
+    <xsl:if test="contains(@modes, 'URL')"> Session IDs in URLs leak through logs, browser history and the <code>Referer</code> header.</xsl:if></p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'session-cookie']" mode="bzadmin-security">
+  <p>Configured: <code>Secure</code><xsl:text> </xsl:text><xsl:value-of select="if (@secure = 'true') then 'yes' else 'no'"/>, <code>HttpOnly</code><xsl:text> </xsl:text><xsl:value-of select="if (@http-only = 'true') then 'yes' else 'no'"/><xsl:if test="@name">, name <code><xsl:value-of select="@name"/></code></xsl:if>.
+    <xsl:if test="@result = 'verify'"> No means not configured here; the container can still set the attribute: check the <code>Set-Cookie</code> header.</xsl:if></p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'session-timeout']" mode="bzadmin-security">
+  <p><xsl:value-of select="if (xs:integer(@minutes) le 0) then 'Sessions do not expire.' else concat('Sessions expire after ', @minutes, ' minute', if (@minutes = '1') then '' else 's', ' without a request.')"/></p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'transport']" mode="bzadmin-security">
+  <p>This request reached the container <xsl:value-of select="if (@request-secure = 'true') then 'over HTTPS' else 'over plain HTTP'"/>.
+    Check that every user reaches the application over HTTPS, that a proxy in front restricts <code>/bzadmin</code> and Berlioz control parameters, and that the container cannot be reached without it.</p>
+</xsl:template>
 
 </xsl:stylesheet>

@@ -7,6 +7,7 @@
 - [Cache integration](guides/caches.md): register host caches and manage their lifecycle.
 - [Logs, redirects and stylesheet customization](guides/configuration.md).
 - [Upgrading and rollback](guides/upgrading.md).
+- [Security checks](guides/security.md): the Security view of the Application page and what each check means.
 - [Troubleshooting](guides/troubleshooting.md).
 - [Configuration reference](reference/configuration.md).
 - [Compatibility and distribution](design/build-contract.md).

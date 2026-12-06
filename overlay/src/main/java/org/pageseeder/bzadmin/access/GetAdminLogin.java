@@ -52,7 +52,7 @@ public final class GetAdminLogin implements Generator {
   /**
    * @return the status of the password of the fallback login, as documented by this class.
    */
-  static String status(@Nullable String username, @Nullable String password) {
+  public static String status(@Nullable String username, @Nullable String password) {
     boolean noUser = username == null || username.isEmpty();
     boolean noPassword = password == null || password.isEmpty();
     if (noUser && noPassword) return "none";
