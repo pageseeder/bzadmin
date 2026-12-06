@@ -29,6 +29,7 @@ import org.pageseeder.berlioz.security.ControlAuthorization;
 import org.pageseeder.berlioz.servlet.ControlParameter;
 import org.pageseeder.berlioz.servlet.HttpRequestWrapper;
 import org.pageseeder.berlioz.servlet.ReloadScope;
+import org.pageseeder.berlioz.util.SafeStrings;
 import org.pageseeder.bzadmin.log.LoggingBackends;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -222,6 +223,9 @@ public final class AdminFilter implements Filter {
   /** A separate logger so that operators can route the audit records apart from diagnostics. */
   @SuppressWarnings("java:S9436") // The audit records have their own documented logger name
   private static final Logger AUDIT = LoggerFactory.getLogger(AUDIT_LOGGER);
+
+  /** The longest user name written to the audit. */
+  private static final int MAX_LOGGED_NAME = 200;
 
   private final FallbackLogin login = new FallbackLogin();
 
@@ -469,7 +473,7 @@ public final class AdminFilter implements Filter {
     boolean success = status < 400;
     if (success ? !AUDIT.isInfoEnabled() : !AUDIT.isWarnEnabled()) return;
     String path = path(req);
-    String user = access != null ? printable(access.name()) : "-";
+    String user = access != null ? SafeStrings.forLog(access.name(), MAX_LOGGED_NAME) : "-";
     if (success) {
       AUDIT.info("{} {} user={} status={}", req.getMethod(), path, user, status);
     } else {
@@ -478,24 +482,13 @@ public final class AdminFilter implements Filter {
   }
 
   /**
-   * @return the path of the request in the web application, without query.
+   * @return the path of the request in the web application, without query, safe to log: path
+   *   parameters, which may carry a session identifier, redacted and control characters escaped.
    */
   private static String path(HttpServletRequest req) {
     String uri = req.getRequestURI();
     String context = req.getContextPath();
-    return printable(uri.startsWith(context) ? uri.substring(context.length()) : uri);
-  }
-
-  /**
-   * @return the text without control characters, so that a log entry is one line.
-   */
-  private static String printable(String text) {
-    StringBuilder out = new StringBuilder(Math.min(text.length(), 200));
-    for (int i = 0; i < text.length() && i < 200; i++) {
-      char c = text.charAt(i);
-      out.append(Character.isISOControl(c) ? '?' : c);
-    }
-    return out.toString();
+    return SafeStrings.pathForLog(uri.startsWith(context) ? uri.substring(context.length()) : uri);
   }
 
   /**

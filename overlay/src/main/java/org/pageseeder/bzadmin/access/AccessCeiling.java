@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.GlobalSettings;
+import org.pageseeder.berlioz.util.SafeStrings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -160,22 +161,12 @@ public enum AccessCeiling {
    * Reports an invalid value once, unless another invalid value was reported since.
    */
   private static void report(@Nullable String value) {
-    String text = printable(value != null ? value : "");
+    String text = SafeStrings.forLog(value, MAX_REPORTED);
     String previous = REPORTED.getAndSet(text);
     if (!text.equals(previous)) {
       LOGGER.warn("The property {} of Berlioz administration has the invalid value \"{}\": use off, view or operate. "
           + "Access is off until it is corrected", PROPERTY, text);
     }
-  }
-
-  private static String printable(String text) {
-    StringBuilder out = new StringBuilder(Math.min(text.length(), MAX_REPORTED));
-    for (int i = 0; i < text.length() && i < MAX_REPORTED; i++) {
-      char c = text.charAt(i);
-      out.append(Character.isISOControl(c) ? '?' : c);
-    }
-    if (text.length() > MAX_REPORTED) out.append('…');
-    return out.toString();
   }
 
 }

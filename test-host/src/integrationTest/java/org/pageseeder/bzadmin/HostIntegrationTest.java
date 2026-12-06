@@ -512,6 +512,19 @@ final class HostIntegrationTest {
       assertFalse(log.contains("GET /bzadmin/config.src user=operator status=200"));
     }
 
+    /**
+     * Path parameters, which may carry a session identifier, are redacted (Berlioz 0.14.7 {@code SafeStrings}).
+     */
+    @Test
+    void redactsPathParameters() throws Exception {
+      String session = "fixture-secret-session-id";
+      assertEquals(400, this.host.get("/bzadmin/config.src;jsessionid=" + session + "?berlioz-reload=true").statusCode());
+      String log = log();
+      String entry = "WARN  org.pageseeder.bzadmin.audit - GET /bzadmin/config.src;[REDACTED] user=operator status=400";
+      assertTrue(log.contains(entry), entry);
+      assertFalse(log.contains(session), "No session identifier");
+    }
+
   }
 
 }

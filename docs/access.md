@@ -316,7 +316,9 @@ The pages are then at `/html/bzadmin/`, and their operations and live updates us
 ## Audit
 
 The logger `org.pageseeder.bzadmin.audit` records every operation, rejected control parameter and failed
-login, with the method, the path (no query or parameter value), the user and the status code:
+login, with the method, the path (no query or parameter value; path parameters such as `;jsessionid=…`
+redacted as `;[REDACTED]`), the user and the status code. Control characters in the path and user name are
+escaped (`\u000a`), so that each record is one line:
 
 ```
 INFO  org.pageseeder.bzadmin.audit - POST /bzadmin/api/cache/clear.xml user=admin status=200
