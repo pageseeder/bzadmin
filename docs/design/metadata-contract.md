@@ -159,7 +159,7 @@ Limits: a secret in a value that matches none of these rules is shown (the guida
 
 ## Supported framework version
 
-Berlioz 0.14.6 is the reference and minimum version. Recheck these contracts before claiming compatibility with Berlioz 1.0.
+Berlioz 0.14.7 is the reference and minimum version. Recheck these contracts before claiming compatibility with Berlioz 1.0.
 
 - **APIs of 0.14.5 in use:** `ReloadScope` and `ControlParameter` (`AdminFilter`: scoped `berlioz-reload`, deprecated aliases rejected), `ReloadScope.HEADER` (the frontend reports the scopes applied), `StylesheetLocation.select`, `countClasspathCopies` and `resolveApplicationClassLoader`, `XsltResolvers.locate`, `XsltProcessorInfo.current()`, `Environment.getServerInfo()` and `getServletApiVersion()`; the generators `ListBerliozOptions`, `GetCpuSample`, and `GetGeneratorStatistics` as a `Generator`. `ControlNetwork.matches` is not used: the plain-HTTP fallback login needs a direct loopback request (`AdminFilter.isLoopback`), not the configured control network.
 - **Captured output:** the metadata fixtures `fixtures/config.xml`, `services.xml` and `services-reload-failed.xml` are copied from the 0.14.5 captures of `:test-host:hostTest` (`test-host/build/test-fixtures/root/`, written by `BerliozHost`: `bzadmin_config.xml`, `bzadmin_services.xml`, `bzadmin_services_view_reload-failed.xml`). The `global-config` content of `config.xml` is from a 0.14.6 release candidate capture, with `load-status` and `loaded` (the rest of the page is unchanged). `services-lookup.xml` (0.14.4) and `config-global-only.xml` are older: the host tests capture no successful lookup of `/bzadmin/config`.

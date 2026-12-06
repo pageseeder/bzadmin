@@ -7,7 +7,7 @@ reconstructing them in an overlay. Each lists what the overlay would then remove
 its current code until a replacement is released, adopted and tested
 ([architecture](../architecture.md)).
 
-Berlioz 0.14.6 is the reference and the minimum since bzadmin 0.14.1; fixes are marked with the release that includes them.
+Berlioz 0.14.7 is the reference and the minimum since bzadmin 0.14.2 (0.14.6 since 0.14.1); fixes are marked with the release that includes them.
 Items are grouped by kind, most valuable first.
 
 ## Principle

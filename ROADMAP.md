@@ -8,7 +8,7 @@ Version `0.14.0` is the first public release, at `org.pageseeder.berlioz:pso-bza
 
 [0.14.1](docs/release/0.14.1.md) was released on 18 November 2026, with the Redirects tab, redaction of system property values and fixes for some known limitations of 0.14.0.
 
-[0.14.2](docs/release/0.14.2.md), in development, adds a [mode-specific access ceiling](docs/access.md#3-limit-access-by-mode-optional) with `berlioz.admin.access` and a read-only Security view on the Application page, with the optional `berlioz.admin.environment` hint; see [security checks](docs/guides/security.md).
+[0.14.2](docs/release/0.14.2.md), in development, adds a [mode-specific access ceiling](docs/access.md#3-limit-access-by-mode-optional) with `berlioz.admin.access` and a read-only Security view on the Application page, with the optional `berlioz.admin.environment` hint; see [security checks](docs/guides/security.md). It requires Berlioz 0.14.7.
 
 - Address the remaining [known limitations](docs/release/0.14.1.md#known-limitations) where they can be fixed within the overlay. 0.14.1 requires Berlioz 0.14.6, which keeps the container's challenge for every method and the status of errors sent on Tomcat, so the [error page for 401](docs/access.md#error-page-for-401) is no longer needed.
 - Make Jetty 12's EE 8 environment on Java 17 the reference container for the next release. Move the packaged-host and staged-host qualification tests to embedded Jetty 12 before changing the compatibility claim; retain Java 11 as the overlay's compilation and compatibility baseline and keep the Tomcat 9 qualification. Gretty still runs the local development host on Jetty 10, so document that difference rather than treating it as Jetty 12 evidence.
