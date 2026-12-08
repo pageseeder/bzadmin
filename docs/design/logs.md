@@ -68,11 +68,60 @@ The read is still confined to listed files, opened by ID or exact name, without 
 - `CompressedLogTailTest` covers the `LogTail` cases above; `AdminOperationsTest` reads a 200 MB archive to the output limit.
 - `devLogSamples` adds a dated `.log.gz` archive and a cut-short one to the development host.
 
+## Size by day
+
+Since 0.14.2.
+
+The Files view shows how the sizes of the listed files compare across the dates in their names, so that unusual days stand out. It shows the size of each day's files as they are now, not the amount logged on that day: size-based rolling can split one day across files, a file can be copied, truncated or removed after the day it names, and archives are compressed. The page says so in those words.
+
+### Days
+
+- A file belongs to a day when its name has a daily date (`f:log-date` gives `yyyy-mm-dd`), as in the selector. The time last modified is not used.
+- The size of a day is the sum of the `size` of its files, from every listed directory and registered file: `app.2026-12-01.0.log` and `app.2026-12-01.1.log` count as one day. Archives count at their size on disk, which is the only size the listing has (see [compressed log files](#compressed-log-files)).
+- Files without a daily date are kept out of the bars and summarized beside them, with their number and total size: current files (undated, not archives), monthly files (`yyyy-mm`) and undated archives. Current files are named, since there are few and one is usually the live log.
+- The bars cover the 90 calendar days ending on the latest day with a file. A day in that range without a file has an empty slot labeled "No file", not a zero-height bar, so a gap is visible. Files dated earlier are summarized in a sentence with their number, total size and earliest date. 90 days covers the common daily `maxHistory` settings without making the bars too narrow to read.
+- The section is shown when at least two days have files; with one day or none, there is nothing to compare.
+- A truncated directory listing (more than 1000 files) gives only the days of the files listed, and the section says so, as the key metrics do.
+
+### Display
+
+- A section above the table of files, inside `#log-content`, so it is replaced with the table when a file is shown. It is headed "Size of files by date in their name".
+- `<bar-chart>`, a new component in the manner of `<pie-chart>`, renders one bar per day from its `values` and `labels` attributes and a list of the days that include archives, which get a second fill and a legend entry: "Includes compressed files (size on disk)". Bars are scaled to the largest day shown, with that size as the only axis label. Each bar has an SVG `<title>` with the date, the size and the number of files. The SVG uses attributes, not `style`, to fit the CSP.
+- A table of the same days (date, files, size, compressed) is the accessible and script-free form of the data, in a `<details>` below the chart. The chart has `role="img"` and `aria-details` pointing to it. Without script, the table is all there is.
+- The key metrics of the Files view do not change.
+
+### Scope
+
+All of this is computed in `logs.xsl` from the output of `ListLogFiles`, which does not change: no new service, field or file read. The dates come from names, so a host whose file names have no daily date sees no bars. Sizes are not compared across the uncompressed and compressed forms of a file; estimating the uncompressed size of an archive would mean opening it, which a listing never does.
+
+### Tests
+
+- `LogsXsltTest`: days summed across indexed names and directories; an empty slot for a day without a file; the 90-day range and the summary of earlier files; days with archives marked; current, monthly and undated-archive files kept out of the bars and summarized; no section with fewer than two days; the note on a truncated listing.
+- The development host's `devLogSamples` already writes dated text files and archives, enough to check the chart by eye.
+
 ## Recent events
 
 `LoggingBackends` isolates optional logback classes. `LogbackBackend` captures into a ring of 256 events by default, with INFO as its default threshold; threshold changes are operations. The global property `berlioz.admin.logs.recent-capacity` sets the size of the ring, from 1 to 4096 (out-of-range numbers are clamped, other values ignored, each reported once). `AdminFilter.init()` usually starts the capture before Berlioz loads its settings, so `LoggingBackends` applies the property from a Berlioz `ConfigListener`, on every load and reload, and at once if the settings are already loaded; it never reads a property before Berlioz is set up, which would load the settings early. A resize publishes the new ring before copying the most recent events into it, and a logging thread that finds the ring replaced after adding its event adds it again, so no event is lost and adding still does not lock; a slot only takes a more recent event than the one it holds. A reader may miss events while they are copied. `RecentEvent` copies bounded text (8192 characters), names (256), causes (8) and stack steps per throwable (16), avoiding retention of arbitrary logging event objects. Backend lifecycle cleanup must remove capture resources on undeploy.
 
 The Recent view lists events most recent first; generator output stays in capture order. Refresh is manual: replacing the rows collapses any open stack trace, so the view does not poll.
+
+### Text filter
+
+Since 0.14.2.
+
+A text field above the table of recent events shows only the events that contain its text. It narrows what the page already shows. It is not a query, so `GetRecentEvents` and its XML and JSON do not change, and the filter adds no read to the server.
+
+- **Match:** an event matches when its text contains the filter's text, ignoring case, with spaces at both ends trimmed and runs of white space treated as one space, in the filter and the event. The text of an event is what its row shows: the message, the throwable and its causes (class names, messages and stack trace elements), and the full names of the logger and thread, which the row shows only as a tooltip. The level and the time are not matched: the table sorts by both. The text is plain: no regular expressions, wildcards or operators. An empty filter shows every event.
+- **Field:** `<input type="search" id="filter-events">` with a visible label "Filter events", at most 256 characters, beside the Refresh button. It filters as the user types, after a pause of 200 ms, and Escape clears it. Rows that do not match get the `hidden` attribute; their place, any open stack trace and the sort are kept. The text of each row is read when the filter applies, not copied.
+- **Count:** while the filter has text, a status line (`role="status"`) says "*n* of *m* events match". With no match, it says "No events match" and names the text. Without text it is empty.
+- **Refresh and threshold:** the filter applies again to the new rows after Refresh and after the capture threshold changes, so it stays in effect until cleared.
+- **Key metrics:** they still count every event kept, not only those that match, as their detail "In the last *n* events" says. The status line gives the number shown.
+- **Address:** the filter is kept in the address as `q` (`history.replaceState`, without a new history entry) and applied when the page loads, so a reload or a shared link shows the same events. `q` is a parameter of the page only; it does not reach the generator.
+- **Without script:** the field and status line are rendered `hidden` and shown by `bzadmin-logs.js`, so there is no field that does nothing. A `q` in the address is then ignored.
+
+The text of events is the bounded text already captured (see above), so a filter reads at most 4096 events of at most 8192 characters of message and throwable each. The filter's text is never inserted as markup: the status line sets `textContent`.
+
+Tests: the matching rule is a function in `frontend/src/js/lib/` with its own test (case, white space, causes and stack trace elements, the full logger and thread names, an empty filter); `LogsXsltTest` checks the field, its label and the status line, rendered hidden, and the full logger and thread names in each row.
 
 ## Implementation and tests
 

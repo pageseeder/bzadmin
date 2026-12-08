@@ -12,7 +12,7 @@ Version `0.14.0` is the first public release, at `org.pageseeder.berlioz:pso-bza
 
 Also planned for 0.14.2, in this order:
 
-1. Add a text filter for the bounded Recent logs view. Show the relative sizes of listed log files by day using dates in their file names; keep current and undated files separate, and describe file size rather than bytes written that day.
+1. Add a text filter for the bounded Recent logs view. Show the relative sizes of listed log files by day using dates in their file names; keep current and undated files separate, and describe file size rather than bytes written that day. See the contracts for the [text filter](docs/design/logs.md#text-filter) and the [size by day](docs/design/logs.md#size-by-day).
 2. Add container checks to the Security view, from the servlet registrations and initialization parameters that the container's default descriptor (Jetty's `webdefault`, Tomcat's `conf/web.xml`) adds to the application:
    - **JSP:** whether a JSP servlet is registered and mapped (`*.jsp`, `*.jspx`). Many Berlioz applications use no JSP; an unused JSP engine compiles and runs any `.jsp` file that reaches the web application. Jetty's `NoJspServlet` counts as disabled.
    - **Directory listings:** the default servlet's `dirAllowed` (Jetty, `true` by default) or `listings` (Tomcat, `false` by default), including Jetty's context parameter `org.eclipse.jetty.servlet.Default.dirAllowed`.
