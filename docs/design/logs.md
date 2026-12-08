@@ -111,7 +111,7 @@ Since 0.14.2.
 
 A text field above the table of recent events shows only the events that contain its text. It narrows what the page already shows. It is not a query, so `GetRecentEvents` and its XML and JSON do not change, and the filter adds no read to the server.
 
-- **Match:** an event matches when its text contains the filter's text, ignoring case, with spaces at both ends trimmed and runs of white space treated as one space, in the filter and the event. The text of an event is what its row shows: the message, the throwable and its causes (class names, messages and stack trace elements), and the full names of the logger and thread, which the row shows only as a tooltip. The level and the time are not matched: the table sorts by both. The text is plain: no regular expressions, wildcards or operators. An empty filter shows every event.
+- **Match:** an event matches when its text contains the filter's text, ignoring case, with spaces at both ends trimmed and runs of white space treated as one space, in the filter and the event. The text of an event is what its row shows: the message, the throwable and its causes (class names, messages and stack trace elements), and the full names of the logger and thread, which the row shows only as a tooltip. Each of these texts is matched on its own, so a match does not span the message and the throwable. The level and the time are not matched: the table sorts by both. The text is plain: no regular expressions, wildcards or operators. An empty filter shows every event.
 - **Field:** `<input type="search" id="filter-events">` with a visible label "Filter events", at most 256 characters, beside the Refresh button. It filters as the user types, after a pause of 200 ms, and Escape clears it. Rows that do not match get the `hidden` attribute; their place, any open stack trace and the sort are kept. The text of each row is read when the filter applies, not copied.
 - **Count:** while the filter has text, a status line (`role="status"`) says "*n* of *m* events match". With no match, it says "No events match" and names the text. Without text it is empty.
 - **Refresh and threshold:** the filter applies again to the new rows after Refresh and after the capture threshold changes, so it stays in effect until cleared.
@@ -121,7 +121,7 @@ A text field above the table of recent events shows only the events that contain
 
 The text of events is the bounded text already captured (see above), so a filter reads at most 4096 events of at most 8192 characters of message and throwable each. The filter's text is never inserted as markup: the status line sets `textContent`.
 
-Tests: the matching rule is a function in `frontend/src/js/lib/` with its own test (case, white space, causes and stack trace elements, the full logger and thread names, an empty filter); `LogsXsltTest` checks the field, its label and the status line, rendered hidden, and the full logger and thread names in each row.
+Tests: the matching rule is a function in `frontend/src/js/lib/` with its own test (`event-filter.js`: case, white space, causes and stack trace elements, the full logger and thread names, no match across texts, an empty filter); `LogsXsltTest` checks the field, its label and the status line, rendered hidden, and the full logger and thread names in each row.
 
 ## Implementation and tests
 

@@ -512,6 +512,12 @@
   </xsl:apply-templates>
   <p class="actions">
     <button type="button" data-href="{f:to-path('/bzadmin/logs/recent')}" id="refresh-events" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
+    <!-- Shown by bzadmin-logs.js, which filters the rows: without script, it would do nothing -->
+    <span class="events-filter" hidden="hidden">
+      <label for="filter-events">Filter events</label>
+      <input type="search" id="filter-events" maxlength="256" autocomplete="off" spellcheck="false" aria-describedby="filter-events-status"/>
+    </span>
+    <span id="filter-events-status" class="events-filter-status" role="status" hidden="hidden"/>
   </p>
   <div class="panel">
   <p class="recent-events-backend callout">

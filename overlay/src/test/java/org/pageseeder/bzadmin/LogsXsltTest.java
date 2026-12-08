@@ -284,6 +284,25 @@ final class LogsXsltTest {
   }
 
   @Test
+  void rendersTheFilterOfTheRecentEventsHidden() throws Exception {
+    String html = page("bzadmin-logs-recent", "logs-recent", "ok",
+        "<recent-logs backend='logback' threshold='INFO' root-level='INFO' capacity='256' captured='1'>"
+        + "<event level='INFO' logger='org.example.service.OrderService' thread='http-worker-3' timestamp='1792710123000' datetime='2026-10-22T23:02:03Z' message='a'/>"
+        + "</recent-logs>");
+    // Shown by bzadmin-logs.js, so that there is no field that does nothing without script
+    assertTrue(html.contains("<span class=\"events-filter\" hidden>"), html);
+    assertTrue(html.contains("<label for=\"filter-events\">Filter events</label>"), "A visible label: " + html);
+    assertTrue(html.contains("<input type=\"search\" id=\"filter-events\" maxlength=\"256\""), html);
+    assertTrue(html.contains("aria-describedby=\"filter-events-status\""), html);
+    assertTrue(html.contains("<span id=\"filter-events-status\" class=\"events-filter-status\" role=\"status\" hidden></span>"), html);
+    // What the filter matches beyond the text shown: the full logger and thread names
+    assertTrue(html.contains("title=\"org.example.service.OrderService (http-worker-3)\""), html);
+
+    assertFalse(logsPage("bzadmin-logs", "files", RECENT, FILES).contains("filter-events"), "Not in the Files view");
+    assertFalse(page("bzadmin-logs", "logs-recent", "ok", "<no-recent-logs backend='nop'/>").contains("filter-events"), "Nothing to filter");
+  }
+
+  @Test
   void abbreviatesTheLoggersOfKnownPackages() throws Exception {
     String html = page("bzadmin-logs-recent", "logs-recent", "ok",
         "<recent-logs backend='logback' threshold='INFO' root-level='INFO' capacity='256' captured='4'>"

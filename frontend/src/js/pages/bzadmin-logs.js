@@ -1,4 +1,5 @@
 import { clearFlash, dim, flash, on } from '../lib/dom.js';
+import { describeMatches, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
 import { fetchDocument, post, reloadFragment } from '../lib/http.js';
 
 /** The maximum number of lines of a raw log kept in the page when new lines are added. */
@@ -138,6 +139,76 @@ if (page) {
   });
 
   /**
+   * The texts of a recent event that the filter matches: the full logger and thread names (the
+   * tooltip of the logger), the message, and the throwable with its causes and stack.
+   */
+  const eventTexts = (row) => {
+    const [, logger, , message] = row.cells;
+    if (!logger || !message) return [];
+    const texts = [logger.title];
+    for (const node of message.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) texts.push(node.textContent);
+    }
+    for (const part of message.querySelectorAll('.throwable > summary, .throwable > pre')) texts.push(part.textContent);
+    return texts;
+  };
+
+  /**
+   * Shows only the recent events that match the filter, and says how many; the rows keep their
+   * place, so the sort and open stack traces are kept.
+   */
+  const filterEvents = () => {
+    const input = page.querySelector('#filter-events');
+    const status = page.querySelector('#filter-events-status');
+    const tbody = page.querySelector('table.events tbody');
+    if (!input || !status || !tbody) return;
+    const filter = toFilter(input.value);
+    let shown = 0;
+    for (const row of tbody.rows) {
+      const match = matches(eventTexts(row), filter);
+      row.hidden = !match;
+      if (match) shown += 1;
+    }
+    status.textContent = describeMatches(shown, tbody.rows.length, input.value);
+  };
+
+  /** Keeps the filter in the address, without a new history entry. */
+  const rememberFilter = (value) => {
+    const url = new URL(window.location.href);
+    if (value.trim()) url.searchParams.set('q', value);
+    else url.searchParams.delete('q');
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
+  };
+
+  // The filter of the recent events: shown only with script, from the filter in the address
+  const filterInput = page.querySelector('#filter-events');
+  if (filterInput && page.querySelector('table.events')) {
+    filterInput.closest('.events-filter').hidden = false;
+    page.querySelector('#filter-events-status').hidden = false;
+    const q = new URL(window.location.href).searchParams.get('q');
+    if (q) {
+      filterInput.value = q.slice(0, MAX_FILTER);
+      filterEvents();
+    }
+    let pending;
+    const apply = () => {
+      clearTimeout(pending);
+      filterEvents();
+      rememberFilter(filterInput.value);
+    };
+    filterInput.addEventListener('input', () => {
+      clearTimeout(pending);
+      pending = setTimeout(apply, 200);
+    });
+    filterInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !filterInput.value) return;
+      event.preventDefault();
+      filterInput.value = '';
+      apply();
+    });
+  }
+
+  /**
    * Reloads the recent events, their key metrics and the note on the capture threshold. Only the
    * rows of the table are replaced, so that the sortable table keeps its current sort.
    */
@@ -151,6 +222,8 @@ if (page) {
       const tbody = doc.querySelector('table.events tbody');
       if (!tbody) throw new Error('No events in the response');
       table.closest('sortable-table').replaceRows(tbody);
+      // The filter stays in effect until cleared
+      filterEvents();
       for (const selector of ['#recent-metrics', '#recent-threshold-note']) {
         const fetched = doc.querySelector(selector);
         if (fetched) page.querySelector(selector)?.replaceWith(document.adoptNode(fetched));

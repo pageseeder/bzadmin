@@ -1,0 +1,51 @@
+/**
+ * The text filter of the recent log events: an event matches when its text contains the text of
+ * the filter, ignoring case, with spaces trimmed at both ends and runs of white space read as one
+ * space. The text is plain: no regular expressions, wildcards or operators.
+ *
+ * See the contract in docs/design/logs.md (Text filter).
+ */
+
+/** The longest filter, as the `maxlength` of its field. */
+export const MAX_FILTER = 256;
+
+/**
+ * @param {string | null | undefined} text the text of a filter or event
+ * @returns {string} the text in lower case, with white space collapsed and trimmed
+ */
+export function normalize(text) {
+  return (text ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * @param {string | null | undefined} text the text of a filter, from its field or the address
+ * @returns {string} the filter to pass to `matches`: normalized, at most `MAX_FILTER` characters
+ */
+export function toFilter(text) {
+  return normalize((text ?? '').slice(0, MAX_FILTER));
+}
+
+/**
+ * @param {Array<string | null | undefined>} parts the texts of an event: the full logger and thread
+ *   names, the message, the throwable and its causes
+ * @param {string} filter a filter made by `toFilter`
+ * @returns {boolean} whether the event matches; every event matches an empty filter
+ */
+export function matches(parts, filter) {
+  if (!filter) return true;
+  // Each part on its own, so that a match never spans two parts
+  return parts.some((part) => normalize(part).includes(filter));
+}
+
+/**
+ * @param {number} shown the number of events that match
+ * @param {number} total the number of events in the table
+ * @param {string} filter the text of the filter, as typed
+ * @returns {string} the status of the filter, empty without filter
+ */
+export function describeMatches(shown, total, filter) {
+  const text = filter.trim();
+  if (!text) return '';
+  if (shown === 0) return `No events match “${text}”`;
+  return `${shown} of ${total} ${total === 1 ? 'event matches' : 'events match'}`;
+}

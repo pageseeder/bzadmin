@@ -12,6 +12,24 @@
     }
   }
 
+  /* The text filter of the recent events, beside Refresh (hidden until the script shows it) */
+  .events-filter:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    label {
+      margin: 0;
+    }
+    input {
+      margin: 0;
+      width: 18rem;
+      max-width: 100%;
+    }
+  }
+  .events-filter-status {
+    color: var(--text-muted);
+  }
+
   /* log files */
   .log-files-table {
     th.size {
