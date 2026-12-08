@@ -26,6 +26,9 @@ import org.pageseeder.bzadmin.log.LogFiles.LogSource;
  * </log-files>
  * }</pre>
  *
+ * <p>{@code compressed="true"} marks a gzip archive ({@code *.log.gz}); its {@code size} is its size on
+ * disk. Archives are not opened to list them.
+ *
  * <p>{@code origin} is {@code configured} (the global property {@value LogFiles#PROPERTY}),
  * {@code detected} (the file appenders of logback) or {@code none}. A registered file is a
  * {@code log-file} without a directory; a directory or file that does not exist is left out.
@@ -33,7 +36,7 @@ import org.pageseeder.bzadmin.log.LogFiles.LogSource;
  * <p>In JSON: {@code {"origin": "detected", "directories": [{"name": ..., "files": [...]}], "files": [...]}}.
  *
  * @author Christophe Lauret
- * @version 0.14.0
+ * @version 0.14.2
  */
 public final class ListLogFiles implements Generator {
 
@@ -73,6 +76,7 @@ public final class ListLogFiles implements Generator {
     out.field("name", file.name());
     out.field("size", file.size());
     out.field("datetime", Instant.ofEpochMilli(file.modified()).toString());
+    if (file.compressed()) out.field("compressed", true);
     out.endObject();
   }
 

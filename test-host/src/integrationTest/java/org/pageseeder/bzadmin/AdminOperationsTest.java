@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -127,6 +128,75 @@ final class AdminOperationsTest {
     // Not a cursor: the end of the file
     Document invalid = parse(raw("follow.log", "&cursor=../../x").body());
     assertEquals("true", xpath(invalid, "//log/@reset"));
+  }
+
+  /**
+   * A gzip archive: listed, decompressed from its start, without new lines to follow, and the lines
+   * before as for a text file.
+   */
+  @Test
+  void readsACompressedLogFile() throws Exception {
+    gzip(logs.resolve("archive.2026-12-01.0.log.gz"), "one INFO\ntwo WARN\nthree\n", 1);
+    Files.write(logs.resolve("data.gz"), new byte[]{0x1F, (byte) 0x8B});
+    Document list = parse(host.get("/bzadmin/logs.src").body());
+    assertEquals("true", xpath(list, "//log-file[@name='archive.2026-12-01.0.log.gz']/@compressed"));
+    assertEquals("", xpath(list, "//log-file[@name='short.log']/@compressed"));
+    assertEquals("0", xpath(list, "count(//log-file[@name='data.gz'])"), "Only *.log.gz archives");
+    Document xml = parse(raw("archive.2026-12-01.0.log.gz", "&lines=2&cursor=" + encode("0123456789abcdef.0.1")).body());
+    assertEquals("true", xpath(xml, "//log/@compressed"));
+    assertEquals("false", xpath(xml, "//log/@reset"), "The cursor is ignored");
+    assertEquals("", xpath(xml, "//log/@cursor"), "No new lines to follow");
+    assertEquals("", xpath(xml, "//log/@stopped"));
+    assertEquals("24", xpath(xml, "//log/@uncompressed-size"));
+    assertEquals("24", xpath(xml, "//log/@read"));
+    assertEquals("two WARN", xpath(xml, "//log/line[1]"));
+    assertEquals("2", xpath(xml, "//log/line[1]/@n"));
+    Document earlier = parse(raw("archive.2026-12-01.0.log.gz", "&before=" + encode(xpath(xml, "//log/@before"))).body());
+    assertEquals("false", xpath(earlier, "//log/@reset"));
+    assertEquals("one INFO", xpath(earlier, "//log/line[1]"));
+    assertEquals("1", xpath(earlier, "count(//log/line)"));
+    assertEquals("", xpath(earlier, "//log/@before"), "The first line of the archive");
+    String id = LogIds.fixture("archive.2026-12-01.0.log.gz");
+    String html = host.get("/bzadmin/logs/raw.html?id=" + id).body();
+    assertFalse(html.contains("follow-log"), html);
+    assertTrue(html.contains("A compressed archive, read from its start"), html);
+    String json = host.get("/bzadmin/logs/raw.json?id=" + id).body();
+    assertJson(json, "\"compressed\":true");
+    assertJson(json, "\"uncompressedSize\":24");
+    assertFalse(json.contains("\"cursor\""), json);
+  }
+
+  @Test
+  void reportsWhyACompressedLogFileWasNotReadToItsEnd() throws Exception {
+    Path whole = gzip(logs.resolve("cut.log.gz"), "line INFO\n", 10_000);
+    byte[] bytes = Files.readAllBytes(whole);
+    Files.write(whole, java.util.Arrays.copyOf(bytes, bytes.length / 2));
+    Document cut = parse(raw("cut.log.gz", "").body());
+    assertEquals("ends-early", xpath(cut, "//log/@stopped"));
+    assertEquals("", xpath(cut, "//log/@uncompressed-size"));
+    assertEquals("1000", xpath(cut, "count(//log/line)"), "The lines before the cut");
+    Files.writeString(logs.resolve("text.log.gz"), "fixture text, not gzip\n");
+    Document text = parse(raw("text.log.gz", "").body());
+    assertEquals("invalid", xpath(text, "//log/@stopped"));
+    assertEquals("0", xpath(text, "count(//log/line)"));
+    // 200 MB of text in a small archive: decompressed up to the limit only
+    gzip(logs.resolve("large.log.gz"), "line\n".repeat(200_000), 200);
+    Document large = parse(raw("large.log.gz", "").body());
+    assertEquals("output-limit", xpath(large, "//log/@stopped"));
+    assertEquals(Long.toString(128L * 1024 * 1024), xpath(large, "//log/@read"));
+    assertEquals("200000000", xpath(large, "//log/@reported-size"));
+    assertEquals("1000", xpath(large, "count(//log/line)"));
+  }
+
+  /**
+   * @return the file, the text repeated in a gzip archive.
+   */
+  private static Path gzip(Path file, String text, int times) throws Exception {
+    byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+    try (GZIPOutputStream gzip = new GZIPOutputStream(Files.newOutputStream(file), 64 * 1024)) {
+      for (int i = 0; i < times; i++) gzip.write(bytes);
+    }
+    return file;
   }
 
   /**

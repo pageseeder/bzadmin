@@ -66,6 +66,36 @@ final class LogsXsltTest {
     assertFalse(html.contains("<optgroup"), "Not grouped without dated files: " + html);
   }
 
+  @Test
+  void groupsCompressedLogFiles() throws Exception {
+    String html = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='4' truncated='false'>"
+        + archive("c1", "app.1.log.gz") + file("c2", "app.log") + archive("c3", "app.2026-12-01.0.log.gz")
+        + file("c4", "app.2026-12-02.log")
+        + "</log-directory></log-files>");
+    String select = html.substring(html.indexOf("<select id=\"switch-logs-file\""), html.indexOf("</select>"));
+    assertEquals("<optgroup label=\"Current\">" + option("c2", "app.log") + "</optgroup>"
+        + "<optgroup label=\"2026-12\">" + option("c4", "app.2026-12-02.log") + compressed("c3", "app.2026-12-01.0.log.gz") + "</optgroup>"
+        + "<optgroup label=\"Undated archives\">" + compressed("c1", "app.1.log.gz") + "</optgroup>",
+        select.substring(select.indexOf('>') + 1).replaceAll(">\\s+<", "><"), "Archives by date, undated ones last");
+    assertTrue(html.contains("<td data-sort=\"2048\">2 KB (compressed)</td>"), html);
+    assertTrue(html.contains("<dt>Total size</dt><dd class=\"key-metric-value\">8.2 KB</dd><dd class=\"key-metric-detail\">Of the files listed, on disk</dd>"), html);
+    // Only undated files, one of them an archive: grouped, so that the archive is not selected by default
+    String undated = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='2' truncated='false'>"
+        + archive("d1", "app.1.log.gz") + file("d2", "app.log") + "</log-directory></log-files>");
+    assertTrue(undated.contains("<optgroup label=\"Current\">"), undated);
+    assertTrue(undated.indexOf(option("d2", "app.log")) < undated.indexOf(compressed("d1", "app.1.log.gz")), undated);
+  }
+
+  private static String archive(String id, String name) {
+    return "<log-file id='" + id + "' name='" + name + "' size='2048' datetime='2026-10-23T01:02:03Z' compressed='true'/>";
+  }
+
+  private static String compressed(String id, String label) {
+    return "<option value=\"" + id + "\">" + label + " (2 KB, compressed)</option>";
+  }
+
   private static String file(String id, String name) {
     return "<log-file id='" + id + "' name='" + name + "' size='2048' datetime='2026-10-23T01:02:03Z'/>";
   }
@@ -147,6 +177,39 @@ final class LogsXsltTest {
     String bounded = page("bzadmin-logs-raw", "logs-raw", "ok",
         "<log id='0123456789abcdef' name='app.log' size='20' truncated='true' reset='false' cursor='00ff.20.0'><line position='12'>last</line></log>");
     assertTrue(bounded.contains("Only the last 1 lines of this log file are shown."), bounded);
+  }
+
+  @Test
+  void rendersACompressedLog() throws Exception {
+    String html = page("bzadmin-logs-raw", "logs-raw", "ok",
+        "<log id='0123456789abcdef' name='app.1.log.gz' size='2000' compressed='true' truncated='true' reset='false' read='30000'"
+        + " uncompressed-size='30000' before='00ff.12.3'><line position='12' n='3'>three</line><line position='18' n='4'>four</line></log>");
+    assertFalse(html.contains("follow-log"), "No new lines: " + html);
+    assertTrue(html.contains("A compressed archive, read from its start: 2 KB on disk, 30 KB uncompressed."), html);
+    assertTrue(html.contains("Earlier lines of the log file are not shown."), "Numbered lines: " + html);
+    assertTrue(html.contains("data-n=\"3\""), html);
+    assertFalse(html.contains("alert"), html);
+  }
+
+  @Test
+  void explainsWhyAnArchiveWasNotReadToItsEnd() throws Exception {
+    String lines = "<line position='0' n='1'>one</line><line position='4' n='2'>two</line></log>";
+    String head = "<log id='0123456789abcdef' name='app.1.log.gz' size='2000' compressed='true' truncated='false' reset='false' read='134217728' ";
+    String output = page("bzadmin-logs-raw", "logs-raw", "ok", head + "stopped='output-limit' reported-size='300000000'>" + lines);
+    assertTrue(output.contains("Reading stopped after 134.2 MB of uncompressed text, the limit of a read: the lines shown end at line 2, not at the end of the archive."
+        + " The archive reports 300 MB uncompressed."), output);
+    String input = page("bzadmin-logs-raw", "logs-raw", "ok", head + "stopped='input-limit'>" + lines);
+    assertTrue(input.contains("Reading stopped at the limit of compressed data read"), input);
+    assertFalse(input.contains("The archive reports"), input);
+    String early = page("bzadmin-logs-raw", "logs-raw", "ok", head + "stopped='ends-early'>" + lines);
+    assertTrue(early.contains("The archive ends early: it may still be being compressed, or it was cut short. The lines shown end at line 2."), early);
+    String empty = page("bzadmin-logs-raw", "logs-raw", "ok", head + "stopped='ends-early'></log>");
+    assertTrue(empty.contains("The archive ends before its first line"), empty);
+    String corrupt = page("bzadmin-logs-raw", "logs-raw", "ok", head + "stopped='invalid'>" + lines);
+    assertTrue(corrupt.contains("The archive is corrupt after line 2"), corrupt);
+    String invalid = page("bzadmin-logs-raw", "logs-raw", "ok", head + "stopped='invalid'></log>");
+    assertTrue(invalid.contains("This file cannot be read as gzip"), invalid);
+    assertFalse(invalid.contains("uncompressed."), "Size unknown: " + invalid);
   }
 
   @Test

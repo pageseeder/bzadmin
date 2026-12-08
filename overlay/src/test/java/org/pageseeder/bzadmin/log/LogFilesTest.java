@@ -232,6 +232,29 @@ final class LogFilesTest {
     }
   }
 
+  @Test
+  void listsCompressedLogFiles() throws IOException {
+    Files.write(this.logs.resolve("a.2026-12-01.0.log.gz"), new byte[]{0x1F, (byte) 0x8B});
+    Files.write(this.logs.resolve("data.gz"), new byte[]{0x1F, (byte) 0x8B});
+    Files.write(this.logs.resolve("a.log.gz.tmp"), new byte[0]);
+    Files.write(this.logs.resolve(".hidden.log.gz"), new byte[0]);
+    Files.write(this.outside.resolve("secret.log.gz"), new byte[0]);
+    Files.write(this.outside.resolve("server.out.gz"), new byte[0]);
+    Files.createSymbolicLink(this.logs.resolve("link.log.gz"), this.outside.resolve("secret.log.gz"));
+    LogFiles files = LogFiles.of(List.of(this.logs, this.outside.resolve("server.out.gz")));
+    List<LogSource> sources = files.list();
+    assertEquals(List.of("a.2026-12-01.0.log.gz", "a.log", "b.log"), names(sources.get(0)), "Only *.log.gz archives, no links");
+    LogFile archive = sources.get(0).files().get(0);
+    assertTrue(archive.compressed());
+    assertEquals(2, archive.size(), "The size on disk");
+    assertFalse(sources.get(0).files().get(1).compressed());
+    assertTrue(sources.get(1).files().get(0).compressed(), "A registered file named *.gz");
+    assertNotNull(files.findByName("a.2026-12-01.0.log.gz"));
+    for (String name : new String[]{"data.gz", "a.log.gz.tmp", ".hidden.log.gz", "link.log.gz", "secret.log.gz"}) {
+      assertNull(files.findByName(name), name);
+    }
+  }
+
   /**
    * @return the ID of the file found, which identifies its real path.
    */

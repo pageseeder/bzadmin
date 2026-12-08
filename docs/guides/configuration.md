@@ -4,7 +4,7 @@
 
 Set the global property `berlioz.admin.logs` to comma-separated files or directories relative to the application's data folder. When it is absent, logback file appenders supply the locations if logback is available. Only allowed files are listed; reads are bounded and do not follow escaping symbolic links. See [logs design](../design/logs.md).
 
-In the Files view, the selector lists files without a date in their name first, such as the live `app.log`, then dated files by month (`app-2026-11-06.log`) or by year (`app-2026-11.log`), newest first. A date has `-` or `_` between its parts; names such as `app-20261106.log` are listed with the undated files.
+In the Files view, the selector lists files without a date in their name first, such as the live `app.log`, then dated files by month (`app-2026-11-06.log`) or by year (`app-2026-11.log`), newest first. A date has `-` or `_` between its parts; names such as `app-20261106.log` are listed with the undated files. Archives that logback compresses (`*.log.gz`) are listed with the files of their date, or under "Undated archives" without one; they are read from their start, up to 128 MiB of text, and the page says when the lines shown do not reach the end of the archive.
 
 Recent events require logback. File reading works without a logging backend when locations are configured explicitly. Changing the recent-event capture threshold does not change application logger levels.
 

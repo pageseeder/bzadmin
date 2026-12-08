@@ -8,20 +8,19 @@ Version `0.14.0` is the first public release, at `org.pageseeder.berlioz:pso-bza
 
 [0.14.1](docs/release/0.14.1.md) was released on 18 November 2026, with the Redirects tab, redaction of system property values and fixes for some known limitations of 0.14.0.
 
-[0.14.2](docs/release/0.14.2.md), in development, adds a [mode-specific access ceiling](docs/access.md#3-limit-access-by-mode-optional) with `berlioz.admin.access` and a read-only Security view on the Application page, with the optional `berlioz.admin.environment` hint; see [security checks](docs/guides/security.md). It requires Berlioz 0.14.7.
+[0.14.2](docs/release/0.14.2.md), in development, adds a [mode-specific access ceiling](docs/access.md#3-limit-access-by-mode-optional) with `berlioz.admin.access` and a read-only Security view on the Application page, with the optional `berlioz.admin.environment` hint; see [security checks](docs/guides/security.md). The Files view of the Logs page reads the log files that Logback's rolling policies compress with gzip, within bounds; see [compressed log files](docs/design/logs.md#compressed-log-files). It requires Berlioz 0.14.7.
 
 Also planned for 0.14.2, in this order:
 
-1. Read log files that Logback's rolling policies compress with gzip (`.log.gz`). List them with the other files of their date, and read them as complete, unchanging files: no live updates, and a tail that decompresses the stream from its start. Bound the compressed bytes read and the decompressed bytes produced, so a small file cannot expand without limit, and report when a read stopped at a limit. Show the compressed size, and the uncompressed size from the gzip trailer only where it is meaningful. `.zip` archives are out of scope. See the [contract](docs/design/logs.md#compressed-log-files).
-2. Add a text filter for the bounded Recent logs view. Show the relative sizes of listed log files by day using dates in their file names; keep current and undated files separate, and describe file size rather than bytes written that day.
-3. Add container checks to the Security view, from the servlet registrations and initialization parameters that the container's default descriptor (Jetty's `webdefault`, Tomcat's `conf/web.xml`) adds to the application:
+1. Add a text filter for the bounded Recent logs view. Show the relative sizes of listed log files by day using dates in their file names; keep current and undated files separate, and describe file size rather than bytes written that day.
+2. Add container checks to the Security view, from the servlet registrations and initialization parameters that the container's default descriptor (Jetty's `webdefault`, Tomcat's `conf/web.xml`) adds to the application:
    - **JSP:** whether a JSP servlet is registered and mapped (`*.jsp`, `*.jspx`). Many Berlioz applications use no JSP; an unused JSP engine compiles and runs any `.jsp` file that reaches the web application. Jetty's `NoJspServlet` counts as disabled.
    - **Directory listings:** the default servlet's `dirAllowed` (Jetty, `true` by default) or `listings` (Tomcat, `false` by default), including Jetty's context parameter `org.eclipse.jetty.servlet.Default.dirAllowed`.
    - **Writable default servlet:** Tomcat's `readonly=false`, which allows `PUT` and `DELETE`.
    - Report the settings that affect behavior rather than security, such as `welcomeServlets` and `redirectWelcome`, as facts in the Application view rather than as checks. Report a parameter as Verify when the container's defaults are unknown, and settings in `jetty.xml` or `server.xml`, such as the `Server` header or the error report valve, as Verify only.
-4. Show simple key type names in cache configuration with the full class name available, and make cache warnings easier to scan.
-5. Add a package filter to the Application performance and status-code tables. Keep their headline metrics application-wide and label that scope when the rows are filtered.
-6. Keep refining keyboard navigation, dialogs, errors, refresh behavior and accessibility based on feedback.
+3. Show simple key type names in cache configuration with the full class name available, and make cache warnings easier to scan.
+4. Add a package filter to the Application performance and status-code tables. Keep their headline metrics application-wide and label that scope when the rows are filtered.
+5. Keep refining keyboard navigation, dialogs, errors, refresh behavior and accessibility based on feedback.
 
 Other 0.14.x maintenance, not scheduled for a release:
 

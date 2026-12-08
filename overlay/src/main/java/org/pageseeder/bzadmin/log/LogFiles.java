@@ -46,8 +46,10 @@ import org.pageseeder.berlioz.GlobalSettings;
  *     framework (logback, see {@link LoggingBackends}), as Bastille's {@code ListAvailableLogFiles}.</li>
  * </ul>
  *
- * <p>In a directory, only regular files named {@code *.log} that are not hidden or symbolic links;
- * a source itself may be a link. At most {@value #MAX_SCAN} directory entries are read per
+ * <p>In a directory, only regular files named {@code *.log}, or {@code *.log.gz} for the archives
+ * that logging frameworks compress, that are not hidden or symbolic links; a source itself may be a
+ * link. A file whose name ends in {@code .gz} is {@linkplain LogFile#compressed() compressed},
+ * whether listed in a directory or registered; the name decides, so a listing never opens a file. At most {@value #MAX_SCAN} directory entries are read per
  * directory; of the log files found, the {@value #MAX_FILES} most recently modified are listed, but
  * any of them can be read, by ID or {@linkplain #findByName(String) by name} (dated logs past the
  * listing stay reachable). A name is only compared with the names of these files: it never becomes
@@ -56,7 +58,7 @@ import org.pageseeder.berlioz.GlobalSettings;
  * <p>Nothing is cached: every call reads the file system and the configuration.
  *
  * @author Christophe Lauret
- * @version 0.14.0
+ * @version 0.14.2
  */
 public final class LogFiles {
 
@@ -266,7 +268,7 @@ public final class LogFiles {
    */
   private static @Nullable LogFile logFile(Path entry) throws IOException {
     String name = entry.getFileName().toString();
-    if (!name.endsWith(".log") || name.startsWith(".")) return null;
+    if (!(name.endsWith(".log") || name.endsWith(".log.gz")) || name.startsWith(".")) return null;
     try {
       BasicFileAttributes attributes = Files.readAttributes(entry, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
       return attributes.isRegularFile() ? new LogFile(id(entry), name, entry, attributes, true) : null;
@@ -429,6 +431,11 @@ public final class LogFiles {
     /** @return when it was last modified, when it was listed. */
     long modified() {
       return this.modified;
+    }
+
+    /** @return whether it is a gzip archive: its name ends in {@code .gz}. */
+    boolean compressed() {
+      return this.name.endsWith(".gz");
     }
 
     /**

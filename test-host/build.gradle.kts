@@ -2,6 +2,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Random
+import java.util.zip.GZIPOutputStream
 import org.akhikhl.gretty.AppStartTask
 
 /*
@@ -74,7 +75,8 @@ gretty {
 
 // Older dated log files next to those of the dev server, as logback would have rolled them over,
 // so that the Files view of the Logs page has files of several sizes and levels to show: one has a
-// stack trace per error, the oldest has more lines than a page shows, and lines longer than shown
+// stack trace per error, the oldest has more lines than a page shows, and lines longer than shown;
+// two are gzip archives, as logback compresses them, one cut short as if still being compressed
 val devLogSamples = tasks.register("devLogSamples") {
   description = "Adds dated log files to the log directory of the dev server"
   val dir = devLogsDir
@@ -87,15 +89,17 @@ val devLogSamples = tasks.register("devLogSamples") {
       "WARN"  to listOf("Slow generator GetPsmlContent: 1250 ms", "No PSML file for /content/missing.psml", "Request without nonce"),
       "ERROR" to listOf("Unable to transform /content/home.psml", "Generator failed: GetPsmlContent"))
     val loggers = listOf("o.p.berlioz.servlet.BerliozServlet", "o.p.bzadmin.GetPsmlContent", "o.p.bzadmin.DevStaticCacheFilter", "o.p.berlioz.xslt.XSLTransformer")
-    // Days ago and number of lines
-    for ((days, lines) in listOf(1 to 150, 2 to 600, 5 to 3000)) {
+    // Days ago, number of lines, and how the file is stored: "log", "gz", or "cut" (gzip cut short)
+    for ((days, lines, kind) in listOf(Triple(1, 150, "log"), Triple(2, 600, "log"), Triple(5, 3000, "log"),
+        Triple(8, 4000, "gz"), Triple(9, 4000, "cut"))) {
       val date = today.minusDays(days.toLong())
-      val file = dir.resolve("app.$date.log")
+      val file = dir.resolve(if (kind == "log") "app.$date.log" else "app.$date.0.log.gz")
       if (file.exists()) continue
       dir.mkdirs()
       val random = Random(days.toLong())
       var time = date.atTime(7, 0)
-      file.bufferedWriter().use { out ->
+      val stream = if (kind == "log") file.outputStream() else GZIPOutputStream(file.outputStream())
+      stream.bufferedWriter().use { out ->
         repeat(lines) { i ->
           time = time.plusNanos((2_000L + random.nextInt(30_000)) * 1_000_000)
           val level = when (random.nextInt(20)) { 0 -> "ERROR"; 1, 2 -> "WARN"; 3, 4, 5 -> "DEBUG"; else -> "INFO" }
@@ -111,6 +115,7 @@ val devLogSamples = tasks.register("devLogSamples") {
           }
         }
       }
+      if (kind == "cut") file.writeBytes(file.readBytes().let { it.copyOf(it.size / 2) })
       file.setLastModified(time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
     }
   }

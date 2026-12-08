@@ -325,7 +325,7 @@
         <tr>
           <td><a href="{f:to-path('/bzadmin/logs/raw')}?id={@id}" class="log-file-link" data-id="{@id}"><xsl:value-of select="@name"/></a></td>
           <td title="{parent::log-directory/@path}"><xsl:value-of select="parent::log-directory/@name"/></td>
-          <td data-sort="{@size}"><xsl:value-of select="f:to-size(@size)"/></td>
+          <td data-sort="{@size}"><xsl:value-of select="f:to-size(@size)"/><xsl:if test="@compressed = 'true'"> (compressed)</xsl:if></td>
           <td data-sort="{@datetime}"><xsl:sequence select="f:last-modified(@datetime)"/></td>
         </tr>
       </xsl:for-each>
@@ -340,26 +340,27 @@
 <!--
   The options to select a log file, grouped by the period of the date in their names (see f:log-period):
   undated files first under 'Current', so that the live log is selected by default, then the periods
-  and the files in them from newest to oldest. Without dated files, the options are not grouped.
+  and the files in them from newest to oldest, then the undated archives, which are not current.
+  Without dated files or undated archives, the options are not grouped.
 -->
 <xsl:template match="log-files" mode="bzadmin-logs-options">
   <xsl:variable name="files" select="descendant::log-file"/>
   <!-- The directory is shown when the files come from more than one place -->
   <xsl:variable name="prefixed" select="count(log-directory) + (if (log-file) then 1 else 0) gt 1"/>
-  <xsl:variable name="grouped" select="some $name in $files/@name satisfies f:log-period($name) != ''"/>
-  <xsl:for-each-group select="$files" group-by="f:log-period(@name)">
-    <xsl:sort select="if (current-grouping-key() = '') then 1 else 0" data-type="number" order="descending"/>
+  <xsl:variable name="grouped" select="some $file in $files satisfies f:log-group($file) != ''"/>
+  <xsl:for-each-group select="$files" group-by="f:log-group(.)">
+    <xsl:sort select="if (current-grouping-key() = '') then 2 else if (current-grouping-key() = '#archives') then 0 else 1" data-type="number" order="descending"/>
     <xsl:sort select="current-grouping-key()" order="descending"/>
     <xsl:variable name="options" as="element(option)*">
       <xsl:for-each select="current-group()">
         <xsl:sort select="f:log-date(@name)" order="descending"/>
         <xsl:sort select="@name"/>
         <xsl:sort select="string(parent::log-directory/@name)"/>
-        <option value="{@id}"><xsl:value-of select="if ($prefixed and parent::log-directory) then concat(parent::log-directory/@name, '/', @name) else @name"/> (<xsl:value-of select="f:to-size(@size)"/>)</option>
+        <option value="{@id}"><xsl:value-of select="if ($prefixed and parent::log-directory) then concat(parent::log-directory/@name, '/', @name) else @name"/> (<xsl:value-of select="f:to-size(@size)"/><xsl:if test="@compressed = 'true'">, compressed</xsl:if>)</option>
       </xsl:for-each>
     </xsl:variable>
     <xsl:choose>
-      <xsl:when test="$grouped"><optgroup label="{if (current-grouping-key() = '') then 'Current' else current-grouping-key()}"><xsl:sequence select="$options"/></optgroup></xsl:when>
+      <xsl:when test="$grouped"><optgroup label="{if (current-grouping-key() = '') then 'Current' else if (current-grouping-key() = '#archives') then 'Undated archives' else current-grouping-key()}"><xsl:sequence select="$options"/></optgroup></xsl:when>
       <xsl:otherwise><xsl:sequence select="$options"/></xsl:otherwise>
     </xsl:choose>
   </xsl:for-each-group>
@@ -395,6 +396,16 @@
 </xsl:function>
 
 <!--
+  The group of a log file in the selector: the period of the date in its name (see f:log-period), or
+  '#archives' for an undated archive, which is not a current file, or '' for another undated file.
+-->
+<xsl:function name="f:log-group" as="xs:string">
+  <xsl:param name="file" as="element(log-file)"/>
+  <xsl:variable name="period" select="f:log-period($file/@name)"/>
+  <xsl:sequence select="if ($period = '' and $file/@compressed = 'true') then '#archives' else $period"/>
+</xsl:function>
+
+<!--
   The log files listed, their total size, the largest and the last modified
 -->
 <xsl:template match="log-files" mode="bzadmin-logs-key-metrics">
@@ -415,7 +426,7 @@
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Total size'"/>
       <xsl:with-param name="value" select="f:size(sum($files/@size))"/>
-      <xsl:with-param name="detail" select="'Of the files listed'"/>
+      <xsl:with-param name="detail" select="if ($files[@compressed = 'true']) then 'Of the files listed, on disk' else 'Of the files listed'"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Largest'"/>
@@ -627,6 +638,7 @@
     <p><svg-icon name="warning"/> Only the last <xsl:value-of select="f:count(count(log/line))"/> lines of this log file are shown.</p>
   </div>
   </xsl:if>
+  <xsl:apply-templates select="log[@compressed = 'true']" mode="bzadmin-logs-archive"/>
   <!-- One span per line, followed by a line feed, so that a selection copies the text alone: the line numbers are generated content -->
   <pre class="rawlog" data-reset="{log/@reset = 'true'}"><code><xsl:for-each select="descendant::line">
     <span class="{if (@level) then lower-case(@level) else lower-case(preceding-sibling::line[@level][1]/@level)}" data-position="{@position}">
@@ -636,7 +648,7 @@
     </span><xsl:text>&#xA;</xsl:text>
   </xsl:for-each></code></pre>
   <!-- Below the lines, where the new lines are added -->
-  <xsl:if test="log">
+  <xsl:if test="log[not(@compressed = 'true')]">
   <form id="follow-log" action="{f:to-path('/bzadmin/logs/raw')}">
     <input type="hidden" name="id" value="{log/@id}"/>
     <input type="hidden" name="cursor" value="{log/@cursor}"/>
@@ -644,6 +656,31 @@
   </form>
   </xsl:if>
   </section>
+</xsl:template>
+
+<!--
+  A compressed log file: what was read of the archive, and why reading stopped before its end. An
+  archive does not change, so it has no new lines to show.
+-->
+<xsl:template match="log" mode="bzadmin-logs-archive">
+  <xsl:variable name="last" select="line[last()]/@n"/>
+  <p class="muted" id="log-archive">A compressed archive, read from its start: <xsl:value-of select="f:size(@size)"/> on disk<xsl:if
+    test="@uncompressed-size">, <xsl:value-of select="f:size(@uncompressed-size)"/> uncompressed</xsl:if>.</p>
+  <xsl:if test="@stopped">
+  <div class="alert callout">
+    <p><svg-icon name="warning"/><xsl:text> </xsl:text>
+    <xsl:choose>
+      <xsl:when test="@stopped = 'invalid' and not(line)">This file cannot be read as gzip: it is not a gzip archive, or it is corrupt.</xsl:when>
+      <xsl:when test="@stopped = 'invalid'">The archive is corrupt after line <xsl:value-of select="$last"/>: the lines shown end there, not at the end of the archive.</xsl:when>
+      <xsl:when test="@stopped = 'ends-early' and not(line)">The archive ends before its first line: it may still be being compressed, or it was cut short.</xsl:when>
+      <xsl:when test="@stopped = 'ends-early'">The archive ends early: it may still be being compressed, or it was cut short. The lines shown end at line <xsl:value-of select="$last"/>.</xsl:when>
+      <xsl:when test="@stopped = 'output-limit'">Reading stopped after <xsl:value-of select="f:size(@read)"/> of uncompressed text, the limit of a read: the lines shown end at line <xsl:value-of select="$last"/>, not at the end of the archive.</xsl:when>
+      <xsl:otherwise>Reading stopped at the limit of compressed data read, after <xsl:value-of select="f:size(@read)"/> of uncompressed text: the lines shown end at line <xsl:value-of select="$last"/>, not at the end of the archive.</xsl:otherwise>
+    </xsl:choose>
+    <xsl:if test="@reported-size"> The archive reports <xsl:value-of select="f:size(@reported-size)"/> uncompressed.</xsl:if>
+    </p>
+  </div>
+  </xsl:if>
 </xsl:template>
 
 </xsl:stylesheet>

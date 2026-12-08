@@ -49,11 +49,13 @@ if (page) {
     const doc = await fetchDocument(`${form.action}?${new URLSearchParams(new FormData(form))}`);
     const fetched = doc.querySelector('#log-content');
     const log = fetched?.querySelector('pre.rawlog');
-    if (!log || !fetched.querySelector('#follow-log')) throw new Error('No log in the response');
+    if (!log) throw new Error('No log in the response');
     // The file was rotated or truncated: show it again from its end
     if (log.dataset.reset === 'true') {
       content.replaceChildren(...document.adoptNode(fetched).childNodes);
-      flash(content.querySelector('#follow-log [type=submit]'), 'The log file was replaced: showing its end');
+      // A compressed log has no new lines to show
+      const anchor = content.querySelector('#follow-log [type=submit]') ?? content.querySelector('pre.rawlog');
+      flash(anchor, 'The log file was replaced: showing its end');
       return null;
     }
     return fetched;
@@ -111,7 +113,8 @@ if (page) {
       const code = content.querySelector('pre.rawlog code');
       const added = [...fetched.querySelectorAll('pre.rawlog > code > span')];
       code.prepend(...document.adoptNode(fetched.querySelector('pre.rawlog code')).childNodes);
-      // Drop the newest lines: the new lines are then read from the first line dropped
+      // Drop the newest lines: the new lines are then read from the first line dropped (a compressed
+      // log has no new lines: the page shows them again when it is reloaded)
       if (code.children.length > MAX_LINES) {
         const follow = content.querySelector('#follow-log');
         let line;
@@ -119,7 +122,7 @@ if (page) {
           line = code.lastElementChild;
           removeLine(line);
         }
-        follow.elements.cursor.value = cursorAt(follow.elements.cursor.value, line);
+        if (follow) follow.elements.cursor.value = cursorAt(follow.elements.cursor.value, line);
       }
       const before = fetched.querySelector('#earlier-log').elements.before.value;
       form.elements.before.value = before;

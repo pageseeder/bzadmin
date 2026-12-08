@@ -14,7 +14,7 @@ The Files view selects a file with a form (`#switch-logs`) that works without sc
 
 ## Compressed log files
 
-Planned for 0.14.2: not implemented yet. This section is the contract to implement against.
+Since 0.14.2.
 
 Logback's rolling policies compress archived files with gzip when their file name pattern ends in `.gz`, for example `app.%d{yyyy-MM-dd}.%i.log.gz` gives `app.2026-12-01.0.log.gz`. The Files view lists these archives and reads them as complete, unchanging files. `.zip` archives, other compression formats and archives that hold several files are out of scope.
 
@@ -42,11 +42,13 @@ The `log` element gains these attributes for an archive:
 | `compressed` | `true`. |
 | `size` | Size on disk, as for text files. |
 | `uncompressed-size` | The exact uncompressed size, when the read reached the end of the archive. |
-| `reported-size` | When the read stopped early: the uncompressed size from the gzip trailer (`ISIZE`), only if it is larger than the bytes decompressed. It is a hint, not a measurement: it holds the size modulo 4 GiB, of the last gzip member only. |
+| `reported-size` | When the read stopped at a limit (`output-limit` or `input-limit`): the uncompressed size from the gzip trailer (`ISIZE`), only if it is larger than the bytes decompressed. It is a hint, not a measurement: it holds the size modulo 4 GiB, of the last gzip member only. |
 | `stopped` | Absent when the archive was read to its end; otherwise why reading stopped: `output-limit`, `input-limit`, `ends-early` (the archive ends before its trailer: it may still be being compressed, or it was cut short), or `invalid` (not gzip, or a corrupt stream or checksum). |
 | `read` | The uncompressed bytes decompressed by this read. |
 
-When reading stops, the lines decompressed so far are still returned. The page then says that the lines shown end at line *n* and not at the end of the archive, and why. With `invalid` and no lines, the page says that the file cannot be read as gzip. The archive's own checksum and length (CRC-32 and `ISIZE`) are checked only when a read reaches the end. In JSON, the same fields are written with the same names.
+When reading stops, the lines decompressed so far are still returned. The page then says that the lines shown end at line *n* and not at the end of the archive, and why. With `invalid` and no lines, the page says that the file cannot be read as gzip. Each member's checksum and length (CRC-32 and `ISIZE`) are checked when the read reaches the member's end. Bytes after the last member that do not start another are ignored, as `gzip` does. In JSON, the same fields are written, with hyphenated names in camel case (`uncompressedSize`, `reportedSize`), as Berlioz writes them.
+
+`GzipReader` decompresses with `Inflater` rather than `GZIPInputStream`, which reads the next member by calling itself (an archive of many empty members overflows the stack before the input limit applies) and does not tell a file cut short from a corrupt one.
 
 ### Pages
 
@@ -63,6 +65,7 @@ The read is still confined to listed files, opened by ID or exact name, without 
 - `LogFiles` / `ListLogFiles`: `*.log.gz` is listed and `compressed` is reported; other `.gz` files, hidden archives and links to archives are not listed; registered `.gz` files are read as gzip.
 - `GetLogEntries` via `AdminOperationsTest`: `compressed`, no `cursor`, `stopped`, and the `before` cursor.
 - `LogsXsltTest`: grouping of dated and undated archives, no follow form, the stop messages.
+- `CompressedLogTailTest` covers the `LogTail` cases above; `AdminOperationsTest` reads a 200 MB archive to the output limit.
 - `devLogSamples` adds a dated `.log.gz` archive and a cut-short one to the development host.
 
 ## Recent events
@@ -73,4 +76,4 @@ The Recent view lists events most recent first; generator output stays in captur
 
 ## Implementation and tests
 
-Java: `overlay/src/main/java/org/pageseeder/bzadmin/log/`; frontend: `frontend/src/js/pages/bzadmin-logs.js`; XSLT: `overlay/src/main/resources/META-INF/berlioz/xslt/html/bzadmin/logs.xsl`. Adapter tests run separately with logback; `NoLogbackHostTest` checks its absence. `AdminOperationsTest` covers bounded file operations. Log4j2 live capture remains future scope.
+Java: `overlay/src/main/java/org/pageseeder/bzadmin/log/` (archives: `GzipReader`, `LogTail.readCompressed`); frontend: `frontend/src/js/pages/bzadmin-logs.js`; XSLT: `overlay/src/main/resources/META-INF/berlioz/xslt/html/bzadmin/logs.xsl`. Adapter tests run separately with logback; `NoLogbackHostTest` checks its absence. `AdminOperationsTest` covers bounded file operations. Log4j2 live capture remains future scope.

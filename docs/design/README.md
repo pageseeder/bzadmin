@@ -10,7 +10,7 @@ These documents explain current behavior, integration contracts and design ratio
 | Cache administration | [Cache contract](cache-contract.md) | CacheAdminTest and isolated provider tests in `overlay/src/cacheTest` |
 | PSML files | [Repository and browsing](psml.md) | PsmlFilesTest and repository unit tests |
 | Redirects and forwards | [Redirects contract](redirects.md) | RedirectsTest, SnapshotFieldsTest and TargetsTest |
-| Logs | [Files and recent events](logs.md) | AdminOperationsTest, NoLogbackHostTest and isolated logback tests |
+| Logs | [Files and recent events](logs.md) | AdminOperationsTest, LogTailTest, CompressedLogTailTest, LogFilesTest, NoLogbackHostTest and isolated logback tests |
 | Logging configuration | [Logging configuration](logging-configuration.md) | LogbackInspectionTest, LoggingConfigurationOutputTest, LogsXsltTest, LoggingConfigurationTest and NoLogbackHostTest |
 | XSLT | [Resources and documentation](xslt.md), [resolver decision](xslt-resolution-decision.md) | XsltDocumentationTest and resolver/documenter tests |
 | Application and system | [Diagnostics](diagnostics.md), [output schemas](metadata-contract.md) | DiagnosticsTest and frontend sampling tests |

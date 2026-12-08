@@ -15,6 +15,7 @@ import org.pageseeder.berlioz.output.OutputWriter.FieldOption;
 import org.pageseeder.bzadmin.access.AdminGuard;
 import org.pageseeder.bzadmin.access.AdminPermission;
 import org.pageseeder.bzadmin.log.LogFiles.LogFile;
+import org.pageseeder.bzadmin.log.LogTail.Archive;
 
 import org.jspecify.annotations.Nullable;
 
@@ -63,8 +64,29 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>In JSON: {@code {"id": ..., "name": "app.log", "truncated": true, "cursor": ..., "lines": [{"position": 5242000, "n": 1201, "level": "INFO", "text": "..."}]}}.
  *
+ * <h3>Compressed files</h3>
+ *
+ * <p>A gzip archive ({@link LogFile#compressed()}) is decompressed from its start (see
+ * {@link LogTail#readCompressed}): positions count uncompressed bytes, every line has its number, and
+ * of the lines read at most {@value #MAX_BYTES} bytes are kept. A read stops after
+ * {@value #MAX_UNCOMPRESSED} uncompressed bytes or {@value #MAX_COMPRESSED} compressed bytes. An
+ * archive does not change, so {@code cursor} is ignored and the response has none; {@code before}
+ * works as for text files.
+ *
+ * <pre>{@code
+ * <log id="..." name="app.2026-12-01.0.log.gz" size="1048576" compressed="true" truncated="true" reset="false"
+ *      read="15728640" uncompressed-size="15728640" before="...">
+ * }</pre>
+ *
+ * <p>{@code size} is the size on disk, {@code read} the uncompressed bytes read.
+ * {@code uncompressed-size} is given when the read reached the end of the archive. {@code stopped}
+ * says why it did not: {@code output-limit}, {@code input-limit}, {@code ends-early} (the archive is
+ * cut short, or still being compressed) or {@code invalid} (not gzip, or corrupt); the lines read
+ * until then are returned. After a limit, {@code reported-size} is the uncompressed size in the gzip
+ * trailer, when it is larger than the bytes read: a hint, modulo 4 GiB and of the last member only.
+ *
  * @author Christophe Lauret
- * @version 0.14.0
+ * @version 0.14.2
  */
 public final class GetLogEntries implements Generator {
 
@@ -75,6 +97,12 @@ public final class GetLogEntries implements Generator {
   static final int MAX_LINE_LENGTH = 8192;
 
   static final long MAX_BYTES = 4L * 1024 * 1024;
+
+  /** The maximum number of uncompressed bytes of an archive read. */
+  static final long MAX_UNCOMPRESSED = 128L * 1024 * 1024;
+
+  /** The maximum number of compressed bytes of an archive read. */
+  static final long MAX_COMPRESSED = 16L * 1024 * 1024;
 
   /** Levels to look for, as Bastille. */
   private static final String[] LEVELS = {"INFO", "WARN", "ERROR", "DEBUG"};
@@ -88,11 +116,12 @@ public final class GetLogEntries implements Generator {
     // Neither: the usual response of Berlioz for a missing parameter (400)
     if (id == null && name == null) req.parameter("id").asString().required();
     @Nullable String before = req.getParameter("before");
-    @Nullable String given = before != null ? before : req.getParameter("cursor");
-    @Nullable LogCursor cursor = LogCursor.parse(given);
     LogFiles logs = LogFiles.fromSettings();
     @Nullable LogFile file = id != null ? logs.find(id) : logs.findByName(name);
     if (file == null) return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
+    // An archive does not change: nothing to continue from
+    @Nullable String given = before != null || file.compressed() ? before : req.getParameter("cursor");
+    @Nullable LogCursor cursor = LogCursor.parse(given);
     if (!LogReads.acquire()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
     LogTail tail;
     long size;
@@ -101,9 +130,13 @@ public final class GetLogEntries implements Generator {
       String identity = file.identity();
       try (SeekableByteChannel channel = file.open()) {
         size = channel.size();
-        tail = before != null
-            ? LogTail.readBefore(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH)
-            : LogTail.read(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH);
+        if (file.compressed()) {
+          tail = LogTail.readCompressed(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH, MAX_UNCOMPRESSED, MAX_COMPRESSED);
+        } else {
+          tail = before != null
+              ? LogTail.readBefore(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH)
+              : LogTail.read(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH);
+        }
       }
     } catch (NoSuchFileException ex) {
       // Deleted or replaced by a link since it was listed
@@ -123,9 +156,19 @@ public final class GetLogEntries implements Generator {
     out.field("id", file.id());
     out.field("name", file.name());
     out.field("size", size);
+    @Nullable Archive archive = tail.archive();
+    if (archive != null) out.field("compressed", true);
     out.field("truncated", tail.truncated());
     out.field("reset", tail.reset() || invalidCursor);
-    out.field("cursor", tail.cursor().toString());
+    if (archive != null) {
+      out.field("read", tail.bytesRead());
+      if (archive.uncompressedSize() >= 0) out.field("uncompressed-size", archive.uncompressedSize());
+      if (archive.reportedSize() >= 0) out.field("reported-size", archive.reportedSize());
+      GzipReader.@Nullable Stop stopped = archive.stopped();
+      if (stopped != null) out.field("stopped", stopped.toString());
+    } else {
+      out.field("cursor", tail.cursor().toString());
+    }
     @Nullable LogCursor before = tail.before();
     if (before != null) out.field("before", before.toString());
     out.startArray("lines", ContextOption.JSON_ONLY);
