@@ -152,7 +152,7 @@ password itself:
 </berlioz>
 ```
 
-Anywhere else, a hash (PBKDF2-HMAC-SHA256, 600,000 iterations), made by typing the password twice in the
+Anywhere else, a hash (PBKDF2-HMAC-SHA256, 600,000 iterations), made from a typed or generated password in the
 **Login** view of the Config page (`/bzadmin/config.html?view=login`, with the permission to operate), or in
 a terminal, without a running application:
 

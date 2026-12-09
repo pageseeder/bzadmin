@@ -349,7 +349,7 @@ final class AdminOperationsTest {
   @Test
   void makesAPasswordHash() throws Exception {
     String password = " fixture-secret-password é ";
-    String form = "password=" + URLEncoder.encode(password, StandardCharsets.UTF_8) + "&confirm=" + URLEncoder.encode(password, StandardCharsets.UTF_8);
+    String form = "password=" + URLEncoder.encode(password, StandardCharsets.UTF_8);
     HttpResponse<String> response = host.post("/bzadmin/api/config/password/hash.xml", form);
     assertEquals(200, response.statusCode(), response.body());
     assertEquals("no-store", response.headers().firstValue("Cache-Control").orElse(""));
@@ -362,12 +362,11 @@ final class AdminOperationsTest {
     assertFalse(response.body().contains("fixture-secret"), response.body());
     assertJson(host.post("/bzadmin/api/config/password/hash.json", form).body(), "\"iterations\":600000,\"hash\":\"$pbkdf2-sha256$i=600000$");
 
-    HttpResponse<String> mismatch = host.post("/bzadmin/api/config/password/hash.xml", "password=fixture-secret-a&confirm=fixture-secret-b");
-    assertEquals(400, mismatch.statusCode());
-    assertEquals("mismatch", xpath(parse(mismatch.body()), "/no-password-hash/@problem"));
-    assertEquals("missing", xpath(parse(host.post("/bzadmin/api/config/password/hash.xml", "password=&confirm=").body()), "/no-password-hash/@problem"));
+    HttpResponse<String> empty = host.post("/bzadmin/api/config/password/hash.xml", "password=");
+    assertEquals(400, empty.statusCode());
+    assertEquals("missing", xpath(parse(empty.body()), "/no-password-hash/@problem"));
     String longest = "x".repeat(1025);
-    assertEquals("too-long", xpath(parse(host.post("/bzadmin/api/config/password/hash.xml", "password=" + longest + "&confirm=" + longest).body()), "/no-password-hash/@problem"));
+    assertEquals("too-long", xpath(parse(host.post("/bzadmin/api/config/password/hash.xml", "password=" + longest).body()), "/no-password-hash/@problem"));
     assertFalse(Files.readString(Paths.get(System.getProperty("bzadmin.test.logs"), "fixture.log")).contains("fixture-secret-password"), "Not logged");
   }
 
@@ -406,8 +405,8 @@ final class AdminOperationsTest {
     assertJson(host.get("/bzadmin/logs/recent.json").body(), "\"backend\":\"logback\",\"version\":\"" + xpath(xml, "//recent-logs/@version") + "\",\"threshold\":\"INFO\"");
     assertJson(host.get("/bzadmin/logs.json").body(), "\"origin\":\"detected\"");
     String html = host.get("/bzadmin/logs/recent.html").body();
-    assertTrue(html.contains("<label for=\"threshold-level\" class=\"input-group-label\">Capture threshold</label>"), html);
-    assertTrue(html.contains("<option value=\"INFO\" selected>Info (default)</option>"), html);
+    assertTrue(html.contains("<label for=\"threshold-level\">Capture threshold</label>"), html);
+    assertTrue(html.contains("<option value=\"INFO\" selected>INFO (default)</option>"), html);
   }
 
   @Test
@@ -517,7 +516,7 @@ final class AdminOperationsTest {
       "/bzadmin/api/logs/recent/threshold?threshold=WARN", "/bzadmin/api/application/statistics/reset",
       "/bzadmin/api/reload", "/bzadmin/api/config/reload", "/bzadmin/api/services/reload", "/bzadmin/api/xslt/cache/clear",
       "/bzadmin/api/redirects/reload", "/bzadmin/api/etags/reset",
-      "/bzadmin/api/config/password/hash?password=x&confirm=x"})
+      "/bzadmin/api/config/password/hash?password=x"})
   void rejectsGetForOperations(String path) throws Exception {
     int query = path.indexOf('?');
     String target = query < 0 ? path + ".src" : path.substring(0, query) + ".src" + path.substring(query);

@@ -1,6 +1,7 @@
 import { adminConfig } from '../lib/admin-login.js';
 import { clearFlash, flash, on } from '../lib/dom.js';
 import { fetchDocument, postControl, reloadFragment } from '../lib/http.js';
+import { passwordLength, randomPassword } from '../lib/password.js';
 
 const page = document.querySelector('.page-bzadmin-config');
 if (page) {
@@ -93,25 +94,33 @@ if (page) {
     if (confirm(question)) reload(form, 'config', 'Reloaded ({applied})');
   });
 
-  // When making a password hash (Login view): the fields are cleared once it is made
+  // When showing or hiding a password (Login view): the button is pressed while the password shows
+  on(page, 'click', '.password-reveal', (event, button) =>
+    reveal(button, button.getAttribute('aria-pressed') !== 'true')
+  );
+
+  // When generating a password (Login view): shown, so that it can be kept
+  on(page, 'click', '#password-hash-generate', (event, button) => {
+    const form = button.form;
+    const length = form.querySelector('#password-hash-length');
+    length.value = String(passwordLength(length.value));
+    form.elements.password.value = randomPassword(Number(length.value));
+    reveal(form.querySelector('.password-reveal'), true);
+    clearFlash(form.querySelector('button[type="submit"]'));
+  });
+
+  // When making a password hash (Login view): the password stays in its field, to be copied
   on(page, 'submit', '#password-hash', async (event, form) => {
     event.preventDefault();
     const button = form.querySelector('button[type="submit"]');
-    const { password, confirm: again } = form.elements;
-    if (password.value !== again.value) {
-      flash(button, 'The passwords differ', { type: 'error' });
-      again.focus();
-      return;
-    }
     button.disabled = true;
     try {
       const doc = await fetchDocument(form.action, 'application/xml', {
         method: 'POST',
-        body: new URLSearchParams(new FormData(form))
+        body: new URLSearchParams({ password: form.elements.password.value })
       });
       const hash = doc.querySelector('password-hash')?.getAttribute('hash');
       if (!hash) throw new Error('no hash in the response');
-      form.reset();
       clearFlash(button);
       const result = page.querySelector('#password-hash-result');
       result.querySelector('#password-hash-config').textContent = adminConfig(form.dataset.username, hash);
@@ -123,17 +132,12 @@ if (page) {
     }
   });
 
-  on(page, 'click', '#password-hash-copy', async (event, button) => {
-    const config = page.querySelector('#password-hash-config');
-    try {
-      await navigator.clipboard.writeText(config.textContent);
-      flash(button, 'Copied');
-    } catch {
-      // Select it instead, to copy by hand
-      getSelection().selectAllChildren(config);
-      flash(button, 'Unable to copy: selected instead', { type: 'error' });
-    }
-  });
+  on(page, 'click', '#password-hash-copy', (event, button) =>
+    copy(button, page.querySelector('#password-hash-config'))
+  );
+  on(page, 'click', '#password-hash-copy-password', (event, button) =>
+    copy(button, page.querySelector('#password-hash-password'))
+  );
 
   // When switching between the global properties and the deployment
   on(page, 'click', '.secondary-nav a', async (event, link) => {
@@ -156,13 +160,51 @@ if (page) {
 }
 
 /**
+ * Shows or hides the password of the field that a reveal button controls.
+ *
+ * @param {HTMLButtonElement} button a `.password-reveal` button
+ * @param {boolean} shown whether the password shows
+ */
+function reveal(button, shown) {
+  const field = document.getElementById(button.getAttribute('aria-controls'));
+  field.type = shown ? 'text' : 'password';
+  button.setAttribute('aria-pressed', String(shown));
+  button.querySelector('svg-icon')?.setAttribute('name', shown ? 'eye-slash' : 'eye');
+  // The password can be copied while it shows
+  const copier = button.parentElement.querySelector('#password-hash-copy-password');
+  if (copier) copier.hidden = !shown;
+}
+
+/**
+ * Copies the text of an element or the value of a field, or selects it when the clipboard refuses.
+ *
+ * @param {HTMLElement} button
+ * @param {HTMLElement} source a field or an element with text
+ */
+async function copy(button, source) {
+  const field = source instanceof HTMLInputElement;
+  try {
+    await navigator.clipboard.writeText(field ? source.value : source.textContent);
+    flash(button, 'Copied');
+  } catch {
+    // Select it instead, to copy by hand
+    if (field) {
+      source.select();
+    } else {
+      getSelection().selectAllChildren(source);
+    }
+    flash(button, 'Unable to copy: selected instead', { type: 'error' });
+  }
+}
+
+/**
  * @param {Error & {status?: number}} error
  * @returns {string} why no hash was made
  */
 function hashError(error) {
   switch (error.status) {
     case 400:
-      return 'Not hashed: the password is empty, longer than 1024 characters, or typed differently';
+      return 'Not hashed: the password is empty or longer than 1024 characters';
     case 403:
       return 'Not hashed: requires the permission to operate';
     case 429:

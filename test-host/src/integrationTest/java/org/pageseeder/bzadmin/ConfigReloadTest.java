@@ -108,7 +108,7 @@ final class ConfigReloadTest {
     assertEquals("1000", xpath(resized, "//recent-logs/@capacity"));
     assertTrue(Long.parseLong(xpath(resized, "//recent-logs/@captured")) >= captured, "The count continues");
     assertTrue(Integer.parseInt(xpath(resized, "count(//event)")) >= held, "The events captured are kept");
-    assertTrue(host.get("/bzadmin/logs.html").body().contains("at most 1000, set by the global property"));
+    assertTrue(host.get("/bzadmin/logs.html").body().contains("the last 1000 are kept, set by the global property"));
 
     Files.writeString(config, capacity("99999"));
     host.post(RELOAD, "berlioz-reload=config");

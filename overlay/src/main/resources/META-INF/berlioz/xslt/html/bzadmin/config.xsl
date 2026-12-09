@@ -543,20 +543,30 @@
           A fallback login, with a BASIC challenge, needs a user name and a password in the global configuration.</p>
       </xsl:otherwise>
     </xsl:choose>
-    <p class="muted">The fallback login is accepted over HTTPS, or over plain HTTP from this machine only. The page never shows the password or its hash.</p>
+    <p class="muted">The fallback login is accepted over HTTPS, or over plain HTTP from this machine only. The page never shows the configured password or its hash.</p>
   </div>
   <div class="panel">
     <h2>Make a password hash</h2>
-    <p>Type the password twice to get its hash (PBKDF2-HMAC-SHA256, 600,000 iterations), and put the hash in place of the password in <code><xsl:value-of select="$file"/></code>.
+    <p>Type or generate a password to get its hash (PBKDF2-HMAC-SHA256, 600,000 iterations), and put the hash in place of the password in <code><xsl:value-of select="$file"/></code>.
       The server computes the hash and keeps neither the password nor the hash.</p>
     <form id="password-hash" class="password-hash-form" method="post" action="{f:xml-url('/bzadmin/api/config/password/hash')}"
           data-username="{($login/@username, 'admin')[1]}" autocomplete="off">
       <label for="password-hash-password">Password</label>
-      <input id="password-hash-password" class="password-hash-field" type="password" name="password" required="required"
-             maxlength="1024" autocomplete="new-password" spellcheck="false"/>
-      <label for="password-hash-confirm">Password again</label>
-      <input id="password-hash-confirm" class="password-hash-field" type="password" name="confirm" required="required"
-             maxlength="1024" autocomplete="new-password" spellcheck="false"/>
+      <div class="password-hash-input">
+        <input id="password-hash-password" class="password-hash-field" type="password" name="password" required="required"
+               maxlength="1024" autocomplete="new-password" spellcheck="false"/>
+        <button type="button" class="button hollow password-reveal" aria-controls="password-hash-password" aria-pressed="false" aria-label="Show password"><svg-icon name="eye"/></button>
+        <button type="button" id="password-hash-copy-password" class="button hollow" hidden="hidden">Copy<span class="visually-hidden"> the password</span></button>
+      </div>
+      <p class="password-hash-generate">
+        <button type="button" id="password-hash-generate" class="button hollow">Generate</button>
+        <xsl:text> </xsl:text>
+        <label for="password-hash-length">Length</label>
+        <xsl:text> </xsl:text>
+        <input id="password-hash-length" class="password-hash-length" type="number" min="12" max="64" value="20"/>
+        <xsl:text> </xsl:text>
+        <span class="muted">printable ASCII characters</span>
+      </p>
       <p>
         <xsl:choose>
           <xsl:when test="$authorized">

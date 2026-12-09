@@ -27,15 +27,14 @@ final class AdminLoginTest {
 
   @Test
   void checksThePasswordToHash() {
-    assertEquals("missing", HashAdminPassword.problem(null, null));
-    assertEquals("missing", HashAdminPassword.problem("", ""));
-    assertEquals("mismatch", HashAdminPassword.problem("secret", "Secret"));
-    assertEquals("mismatch", HashAdminPassword.problem("secret", null));
+    assertEquals("missing", HashAdminPassword.problem(null));
+    assertEquals("missing", HashAdminPassword.problem(""));
+    assertNull(HashAdminPassword.problem("secret"));
     String longest = "x".repeat(HashAdminPassword.MAX_LENGTH);
-    assertNull(HashAdminPassword.problem(longest, longest));
-    assertEquals("too-long", HashAdminPassword.problem(longest + "x", longest + "x"));
+    assertNull(HashAdminPassword.problem(longest));
+    assertEquals("too-long", HashAdminPassword.problem(longest + "x"));
     // Spaces are part of the password, as in BASIC credentials
-    assertNull(HashAdminPassword.problem(" secret ", " secret "));
+    assertNull(HashAdminPassword.problem(" secret "));
   }
 
 }

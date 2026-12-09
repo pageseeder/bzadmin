@@ -112,8 +112,8 @@ final class AccessCeilingTest {
       // Restored: operate again
       Files.writeString(config, original);
       reload(host);
-      // An operation reaches its generator again (refused there: the passwords differ)
-      HttpResponse<String> hash = host.as(operator).post("/bzadmin/api/config/password/hash.xml", "password=one&confirm=two");
+      // An operation reaches its generator again (refused there: the password is empty)
+      HttpResponse<String> hash = host.as(operator).post("/bzadmin/api/config/password/hash.xml", "password=");
       assertEquals(400, hash.statusCode(), example.name());
       assertTrue(hash.body().contains("no-password-hash"), example.name());
       assertEquals("operate", xpath(summary(host.as(operator)), "//access/@ceiling"), example.name());

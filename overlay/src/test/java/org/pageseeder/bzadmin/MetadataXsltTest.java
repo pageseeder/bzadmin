@@ -420,7 +420,12 @@ final class MetadataXsltTest {
     assertTrue(html.contains("<form id=\"password-hash\" class=\"password-hash-form\" method=\"post\" action=\"/bzadmin/api/config/password/hash.xml\""
         + " data-username=\"fixture&amp;admin\" autocomplete=\"off\">"), html);
     assertTrue(html.contains("<input id=\"password-hash-password\" class=\"password-hash-field\" type=\"password\" name=\"password\""), html);
-    assertTrue(html.contains("name=\"confirm\" required maxlength=\"1024\" autocomplete=\"new-password\""), html);
+    assertFalse(html.contains("name=\"confirm\""), "Typed once, with a button to show it");
+    assertTrue(html.contains("<button type=\"button\" class=\"button hollow password-reveal\" aria-controls=\"password-hash-password\" aria-pressed=\"false\""
+        + " aria-label=\"Show password\"><svg-icon name=\"eye\"></svg-icon></button>"), html);
+    assertTrue(html.contains("<button type=\"button\" id=\"password-hash-generate\" class=\"button hollow\">Generate</button>"), html);
+    assertTrue(html.contains("<input id=\"password-hash-length\" class=\"password-hash-length\" type=\"number\" min=\"12\" max=\"64\" value=\"20\">"), html);
+    assertTrue(html.contains("<button type=\"button\" id=\"password-hash-copy-password\" class=\"button hollow\" hidden>Copy<span class=\"visually-hidden\"> the password</span></button>"), "Shown with the password: " + html);
     assertTrue(html.contains("<button type=\"submit\" class=\"button\">Make the hash</button>"), html);
     assertTrue(html.contains("in <code>config-test.xml</code>"), "The file of the mode");
     assertTrue(html.contains("aria-current=\"page\">Login</a>"), html);

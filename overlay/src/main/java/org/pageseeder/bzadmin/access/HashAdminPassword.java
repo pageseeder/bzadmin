@@ -12,7 +12,7 @@ import org.pageseeder.berlioz.content.Response;
 import org.pageseeder.berlioz.output.OutputWriter;
 
 /**
- * Makes a hash of a password typed twice, for the fallback login ({@link AdminFilter#PASSWORD}):
+ * Makes a hash of a password, for the fallback login ({@link AdminFilter#PASSWORD}):
  * the same hash as the command of {@link AdminPassword}, from the Login view of the Config page.
  *
  * <p>A POST operation ({@link AdminPermission#OPERATE}), though it changes nothing: each hash is a
@@ -22,17 +22,16 @@ import org.pageseeder.berlioz.output.OutputWriter;
  *
  * <h3>Parameters</h3>
  * <ul>
- *   <li>{@code password}: the password, 1 to {@value #MAX_LENGTH} characters;</li>
- *   <li>{@code confirm}: the same password.</li>
+ *   <li>{@code password}: the password, 1 to {@value #MAX_LENGTH} characters.</li>
  * </ul>
  *
  * <pre>{@code <password-hash iterations="600000" hash="$pbkdf2-sha256$i=600000$…$…"/>}</pre>
  *
- * <p>Otherwise {@code <no-password-hash problem="..."/>}: {@code missing}, {@code too-long} or
- * {@code mismatch} with 400, {@code busy} with 429.
+ * <p>Otherwise {@code <no-password-hash problem="..."/>}: {@code missing} or {@code too-long}
+ * with 400, {@code busy} with 429.
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.2
  */
 public final class HashAdminPassword implements Generator {
 
@@ -45,9 +44,8 @@ public final class HashAdminPassword implements Generator {
   @Override
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
-    @Nullable String password = req.getParameter("password");
-    @Nullable String confirm = req.getParameter("confirm");
-    String problem = problem(password, confirm);
+    String password = req.getParameter("password");
+    String problem = problem(password);
     if (problem != null || password == null) return noHash(out, problem != null ? problem : "missing", ContentStatus.BAD_REQUEST);
     if (!begin()) return noHash(out, "busy", ContentStatus.TOO_MANY_REQUESTS).header("Retry-After", "1");
     char[] chars = password.toCharArray();
@@ -66,13 +64,11 @@ public final class HashAdminPassword implements Generator {
   }
 
   /**
-   * @return the problem with the password and its confirmation, or {@code null} when it can be
-   *   hashed.
+   * @return the problem with the password, or {@code null} when it can be hashed.
    */
-  static @Nullable String problem(@Nullable String password, @Nullable String confirm) {
+  static @Nullable String problem(@Nullable String password) {
     if (password == null || password.isEmpty()) return "missing";
     if (password.length() > MAX_LENGTH) return "too-long";
-    if (!password.equals(confirm)) return "mismatch";
     return null;
   }
 
