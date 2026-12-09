@@ -5,6 +5,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Properties;
+
+import javax.servlet.ServletContext;
+
 import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.BerliozOption;
 import org.pageseeder.berlioz.ConfigLoadDiagnostics;
@@ -38,7 +41,7 @@ import org.pageseeder.bzadmin.log.LoggingBackends;
  *   <component name="berlioz" version="0.14.6"/>
  *   <component name="java" product="OpenJDK 64-Bit Server VM" vendor="Eclipse Adoptium" version="11.0.32+1"/>
  *   <component name="xslt" product="SAXON" version="HE 12.10" vendor="Saxonica" xslt-version="3.0" factory="net.sf.saxon.TransformerFactoryImpl"/>
- *   <component name="container" product="jetty/10.0.26" servlet-api="4.0"/>
+ *   <component name="container" product="jetty/10.0.26" servlet-api="4.0" welcome-servlets="false" redirect-welcome="false"/>
  *   <logging backend="logback" recent-events="true" log-files="backend" configuration="writing"/>
  *   <cache-provider id="ehcache2" label="EHCache 2.11.0.3.31" managers="2"/>
  *   <access roles="true" fallback-login="false" ceiling="operate" ceiling-source="default" permission="operate"/>
@@ -92,7 +95,7 @@ public final class GetApplicationSummary implements Generator {
     component(out, "berlioz", null, known(GlobalSettings.getVersion()));
     java(out);
     xslt(out);
-    container(out, req.getEnvironment());
+    container(out, req.getEnvironment(), AdminGuard.context(req));
     out.endArray();
     logging(out);
     caches(out);
@@ -135,14 +138,29 @@ public final class GetApplicationSummary implements Generator {
     out.endObject();
   }
 
-  static void container(OutputWriter out, Environment env) {
+  /**
+   * The container, with the welcome settings of Jetty's default servlet when the servlet context is
+   * available (docs/design/metadata-contract.md): behavior, not security.
+   */
+  static void container(OutputWriter out, Environment env, @Nullable ServletContext context) {
     @Nullable String product = env.getServerInfo();
     if (product == null) return;
     out.startObject(COMPONENT);
     out.field("name", "container");
     out.field(PRODUCT, product);
     out.optionalField("servlet-api", env.getServletApiVersion());
+    if (context != null) welcome(out, context);
     out.endObject();
+  }
+
+  private static void welcome(OutputWriter out, ServletContext context) {
+    try {
+      ContainerServlets.DefaultServlet servlet = ContainerServlets.defaultServlet(context);
+      if (servlet.welcomeServlets != null) out.field("welcome-servlets", servlet.welcomeServlets);
+      if (servlet.redirectWelcome != null) out.field("redirect-welcome", servlet.redirectWelcome.booleanValue());
+    } catch (RuntimeException ex) {
+      // A container that does not report its registrations: absent
+    }
   }
 
   private static void logging(OutputWriter out) {

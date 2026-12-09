@@ -227,6 +227,50 @@ final class SecurityChecks {
     return new Check("session-timeout", Result.OBSERVED).fact("minutes", minutes);
   }
 
+  /**
+   * @param servlet {@code active}, {@code disabled} or {@code none}.
+   * @param mapped  Whether an active JSP servlet has URL patterns.
+   */
+  static Check jspServlet(String servlet, boolean mapped) {
+    boolean active = "active".equals(servlet);
+    // Whether the host uses JSP cannot be established: in every environment
+    Check check = new Check("jsp-servlet", active && mapped ? Result.VERIFY : Result.OBSERVED).fact("servlet", servlet);
+    if (active) check.fact("mapped", mapped);
+    return check;
+  }
+
+  /**
+   * @param servlet {@code jetty}, {@code tomcat}, {@code other} or {@code none}.
+   * @param allowed Whether the default servlet lists directories; {@code null} when unknown.
+   */
+  static Check directoryListing(String servlet, @Nullable Boolean allowed) {
+    // In web.xml or the container's defaults, which every mode shares: in every environment
+    return new Check("directory-listing", containerResult(servlet, allowed)).fact("servlet", servlet).fact("allowed", allowed);
+  }
+
+  /**
+   * @param servlet  {@code jetty}, {@code tomcat}, {@code other} or {@code none}.
+   * @param writable Whether the default servlet accepts {@code PUT} and {@code DELETE}; {@code null} when unknown.
+   */
+  static Check defaultServletWrites(String servlet, @Nullable Boolean writable) {
+    return new Check("default-servlet-writes", containerResult(servlet, writable)).fact("servlet", servlet).fact("writable", writable);
+  }
+
+  /**
+   * @param container {@code jetty}, {@code tomcat} or {@code other}.
+   */
+  static Check containerConfiguration(String container) {
+    return new Check("container-configuration", Result.VERIFY).fact("container", container);
+  }
+
+  /**
+   * @return attention when a setting of the default servlet is on, verify when its defaults are unknown.
+   */
+  private static Result containerResult(String servlet, @Nullable Boolean on) {
+    if ("other".equals(servlet)) return Result.VERIFY;
+    return Boolean.TRUE.equals(on) ? Result.ATTENTION : Result.OBSERVED;
+  }
+
   static Check transport(boolean secure) {
     return new Check("transport", Result.VERIFY).fact("request-secure", secure);
   }

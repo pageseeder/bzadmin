@@ -31,7 +31,8 @@ final class SecurityReviewTest {
   /** The checks, in the order of the view. */
   private static final List<String> CHECKS = List.of("environment", "access-ceiling", "admin-mappings", "fallback-login",
       "configuration-load", "control-network", "control-key", "error-detail", "profiling", "session-tracking",
-      "session-cookie", "session-timeout", "transport");
+      "session-cookie", "session-timeout", "jsp-servlet", "directory-listing", "default-servlet-writes",
+      "container-configuration", "transport");
 
   @ParameterizedTest
   @EnumSource(HostExample.class)
@@ -76,6 +77,36 @@ final class SecurityReviewTest {
         assertEquals("", check(review, "session-cookie", "name"));
       }
 
+      // The container's servlets: Tomcat registers Jasper (on the test classpath, as a Tomcat has it)
+      // and lists no directory by default; Jetty has no JSP engine here, and kickstart's web fragment
+      // turns off its directory listings and lets servlets deliver welcome files (PrefixHostTest
+      // has Jetty's defaults)
+      if (Container.tomcat()) {
+        assertEquals("active", check(review, "jsp-servlet", "servlet"));
+        assertEquals("true", check(review, "jsp-servlet", "mapped"));
+        assertEquals("verify", check(review, "jsp-servlet", "result"));
+        assertEquals("tomcat", check(review, "directory-listing", "servlet"));
+        assertEquals("tomcat", check(review, "container-configuration", "container"));
+      } else {
+        assertEquals("disabled", check(review, "jsp-servlet", "servlet"));
+        assertEquals("", check(review, "jsp-servlet", "mapped"));
+        assertEquals("observed", check(review, "jsp-servlet", "result"));
+        assertEquals("jetty", check(review, "directory-listing", "servlet"));
+        assertEquals("jetty", check(review, "container-configuration", "container"));
+      }
+      assertEquals("false", check(review, "directory-listing", "allowed"));
+      assertEquals("observed", check(review, "directory-listing", "result"));
+      assertEquals("false", check(review, "default-servlet-writes", "writable"));
+      assertEquals("observed", check(review, "default-servlet-writes", "result"));
+      assertEquals("verify", check(review, "container-configuration", "result"));
+
+      // The welcome settings of Jetty's default servlet, on the Overview
+      Document summary = parse(admin.get("/bzadmin/application.src").body());
+      String container = "//application-summary/component[@name='container']";
+      assertEquals(Container.tomcat() ? "" : "true", xpath(summary, "string(" + container + "/@welcome-servlets)"));
+      assertEquals(Container.tomcat() ? "" : "false", xpath(summary, "string(" + container + "/@redirect-welcome)"));
+      assertEquals(!Container.tomcat(), admin.get("/bzadmin/application.html").body().contains("Welcome files: also from servlets, by forward."));
+
       // HTTPS on the container, or behind the TLS-terminating proxy; plain HTTP for the host filter
       assertEquals(example == HostExample.FILTER ? "false" : "true", check(review, "transport", "request-secure"), example.name());
       assertEquals("verify", check(review, "transport", "result"));
@@ -108,6 +139,7 @@ final class SecurityReviewTest {
       assertTrue(page.contains("popovertarget=\"security-info-control-key\""), "An explanation of each check");
       assertFalse(page.contains("github.com"), "Self-contained: no external link");
       assertTrue(page.contains("id=\"security-metrics\""), "Key metrics");
+      assertTrue(page.contains("id=\"security-container-configuration\" data-result=\"verify\""));
       if (example != HostExample.CONTAINER) {
         assertTrue(page.contains("id=\"security-session-tracking\" data-result=\"attention\""), example.name());
       }

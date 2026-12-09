@@ -147,6 +147,47 @@ final class SecurityChecksTest {
   }
 
   @Test
+  void asksToVerifyAMappedJspServlet() {
+    Check mapped = SecurityChecks.jspServlet("active", true);
+    assertEquals(VERIFY, mapped.result);
+    assertEquals(true, mapped.facts.get("mapped"));
+    assertEquals(OBSERVED, SecurityChecks.jspServlet("active", false).result);
+    Check disabled = SecurityChecks.jspServlet("disabled", false);
+    assertEquals(OBSERVED, disabled.result);
+    assertFalse(disabled.facts.containsKey("mapped"), "Only with an active servlet");
+    assertEquals(OBSERVED, SecurityChecks.jspServlet("none", false).result);
+  }
+
+  @Test
+  void flagsDirectoryListingsInEveryEnvironment() {
+    assertEquals(ATTENTION, SecurityChecks.directoryListing("jetty", true).result);
+    assertEquals(ATTENTION, SecurityChecks.directoryListing("tomcat", true).result);
+    assertEquals(OBSERVED, SecurityChecks.directoryListing("jetty", false).result);
+    assertEquals(OBSERVED, SecurityChecks.directoryListing("none", null).result);
+    Check other = SecurityChecks.directoryListing("other", null);
+    assertEquals(VERIFY, other.result, "Unknown defaults");
+    assertFalse(other.facts.containsKey("allowed"));
+  }
+
+  @Test
+  void flagsAWritableDefaultServletInEveryEnvironment() {
+    assertEquals(ATTENTION, SecurityChecks.defaultServletWrites("tomcat", true).result);
+    assertEquals(OBSERVED, SecurityChecks.defaultServletWrites("tomcat", false).result);
+    assertEquals(OBSERVED, SecurityChecks.defaultServletWrites("jetty", false).result);
+    assertEquals(OBSERVED, SecurityChecks.defaultServletWrites("none", null).result);
+    assertEquals(VERIFY, SecurityChecks.defaultServletWrites("other", null).result);
+  }
+
+  @Test
+  void asksToVerifyTheContainerConfiguration() {
+    for (String container : new String[]{"jetty", "tomcat", "other"}) {
+      Check check = SecurityChecks.containerConfiguration(container);
+      assertEquals(VERIFY, check.result, container);
+      assertEquals(container, check.facts.get("container"));
+    }
+  }
+
+  @Test
   void showsOnlyAStandardCookiePrefix() {
     assertEquals("__Host-JSESSIONID", SecurityChecks.sessionCookie(true, true, "__Host-JSESSIONID").facts.get("name"));
     assertEquals("__Secure-id", SecurityChecks.sessionCookie(true, true, "__Secure-id").facts.get("name"));

@@ -141,6 +141,10 @@
                 <xsl:if test="@vendor"> (<xsl:value-of select="@vendor"/>)</xsl:if>
                 <xsl:if test="@xslt-version"><xsl:text> </xsl:text><span class="tag">XSLT <xsl:value-of select="@xslt-version"/></span></xsl:if>
                 <xsl:if test="@servlet-api"><xsl:text> </xsl:text><span class="tag">Servlet <xsl:value-of select="@servlet-api"/></span></xsl:if>
+                <xsl:if test="@welcome-servlets">
+                  <p class="muted container-welcome">Welcome files: <xsl:value-of select="if (@welcome-servlets = 'true') then 'also from servlets'
+                    else if (@welcome-servlets = 'exact') then 'also from servlets with an exact mapping' else 'static files only'"/>, <xsl:value-of select="if (@redirect-welcome = 'true') then 'by redirect' else 'by forward'"/>.</p>
+                </xsl:if>
                 <xsl:if test="@factory"><details class="component-details"><summary>Technical details</summary><code><xsl:value-of select="@factory"/></code></details></xsl:if>
               </td>
             </tr>
@@ -882,7 +886,8 @@
     <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col" data-sort="none">Finding</th></tr></thead>
     <tbody>
       <xsl:for-each select="('environment', 'access-ceiling', 'admin-mappings', 'fallback-login', 'configuration-load', 'control-network',
-                             'control-key', 'error-detail', 'profiling', 'session-tracking', 'session-cookie', 'session-timeout', 'transport')">
+                             'control-key', 'error-detail', 'profiling', 'session-tracking', 'session-cookie', 'session-timeout',
+                             'jsp-servlet', 'directory-listing', 'default-servlet-writes', 'container-configuration', 'transport')">
         <xsl:variable name="id" select="."/>
         <xsl:variable name="check" select="$security/check[@id = $id]"/>
         <xsl:variable name="label" select="f:security-label($id)"/>
@@ -987,6 +992,10 @@
   <explanation name="session-tracking">Session IDs in URLs (URL rewriting) leak through logs, browser history and the <code>Referer</code> header. Limit tracking to cookies in <code>web.xml</code>, with <code>&lt;tracking-mode&gt;COOKIE&lt;/tracking-mode&gt;</code> in <code>&lt;session-config&gt;</code>.</explanation>
   <explanation name="session-cookie">The <code>Secure</code> and <code>HttpOnly</code> attributes configured in <code>web.xml</code> (<code>&lt;cookie-config&gt;</code>). Unset attributes read as no, and containers can add them themselves, so check the <code>Set-Cookie</code> header that browsers receive over HTTPS. A <code>__Host-</code> name also restricts the cookie to the host and HTTPS.</explanation>
   <explanation name="session-timeout">How long a session lasts without a request, from <code>web.xml</code> or the container. No value is recommended: choose one for the application's users and risks.</explanation>
+  <explanation name="jsp-servlet">The container's default descriptor usually registers a JSP engine and maps it to <code>*.jsp</code>. Many Berlioz applications use no JSP, and an unused engine compiles and runs any <code>.jsp</code> file that reaches the web application. If the application does not use JSP, remove the engine from the container or the mapping from its default descriptor. Jetty without a JSP engine registers a servlet that does not run JSP.</explanation>
+  <explanation name="directory-listing">The container's default servlet can list the files of a folder that has no welcome file. No Berlioz application needs it, and the setting is shared by every mode. On Jetty, it is on by default: Berlioz Kickstart turns it off; without Kickstart, set the context parameter <code>org.eclipse.jetty.servlet.Default.dirAllowed</code> to <code>false</code> in <code>web.xml</code>. On Tomcat, it is off unless <code>listings</code> is <code>true</code>.</explanation>
+  <explanation name="default-servlet-writes">On Tomcat, the default servlet with <code>readonly</code> set to <code>false</code> accepts <code>PUT</code> and <code>DELETE</code>, which write into the web application, including JSP files that then run. Remove the parameter, or set it to <code>true</code>. Jetty's default servlet does not accept them.</explanation>
+  <explanation name="container-configuration">Some settings are in the container's own configuration (<code>jetty.xml</code>, <code>server.xml</code>), which the application cannot read. Check that responses do not show the server's version in the <code>Server</code> header, and that the container's error pages do not show its version, server information or stack traces.</explanation>
   <explanation name="transport">The application cannot see what is in front of it. Check that every user reaches it over HTTPS (with HSTS), that the proxy restricts <code>/bzadmin</code> and Berlioz control parameters, and that the container cannot be reached without the proxy.</explanation>
 </xsl:variable>
 
@@ -1005,6 +1014,10 @@
     else if ($id = 'session-tracking') then 'Session tracking'
     else if ($id = 'session-cookie') then 'Session cookie'
     else if ($id = 'session-timeout') then 'Session timeout'
+    else if ($id = 'jsp-servlet') then 'JSP servlet'
+    else if ($id = 'directory-listing') then 'Directory listings'
+    else if ($id = 'default-servlet-writes') then 'Default servlet writes'
+    else if ($id = 'container-configuration') then 'Container configuration'
     else if ($id = 'transport') then 'Transport'
     else $id"/>
 </xsl:function>
@@ -1106,6 +1119,62 @@
 <xsl:template match="check[@id = 'session-timeout']" mode="bzadmin-security">
   <p><xsl:value-of select="if (xs:integer(@minutes) le 0) then 'Sessions do not expire.' else concat('Sessions expire after ', @minutes, ' minute', if (@minutes = '1') then '' else 's', ' without a request.')"/></p>
 </xsl:template>
+
+<xsl:template match="check[@id = 'jsp-servlet']" mode="bzadmin-security">
+  <p>
+    <xsl:choose>
+      <xsl:when test="@servlet = 'active' and @mapped = 'true'">A JSP engine is registered and mapped: it runs any <code>.jsp</code> file that reaches the application. Check whether the application uses JSP.</xsl:when>
+      <xsl:when test="@servlet = 'active'">A JSP engine is registered, without URL patterns.</xsl:when>
+      <xsl:when test="@servlet = 'disabled'">No JSP engine: the container's JSP servlet does not run JSP.</xsl:when>
+      <xsl:otherwise>No JSP servlet is registered.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'directory-listing']" mode="bzadmin-security">
+  <p>
+    <xsl:value-of select="f:default-servlet(@servlet)"/>
+    <xsl:choose>
+      <xsl:when test="@servlet = 'other'"> its defaults are unknown: check that it does not list directories.</xsl:when>
+      <xsl:when test="@servlet = 'none'"> folders are not listed.</xsl:when>
+      <xsl:when test="@allowed = 'true'"> it lists the files of folders without a welcome file.
+        <xsl:if test="@servlet = 'jetty'">Set <code>org.eclipse.jetty.servlet.Default.dirAllowed</code> to <code>false</code>.</xsl:if>
+        <xsl:if test="@servlet = 'tomcat'">Remove <code>listings</code> or set it to <code>false</code>.</xsl:if></xsl:when>
+      <xsl:otherwise> it does not list directories.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'default-servlet-writes']" mode="bzadmin-security">
+  <p>
+    <xsl:value-of select="f:default-servlet(@servlet)"/>
+    <xsl:choose>
+      <xsl:when test="@servlet = 'other'"> its defaults are unknown: check that it does not accept <code>PUT</code> or <code>DELETE</code>.</xsl:when>
+      <xsl:when test="@servlet = 'none'"> no file can be written through it.</xsl:when>
+      <xsl:when test="@writable = 'true'"> it accepts <code>PUT</code> and <code>DELETE</code> (<code>readonly</code> is not <code>true</code>), which write into the web application.</xsl:when>
+      <xsl:otherwise> it does not accept <code>PUT</code> or <code>DELETE</code>.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'container-configuration']" mode="bzadmin-security">
+  <p>Check that responses do not show the server's version and that error pages from the container do not show server information or stack traces:
+    <xsl:choose>
+      <xsl:when test="@container = 'jetty'">in Jetty, <code>sendServerVersion</code> of the HTTP configuration and the error handler (<code>jetty.xml</code>).</xsl:when>
+      <xsl:when test="@container = 'tomcat'">in Tomcat, the <code>server</code> attribute of each connector and the <code>ErrorReportValve</code> (<code>showReport</code>, <code>showServerInfo</code>) in <code>server.xml</code>.</xsl:when>
+      <xsl:otherwise>in the container's own configuration.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<!-- The start of a sentence about the default servlet, followed by what it does -->
+<xsl:function name="f:default-servlet" as="xs:string">
+  <xsl:param name="servlet" as="xs:string?"/>
+  <xsl:sequence select="if ($servlet = 'jetty') then 'Jetty''s default servlet:'
+    else if ($servlet = 'tomcat') then 'Tomcat''s default servlet:'
+    else if ($servlet = 'none') then 'No servlet is mapped to /:'
+    else 'The servlet mapped to / is not Jetty''s or Tomcat''s;'"/>
+</xsl:function>
 
 <xsl:template match="check[@id = 'transport']" mode="bzadmin-security">
   <p>This request reached the container <xsl:value-of select="if (@request-secure = 'true') then 'over HTTPS' else 'over plain HTTP'"/>.

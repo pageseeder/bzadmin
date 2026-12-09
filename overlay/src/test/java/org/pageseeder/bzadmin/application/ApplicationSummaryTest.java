@@ -41,12 +41,22 @@ final class ApplicationSummaryTest {
   void reportsTheContainerOfBerlioz() {
     Environment env = environment(Map.of("getServerInfo", "jetty/10.0.26", "getServletApiVersion", "4.0"));
     assertEquals("<component name=\"container\" product=\"jetty/10.0.26\" servlet-api=\"4.0\"/>",
-        xml(out -> GetApplicationSummary.container(out, env)));
+        xml(out -> GetApplicationSummary.container(out, env, null)));
+  }
+
+  @Test
+  void reportsTheWelcomeSettingsOfJetty() {
+    Environment env = environment(Map.of("getServerInfo", "jetty/10.0.26", "getServletApiVersion", "4.0"));
+    assertEquals("<component name=\"container\" product=\"jetty/10.0.26\" servlet-api=\"4.0\" welcome-servlets=\"false\" redirect-welcome=\"false\"/>",
+        xml(out -> GetApplicationSummary.container(out, env, ContainerServletsTest.jetty())));
+    // Not for Tomcat
+    assertEquals("<component name=\"container\" product=\"jetty/10.0.26\" servlet-api=\"4.0\"/>",
+        xml(out -> GetApplicationSummary.container(out, env, ContainerServletsTest.tomcat())));
   }
 
   @Test
   void leavesAnUnknownContainerAbsent() {
-    assertEquals("", xml(out -> GetApplicationSummary.container(out, environment(Map.of()))));
+    assertEquals("", xml(out -> GetApplicationSummary.container(out, environment(Map.of()), null)));
   }
 
   private static Environment environment(Map<String, Object> values) {

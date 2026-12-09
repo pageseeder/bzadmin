@@ -72,6 +72,8 @@ public final class GetSecurityReview implements Generator {
         .name().toLowerCase(Locale.ROOT), env));
     checks.add(SecurityChecks.profiling(GlobalSettings.has(BerliozOption.PROFILE), env));
     if (context != null) sessions(context, env, checks);
+    if (context != null) containerServlets(context, checks);
+    checks.add(SecurityChecks.containerConfiguration(ContainerServlets.container(req.getEnvironment().getServerInfo())));
     checks.add(SecurityChecks.transport("https".equalsIgnoreCase(req.getLocation().scheme())));
     write(hint, checks, out);
     return Response.ok();
@@ -120,6 +122,22 @@ public final class GetSecurityReview implements Generator {
     try {
       checks.add(SecurityChecks.sessionTimeout(context.getSessionTimeout()));
     } catch (RuntimeException | LinkageError ex) {
+      // Not available
+    }
+  }
+
+  /**
+   * The servlets that the container's default descriptor adds: left out when the container does not
+   * report its registrations.
+   */
+  private static void containerServlets(ServletContext context, List<Check> checks) {
+    try {
+      ContainerServlets.Jsp jsp = ContainerServlets.jsp(context);
+      ContainerServlets.DefaultServlet servlet = ContainerServlets.defaultServlet(context);
+      checks.add(SecurityChecks.jspServlet(jsp.servlet, jsp.mapped));
+      checks.add(SecurityChecks.directoryListing(servlet.servlet, servlet.allowed));
+      checks.add(SecurityChecks.defaultServletWrites(servlet.servlet, servlet.writable));
+    } catch (RuntimeException ex) {
       // Not available
     }
   }

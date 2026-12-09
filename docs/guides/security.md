@@ -95,6 +95,51 @@ receive over HTTPS. A `__Host-` name also restricts the cookie to the host and H
 How long a session lasts without a request, from `web.xml` or the container. The view reports it without a
 recommended value: choose one for the application's users and risks.
 
+## JSP servlet
+
+The container's default descriptor usually registers a JSP engine mapped to `*.jsp`. Many Berlioz applications
+use no JSP, and an unused engine compiles and runs any `.jsp` file that reaches the web application, so an
+active, mapped engine is marked Verify. If the application does not use JSP, remove the engine from the
+container (on Tomcat, Jasper), or its mapping from the container's default descriptor. Jetty without a JSP
+engine registers a servlet that does not run JSP: nothing to do.
+
+## Directory listings
+
+The container's default servlet can list the files of a folder that has no welcome file. No Berlioz
+application needs it, and the setting is in `web.xml` or the container's defaults, which every mode shares,
+so listings need attention in every environment.
+
+- **Jetty** lists directories by default. Berlioz Kickstart's web fragment turns listings off; a host
+  without Kickstart must set it in `web.xml`:
+
+  ```xml
+  <context-param>
+    <param-name>org.eclipse.jetty.servlet.Default.dirAllowed</param-name>
+    <param-value>false</param-value>
+  </context-param>
+  ```
+
+- **Tomcat** does not list them unless the default servlet's `listings` parameter is `true`.
+
+A servlet mapped to `/` that is neither Jetty's nor Tomcat's default servlet is marked Verify: its defaults
+are unknown.
+
+## Default servlet writes
+
+Tomcat's default servlet with `readonly` set to `false` accepts `PUT` and `DELETE`, which write into the web
+application, including JSP files that then run. It needs attention in every environment: remove the
+parameter, or set it to `true`. Jetty's default servlet does not accept them.
+
+## Container configuration
+
+Some settings are in the container's own configuration, which the application cannot read, so this check is
+always Verify. Check that responses do not show the server's version in the `Server` header, and that the
+container's error pages do not show its version, server information or stack traces:
+
+- **Jetty:** `sendServerVersion` of the HTTP configuration and the error handler, in `jetty.xml`.
+- **Tomcat:** the `server` attribute of each connector, and the `ErrorReportValve` (`showReport`,
+  `showServerInfo`), in `server.xml`.
+
 ## Transport
 
 The application cannot see what is in front of it. Check that every user reaches it over HTTPS (with HSTS), that

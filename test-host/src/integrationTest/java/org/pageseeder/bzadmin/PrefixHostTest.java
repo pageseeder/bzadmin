@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.w3c.dom.Document;
 
 import org.jspecify.annotations.Nullable;
 
@@ -64,6 +65,22 @@ final class PrefixHostTest {
     assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("application/xml"));
     assertEquals("no-store", response.headers().firstValue("Cache-Control").orElse(""));
     assertTrue(response.body().startsWith("<cpu-sample "), response.body());
+  }
+
+  /**
+   * Without kickstart, whose web fragment turns off Jetty's directory listings and lets servlets
+   * deliver welcome files: Jetty's defaults apply.
+   */
+  @Test
+  void reportsTheDefaultsOfTheContainersDefaultServlet() throws Exception {
+    HttpResponse<String> response = host.get("/xml/bzadmin/application?view=security");
+    assertEquals(200, response.statusCode(), response.body());
+    Document xml = parse(response.body());
+    String listing = "//security-review/check[@id='directory-listing']";
+    assertEquals(Container.tomcat() ? "false" : "true", xpath(xml, "string(" + listing + "/@allowed)"));
+    assertEquals(Container.tomcat() ? "observed" : "attention", xpath(xml, "string(" + listing + "/@result)"));
+    String container = "//application-summary/component[@name='container']";
+    assertEquals(Container.tomcat() ? "" : "false", xpath(xml, "string(" + container + "/@welcome-servlets)"));
   }
 
   @Test
