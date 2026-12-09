@@ -187,12 +187,13 @@
             <xsl:variable name="cache" select="."/>
             <xsl:variable name="query" select="f:cache-query(../../@id, ../@id, @name)"/>
             <tr>
-              <td>
+              <!-- Warnings as visible tags (not a tooltip), sizing first; the name stays the sort key -->
+              <td data-sort="{@name}">
                 <a href="{f:to-path('/bzadmin/cache/info')}{$query}"><xsl:value-of select="@name"/></a>
-                <xsl:if test="warning">
+                <xsl:for-each select="f:cache-warnings-ordered(warning)">
                   <xsl:text> </xsl:text>
-                  <span class="cache-warning-icon" title="{string-join(warning/f:cache-warning-label(@code), ', ')}: see the cache information"><svg-icon name="warning"/></span>
-                </xsl:if>
+                  <span class="tag warning"><xsl:value-of select="f:cache-warning-label(@code)"/></span>
+                </xsl:for-each>
               </td>
               <td><xsl:value-of select="@scope"/></td>
               <xsl:for-each select="$metrics">
@@ -308,42 +309,54 @@
 </div>
 </xsl:template>
 
-<!-- What the statistics and the limits suggest, with the ratio and threshold of each warning (of a cache or of all) -->
+<!--
+  What the statistics and the limits suggest (of a cache or of all): how many warnings, then one line each, sizing
+  first: a tag, the ratio against its threshold, and what it means as visible text
+-->
 <xsl:template match="warning" mode="bzadmin-content-cache">
+<xsl:variable name="warnings" select="f:cache-warnings-ordered(../warning)"/>
 <div class="warning callout cache-warnings">
-  <xsl:for-each select="../warning">
-    <p><svg-icon name="warning"/> <strong><xsl:value-of select="f:cache-warning-label(@code)"/>: </strong>
-      <xsl:choose>
-        <xsl:when test="@code = 'low-hit-ratio'">
-          <xsl:value-of select="f:cache-percent(@value)"/> of the requests found an entry (below <xsl:value-of select="f:cache-percent(@threshold)"/>).
-          Entries may be evicted or expire before they are used again, or the cache may hold values that are rarely requested twice.
-        </xsl:when>
-        <xsl:when test="@code = 'high-eviction'">
-          <xsl:value-of select="f:cache-percent(@value)"/> of the entries put were evicted to make room (from <xsl:value-of select="f:cache-percent(@threshold)"/>).
-          The cache may be too small for how the application uses it.
-        </xsl:when>
-        <xsl:when test="@code = 'high-expiration'">
-          <xsl:value-of select="f:cache-percent(@value)"/> of the entries put expired (from <xsl:value-of select="f:cache-percent(@threshold)"/>).
-          The time to live or to idle may be shorter than the time between requests for the same entry.
-        </xsl:when>
-        <xsl:when test="@code = 'unbounded'">
-          No tier of this cache has a limit: it can grow until memory or disk runs out.
-        </xsl:when>
-        <xsl:when test="@code = 'heap-over-allocated'">
-          The heap limits in bytes reach <xsl:value-of select="f:cache-percent(@value)"/> of the maximum heap (from <xsl:value-of select="f:cache-percent(@threshold)"/>),
-          which leaves little for the rest of the application if the caches fill up.
-        </xsl:when>
-        <xsl:when test="@code = 'off-heap-over-allocated'">
-          The off-heap limits reach <xsl:value-of select="f:cache-percent(@value)"/> of the maximum direct memory (from <xsl:value-of select="f:cache-percent(@threshold)"/>),
-          which the JVM also uses for I/O buffers.
-        </xsl:when>
-        <xsl:when test="@code = 'disk-over-allocated'">
-          The disk limits are <xsl:value-of select="f:cache-percent(@value)"/> of the free space of their volume: the caches may not fit if they fill up.
-          The free space excludes what the caches already store there.
-        </xsl:when>
-      </xsl:choose>
-    </p>
-  </xsl:for-each>
+  <p><svg-icon name="warning"/> <strong><xsl:value-of select="count($warnings)"/><xsl:value-of select="if (count($warnings) = 1) then ' warning' else ' warnings'"/></strong></p>
+  <ul class="cache-warning-list">
+    <xsl:for-each select="$warnings">
+      <xsl:variable name="value" select="f:cache-percent(@value)"/>
+      <xsl:variable name="threshold" select="f:cache-percent(@threshold)"/>
+      <li>
+        <span class="tag warning"><xsl:value-of select="f:cache-warning-label(@code)"/></span>
+        <span class="cache-warning-text">
+          <xsl:choose>
+            <xsl:when test="@code = 'low-hit-ratio'">
+              <b><xsl:value-of select="$value"/> of requests found an entry</b> (below <xsl:value-of select="$threshold"/>).
+              Entries may be evicted or expire before they are used again, or the cache may hold values that are rarely requested twice.
+            </xsl:when>
+            <xsl:when test="@code = 'high-eviction'">
+              <b><xsl:value-of select="$value"/> of puts evicted</b> (from <xsl:value-of select="$threshold"/>).
+              The cache may be too small for how the application uses it.
+            </xsl:when>
+            <xsl:when test="@code = 'high-expiration'">
+              <b><xsl:value-of select="$value"/> of puts expired</b> (from <xsl:value-of select="$threshold"/>).
+              The time to live or to idle may be shorter than the time between requests for the same entry.
+            </xsl:when>
+            <xsl:when test="@code = 'unbounded'">
+              <b>No tier has a limit.</b> The cache can grow until memory or disk runs out.
+            </xsl:when>
+            <xsl:when test="@code = 'heap-over-allocated'">
+              <b>Heap limits at <xsl:value-of select="$value"/> of the maximum heap</b> (from <xsl:value-of select="$threshold"/>).
+              Little is left for the rest of the application if the caches fill up.
+            </xsl:when>
+            <xsl:when test="@code = 'off-heap-over-allocated'">
+              <b>Off-heap limits at <xsl:value-of select="$value"/> of the maximum direct memory</b> (from <xsl:value-of select="$threshold"/>).
+              The JVM also uses direct memory for I/O buffers.
+            </xsl:when>
+            <xsl:when test="@code = 'disk-over-allocated'">
+              <b>Disk limits at <xsl:value-of select="$value"/> of the free space of their volume</b> (from <xsl:value-of select="$threshold"/>).
+              The caches may not fit if they fill up; the free space excludes what they already store there.
+            </xsl:when>
+          </xsl:choose>
+        </span>
+      </li>
+    </xsl:for-each>
+  </ul>
   <xsl:if test="../warning/@code = ('low-hit-ratio', 'high-eviction', 'high-expiration')">
     <p class="muted"><small>Statistics warnings come from the counts of the library, after at least 1,000 requests or puts; evictions and expirations only when the hit ratio is below 80%.
       Check the recent activity: the counts may cover a long period.</small></p>
@@ -808,6 +821,13 @@
                         else if ($code = 'off-heap-over-allocated') then 'Off-heap over-allocated'
                         else if ($code = 'disk-over-allocated') then 'Disk over-allocated'
                         else string($code)"/>
+</xsl:function>
+
+<!-- The warnings of a cache or of all, sizing first (what to fix in the configuration), then statistics -->
+<xsl:function name="f:cache-warnings-ordered" as="element(warning)*">
+  <xsl:param name="warnings" as="element(warning)*"/>
+  <xsl:variable name="sizing" select="('unbounded', 'heap-over-allocated', 'off-heap-over-allocated', 'disk-over-allocated')"/>
+  <xsl:sequence select="$warnings[@code = $sizing], $warnings[not(@code = $sizing)]"/>
 </xsl:function>
 
 <xsl:function name="f:cache-tier-label" as="xs:string">

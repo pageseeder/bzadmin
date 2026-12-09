@@ -44,15 +44,6 @@
     margin-bottom: var(--space-5);
   }
 
-  .cache-warnings {
-    svg-icon {
-      color: var(--warning-text);
-    }
-    p:last-child {
-      margin-bottom: 0;
-    }
-  }
-
   .cache-rates td[data-rate] {
     font-variant-numeric: tabular-nums;
   }

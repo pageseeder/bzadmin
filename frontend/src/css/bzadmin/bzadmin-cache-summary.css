@@ -25,14 +25,43 @@
     }
   }
 
-  .cache-warnings svg-icon {
-    color: var(--warning-text);
-  }
-  .cache-warning-icon {
-    color: var(--warning-text);
-  }
   .cache-manager h3 small,
   .cache-provider h2 small {
     color: var(--text-muted);
+  }
+}
+
+/* The warnings of a cache or of all the caches, on the Overview and the cache information: the tags in one column */
+:is(.page-bzadmin-cache-summary, .page-bzadmin-cache-info) .cache-warnings {
+  svg-icon {
+    color: var(--warning-text);
+  }
+  .cache-warning-list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-3) var(--space-4);
+    margin: 0 0 var(--space-4);
+    list-style: none;
+  }
+  .cache-warning-list li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+  }
+  .tag {
+    justify-self: start;
+  }
+  p:last-child {
+    margin-bottom: 0;
+  }
+  @media (max-width: 48rem) {
+    .cache-warning-list,
+    .cache-warning-list li {
+      grid-template-columns: 1fr;
+    }
+    .cache-warning-list li {
+      gap: var(--space-2);
+    }
   }
 }

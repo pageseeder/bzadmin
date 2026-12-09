@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.StringReader;
+import java.util.regex.Pattern;
 
 import javax.xml.transform.stream.StreamSource;
 
@@ -89,6 +90,41 @@ final class OverlayXsltTest {
       String html = OverlayXslt.transform(new StreamSource(new StringReader(xml)));
       assertTrue(html.contains("class=\"cache-status " + status + "\" role=\"img\" aria-label=\"Cache status: " + status + "\" title=\"Status: " + status + "\""), html);
     }
+  }
+
+  @Test
+  void showsCacheWarningsAsVisibleTagsInTheOverview() throws Exception {
+    String xml = "<root service='bzadmin-cache-summary' group='bzadmin'>"
+        + "<header><location path='/bzadmin/cache.html'/><path info='/bzadmin/cache' extension='.html'/></header>"
+        + "<content name='cache-overview' target='main' status='ok'><cache-providers>"
+        + "<cache-provider id='fixture' label='Fixture'><cache-manager id='main' label='Main' status='active' total='1' truncated='false'>"
+        + "<cache name='pages' scope='local' capabilities='statistics'>"
+        + "<warning code='low-hit-ratio' value='0.2' threshold='0.5'/><warning code='unbounded'/></cache>"
+        + "</cache-manager></cache-provider></cache-providers></content></root>";
+    String html = OverlayXslt.transform(new StreamSource(new StringReader(xml)));
+    assertTrue(html.contains("<td data-sort=\"pages\">"), "The name stays the sort key: " + html);
+    assertTrue(Pattern.compile(">pages</a>\\s*<span class=\"tag warning\">Unbounded</span>\\s*<span class=\"tag warning\">Low hit ratio</span>")
+        .matcher(html).find(), "Sizing first, visible: " + html);
+    assertFalse(html.contains("cache-warning-icon"), html);
+  }
+
+  @Test
+  void listsCacheWarningsWithTheirRatioSizingFirst() throws Exception {
+    String xml = "<root service='bzadmin-cache-info' group='bzadmin'>"
+        + "<header><location path='/bzadmin/cache/info.html'/><path info='/bzadmin/cache/info' extension='.html'/></header>"
+        + "<content name='cache-info' target='main' status='ok'><cache-info provider='fixture' manager='main'>"
+        + "<cache name='pages' capabilities='statistics'><statistics/>"
+        + "<warning code='high-eviction' value='0.62' threshold='0.5'/><warning code='heap-over-allocated' value='0.75' threshold='0.5'/>"
+        + "</cache></cache-info></content></root>";
+    String html = OverlayXslt.transform(new StreamSource(new StringReader(xml)));
+    assertTrue(html.contains("<strong>2 warnings</strong>"), html);
+    int heap = html.indexOf("<span class=\"tag warning\">Heap over-allocated</span>");
+    int eviction = html.indexOf("<span class=\"tag warning\">High eviction</span>");
+    assertTrue(heap > 0 && eviction > heap, "Sizing first: " + html);
+    assertTrue(html.contains("<b>62% of puts evicted</b> (from 50%)"), html);
+    assertTrue(html.contains("<b>Heap limits at 75% of the maximum heap</b> (from 50%)"), html);
+    assertTrue(html.contains("Statistics warnings come from"), html);
+    assertTrue(html.contains("Sizing warnings compare"), html);
   }
 
   @Test

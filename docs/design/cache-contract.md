@@ -194,6 +194,9 @@ Caffeine (`keyType`, `valueType`) by their simple name with the full name as its
   registry, never by changing anything; the sizing warnings also on `cache-capacity`, for all the caches. A value the
   library does not report gives no warning (unknown is not unbounded). The statistics warnings (`CacheWarning`)
   are listed under Statistics. Each warning with a ratio has it (`value`) and its `threshold`.
+  The page shows them as tags next to the name of each cache in the Overview, and, on the cache information and
+  the capacity of all the caches, as a counted list, sizing warnings first: a tag, the ratio against its threshold,
+  then what the warning suggests.
 
   | Code | When |
   | --- | --- |
