@@ -38,6 +38,22 @@ export function matches(parts, filter) {
 }
 
 /**
+ * The occurrences of a filter in the text as shown, to highlight them: the same rule as `matches`,
+ * with any run of white space in the text matching a space of the filter.
+ *
+ * @param {string} filter a filter made by `toFilter`
+ * @returns {RegExp | null} a global pattern, or `null` for an empty filter
+ */
+export function highlightPattern(filter) {
+  if (!filter) return null;
+  const source = filter
+    .split(' ')
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('\\s+');
+  return new RegExp(source, 'gi');
+}
+
+/**
  * @param {number} shown the number of events that match
  * @param {number} total the number of events in the table
  * @param {string} filter the text of the filter, as typed

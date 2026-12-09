@@ -106,6 +106,19 @@ statuses and one capture of the startup snapshot.
 
 ## Content
 
+### Key metrics
+
+Since 0.14.2. Four key metrics above the verdict, computed in `logs.xsl` from the same output:
+
+| Metric | Value | Detail |
+| --- | --- | --- |
+| Implementation | The framework and its version (`logback 1.5.38`), or the last part of the logger factory's class without logback. | The file Berlioz configured it with (`[webinf]/config/logback.xml`), or that it uses its own configuration, the console default, or was not configured by Berlioz. |
+| Appenders writing | The appenders that write, without the recent-events appender. | Out of how many, and how many are not started (a warning). |
+| Root level | The effective level of the root logger. | How many other loggers have a level or appenders of their own. |
+| Status errors | logback's ERROR status messages (a warning when any). | Its WARN status messages, and since when they are counted. |
+
+Without logback, only Implementation has a value; the others are not available.
+
 ### Appenders
 
 Each appender once, by identity: an ID within the response, its name, its class, whether it is started and
@@ -253,7 +266,7 @@ read with `fields()` and `SnapshotFields`; generator `GetLoggingConfiguration` (
   `berlioz.errors.detail=standard`, the failure reason, and no absolute path in any format). The test host cannot
   write files into `WEB-INF` before Berlioz starts; the issues are tested on snapshot fields
   (`LoggingConfigurationOutputTest`) and the snapshot by Berlioz.
-- `LogsXsltTest`: the view, the notice in the other views, and no notice when `writing`.
+- `LogsXsltTest`: the view, its key metrics with and without logback, the notice in the other views, and no notice when `writing`.
 - `LoggingConfigurationTest` (packaged host): the test host reports `writing`, with its mode's logback file
   `in-use` (`loaded`), although it also has a classpath `logback.xml`; no absolute path in the startup in XML or
   JSON; details only with `view=config`; the verdict on the Application page; no content without access. Not yet:

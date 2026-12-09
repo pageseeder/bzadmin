@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { describeMatches, matches, MAX_FILTER, normalize, toFilter } from './event-filter.js';
+import { describeMatches, highlightPattern, matches, MAX_FILTER, normalize, toFilter } from './event-filter.js';
 
 const EVENT = [
   'org.example.service.OrderService (http-worker-3)',
@@ -47,6 +47,18 @@ test('every event matches an empty filter', () => {
 
 test('bounds the filter', () => {
   assert.equal(toFilter('x'.repeat(1000)).length, MAX_FILTER);
+});
+
+test('finds the occurrences to highlight', () => {
+  assert.equal(highlightPattern(toFilter('')), null);
+  const found = (text, filter) => Array.from(text.matchAll(highlightPattern(toFilter(filter))), (m) => [m.index, m[0]]);
+  assert.deepEqual(found('Order 42, then order  42 again', 'ORDER 42'), [
+    [0, 'Order 42'],
+    [15, 'order  42']
+  ]);
+  assert.deepEqual(found('save(Store.java:12)\n    at', 'store.java:12) at'), [[5, 'Store.java:12)\n    at']]);
+  assert.deepEqual(found('a.b*c[d]', 'b*c[d]'), [[2, 'b*c[d]']], 'Plain text');
+  assert.deepEqual(found('abc', 'x'), []);
 });
 
 test('describes the matches', () => {

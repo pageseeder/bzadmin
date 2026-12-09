@@ -85,6 +85,19 @@ select {
   font-size: 0.9rem;
 }
 
+/* Rounded fields, without specificity, so that input groups square their inner corners */
+:where(
+  input[type='text'],
+  input[type='password'],
+  input[type='email'],
+  input[type='search'],
+  input[type='number'],
+  select,
+  textarea
+) {
+  border-radius: var(--radius-sm);
+}
+
 code {
   font-family: var(--font-monospace);
   font-size: 0.875em;

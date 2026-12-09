@@ -98,6 +98,9 @@
 -->
 <xsl:template match="logging-configuration" mode="bzadmin-logs-config">
   <xsl:variable name="config" select="."/>
+  <section>
+    <xsl:apply-templates select="." mode="bzadmin-logs-config-metrics"/>
+  </section>
   <section class="panel logging-verdict">
     <div class="callout{if (@verdict = ('problems', 'not-writing')) then ' alert' else ''}">
       <p><svg-icon name="{if (@verdict = 'writing') then 'ok' else if (@verdict = ('problems', 'not-writing')) then 'warning' else 'info-circle'}"/>
@@ -215,6 +218,49 @@
     </xsl:for-each>
   </section>
   </xsl:if>
+</xsl:template>
+
+<!--
+  The key metrics of the Configuration view: the logging implementation and the file that configured
+  it, the appenders that write, the level of the root logger and the status messages of logback.
+  Without logback, only the implementation is available.
+-->
+<xsl:template match="logging-configuration" mode="bzadmin-logs-config-metrics">
+  <xsl:variable name="appenders" select="appender[not(@capture = 'true')]"/>
+  <xsl:variable name="stopped" select="count($appenders[@started = 'false'])"/>
+  <xsl:variable name="root" select="loggers/logger[@name = 'ROOT']"/>
+  <xsl:variable name="in-use" select="startup/candidate[@in-use = 'true']"/>
+  <xsl:variable name="others" select="if (loggers) then xs:integer(loggers/@total) - count($root) else 0"/>
+  <dl class="key-metrics" id="logging-metrics">
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Implementation'"/>
+      <xsl:with-param name="value" select="if (@version) then concat(@framework, ' ', @version) else tokenize(@framework, '\.')[last()]"/>
+      <xsl:with-param name="zero-muted" select="false()"/>
+      <xsl:with-param name="detail" select="if ($in-use) then concat('[', $in-use/@location, ']/', $in-use/@path)
+        else if (startup/@initialised = 'false') then 'Not configured by Berlioz'
+        else if (startup/@configuration = 'console-default') then 'Console at INFO: no file loaded'
+        else if (startup) then 'Its own configuration' else ()"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Appenders writing'"/>
+      <xsl:with-param name="value" select="if (@verdict = 'unsupported') then () else f:count(count($appenders[@writes = 'true']))"/>
+      <xsl:with-param name="detail" select="if (@verdict = 'unsupported') then () else concat('Of ', f:count(count($appenders)), if ($stopped gt 0) then concat(', ', $stopped, ' not started') else '')"/>
+      <xsl:with-param name="warning" select="$stopped gt 0 or @verdict = 'not-writing'"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Root level'"/>
+      <xsl:with-param name="value" select="string($root/@effective-level)"/>
+      <xsl:with-param name="detail" select="if (not($root)) then ()
+        else if ($others = 0) then 'No other logger configured'
+        else concat(f:count($others), if ($others = 1) then ' other logger configured' else ' other loggers configured')"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Status errors'"/>
+      <xsl:with-param name="value" select="if (statuses) then f:count(statuses/@errors) else ()"/>
+      <xsl:with-param name="detail" select="if (statuses) then concat(f:count(statuses/@warnings), if (statuses/@warnings = 1) then ' warning' else ' warnings', if (statuses/@since = 'reset') then ', since the last reset' else ', since logback started') else ()"/>
+      <xsl:with-param name="warning" select="number(statuses/@errors) gt 0"/>
+    </xsl:call-template>
+  </dl>
 </xsl:template>
 
 <!--
@@ -479,6 +525,9 @@
       <xsl:with-param name="label" select="'Captured'"/>
       <xsl:with-param name="value" select="f:count(@captured)"/>
       <xsl:with-param name="detail" select="concat('Since the application started; the last ', f:count(@capacity), ' are kept')"/>
+      <xsl:with-param name="info" as="node()*">
+        <button type="button" class="info-button link-button" popovertarget="recent-info-capacity" aria-label="About the events kept"><svg-icon name="info-circle"/></button>
+      </xsl:with-param>
     </xsl:call-template>
   </dl>
 </xsl:template>
@@ -503,6 +552,23 @@
 </xsl:template>
 
 <!--
+  The level of the application and, when the capture threshold is below it, that the events below it
+  are not captured. Replaced with the events when they are refreshed (#recent-threshold-note).
+
+  @param levels The levels, from the lowest
+-->
+<xsl:template match="recent-logs" mode="bzadmin-recent-threshold-note">
+  <xsl:param name="levels" as="xs:string*"/>
+  <span id="recent-threshold-note">
+    <xsl:if test="@root-level">Application level <b><xsl:value-of select="@root-level"/></b> (root logger)<xsl:text> </xsl:text></xsl:if>
+    <button type="button" class="info-button link-button" popovertarget="recent-info-threshold" aria-label="About the capture threshold"><svg-icon name="info-circle"/></button>
+    <xsl:if test="@root-level and index-of($levels, @threshold) lt index-of($levels, @root-level)">
+      <span class="recent-threshold-warning"><svg-icon name="warning"/> Events below <xsl:value-of select="@root-level"/> are captured only from loggers set to a finer level.</span>
+    </xsl:if>
+  </span>
+</xsl:template>
+
+<!--
   The recent events, the most recent first, their capture threshold and the level of the application
 -->
 <xsl:template match="recent-logs" mode="bzadmin-recent">
@@ -512,45 +578,37 @@
   </xsl:apply-templates>
   <p class="actions">
     <button type="button" data-href="{f:to-path('/bzadmin/logs/recent')}" id="refresh-events" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
-    <!-- Shown by bzadmin-logs.js, which filters the rows: without script, it would do nothing -->
-    <span class="events-filter" hidden="hidden">
-      <label for="filter-events">Filter events</label>
-      <input type="search" id="filter-events" maxlength="256" autocomplete="off" spellcheck="false" aria-describedby="filter-events-status"/>
-    </span>
-    <span id="filter-events-status" class="events-filter-status" role="status" hidden="hidden"/>
   </p>
-  <div class="panel">
-  <p class="recent-events-backend callout">
-    <svg-icon name="info-circle"/>
-    <span>Captured from <b><xsl:value-of select="@backend"/><xsl:if test="@version"><xsl:text> </xsl:text><xsl:value-of select="@version"/></xsl:if></b>
-    by an appender that bzadmin attaches to the root logger, and kept in memory: they are lost when the application restarts,
-    and events of loggers that are not additive do not reach it.</span>
-  </p>
-  <div class="row">
-    <div class="medium-8 columns">
-      <p>The last events that the application logged at or above the capture threshold: at most <xsl:value-of select="@capacity"/>, set by the global property <code>berlioz.admin.logs.recent-capacity</code>.</p>
-      <p class="muted" id="recent-threshold-note">The capture threshold does not change what the application logs<xsl:if test="@root-level">: its level (root logger) is <b><xsl:value-of select="@root-level"/></b></xsl:if>.
-        <xsl:if test="@root-level and index-of($levels, @threshold) lt index-of($levels, @root-level)">Events below <xsl:value-of select="@root-level"/> are not logged, so not captured.</xsl:if></p>
-    </div>
-    <div class="medium-4 columns text-right">
+  <!-- The essentials and the controls; the explanations are in the popovers -->
+  <div class="panel recent-events-panel">
+    <div class="recent-events-toolbar">
+      <!-- Shown by bzadmin-logs.js, which filters the rows: without script, it would do nothing -->
+      <div class="events-filter" hidden="hidden">
+        <label for="filter-events">Filter events</label>
+        <input type="search" id="filter-events" maxlength="256" autocomplete="off" spellcheck="false" aria-describedby="filter-events-status"/>
+        <span id="filter-events-status" class="events-filter-status" role="status"/>
+      </div>
       <form id="set-threshold" action="{f:xml-url('/bzadmin/api/logs/recent/threshold')}" method="post">
-        <div class="input-group">
-          <label for="threshold-level" class="input-group-label">Capture threshold</label>
-          <select id="threshold-level" class="input-group-field" name="threshold">
-            <xsl:variable name="threshold" select="@threshold"/>
-            <xsl:variable name="labels" select="('Trace', 'Debug', 'Info (default)', 'Warnings', 'Errors only', 'Off')"/>
-            <xsl:for-each select="$levels">
-              <xsl:variable name="i" select="position()"/>
-              <option value="{.}"><xsl:if test=". = $threshold"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if><xsl:value-of select="$labels[$i]"/></option>
-            </xsl:for-each>
-          </select>
-          <div class="input-group-button">
-            <button type="submit" class="button alert">Change<span class="visually-hidden"> capture threshold</span></button>
-          </div>
-        </div>
+        <label for="threshold-level">Capture threshold</label>
+        <select id="threshold-level" name="threshold">
+          <xsl:variable name="threshold" select="@threshold"/>
+          <xsl:for-each select="$levels">
+            <option value="{.}"><xsl:if test=". = $threshold"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if><xsl:value-of select="if (. = 'INFO') then 'INFO (default)' else ."/></option>
+          </xsl:for-each>
+        </select>
+        <button type="submit" class="button">Change<span class="visually-hidden"> capture threshold</span></button>
       </form>
     </div>
-  </div>
+    <p class="recent-events-summary">
+      <span>From <b><xsl:value-of select="@backend"/><xsl:if test="@version"><xsl:text> </xsl:text><xsl:value-of select="@version"/></xsl:if></b>, kept in memory
+        <button type="button" class="info-button link-button" popovertarget="recent-info-capture" aria-label="About the capture"><svg-icon name="info-circle"/></button></span>
+      <xsl:apply-templates select="." mode="bzadmin-recent-threshold-note">
+        <xsl:with-param name="levels" select="$levels"/>
+      </xsl:apply-templates>
+    </p>
+    <p id="recent-info-capture" class="info-popover" popover="">Captured by an appender that bzadmin attaches to the root logger, and kept in memory: they are lost when the application restarts, and events of loggers that are not additive do not reach it.</p>
+    <p id="recent-info-threshold" class="info-popover" popover="">The capture threshold selects which of the events that the application logs are kept here. It does not change what the application logs: the levels of its loggers decide that. With the root logger at INFO and a logger set to DEBUG, a DEBUG threshold captures the DEBUG events of that logger, and of the loggers that inherit its level, but no others.</p>
+    <p id="recent-info-capacity" class="info-popover" popover="">The last events that the application logged at or above the capture threshold: at most <xsl:value-of select="@capacity"/>, set by the global property <code>berlioz.admin.logs.recent-capacity</code> (1 to 4096).</p>
   </div>
   <div class="table-scroll" tabindex="0" role="group" aria-label="Recent log events"><sortable-table>
   <table class="basic-table events is-panel" aria-label="Recent log events">

@@ -1,5 +1,8 @@
 import { clearFlash, dim, flash, on } from '../lib/dom.js';
-import { describeMatches, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
+import { describeMatches, highlightPattern, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
+
+/** The most occurrences of the filter highlighted, so that a short filter stays fast. */
+const MAX_HIGHLIGHTS = 2000;
 import { fetchDocument, post, reloadFragment } from '../lib/http.js';
 
 /** The maximum number of lines of a raw log kept in the page when new lines are added. */
@@ -154,6 +157,37 @@ if (page) {
   };
 
   /**
+   * Highlights the occurrences of the filter in the rows shown, with the CSS Custom Highlight API
+   * (`::highlight(event-filter)`): ranges over the text, so the rows are not changed, as they would
+   * be by wrapping the occurrences in `<mark>`. Without the API, nothing is highlighted.
+   */
+  const highlightEvents = (rows, filter) => {
+    if (!window.CSS?.highlights || typeof Highlight === 'undefined') return;
+    const pattern = highlightPattern(filter);
+    if (!pattern) {
+      CSS.highlights.delete('event-filter');
+      return;
+    }
+    const ranges = [];
+    for (const row of rows) {
+      for (const cell of [row.cells[1], row.cells[3]]) {
+        if (!cell) continue;
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const match of node.data.matchAll(pattern)) {
+            if (ranges.length === MAX_HIGHLIGHTS) break;
+            const range = new Range();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            ranges.push(range);
+          }
+        }
+      }
+    }
+    CSS.highlights.set('event-filter', new Highlight(...ranges));
+  };
+
+  /**
    * Shows only the recent events that match the filter, and says how many; the rows keep their
    * place, so the sort and open stack traces are kept.
    */
@@ -163,13 +197,14 @@ if (page) {
     const tbody = page.querySelector('table.events tbody');
     if (!input || !status || !tbody) return;
     const filter = toFilter(input.value);
-    let shown = 0;
+    const shown = [];
     for (const row of tbody.rows) {
       const match = matches(eventTexts(row), filter);
       row.hidden = !match;
-      if (match) shown += 1;
+      if (match) shown.push(row);
     }
-    status.textContent = describeMatches(shown, tbody.rows.length, input.value);
+    highlightEvents(shown, filter);
+    status.textContent = describeMatches(shown.length, tbody.rows.length, input.value);
   };
 
   /** Keeps the filter in the address, without a new history entry. */
@@ -184,7 +219,6 @@ if (page) {
   const filterInput = page.querySelector('#filter-events');
   if (filterInput && page.querySelector('table.events')) {
     filterInput.closest('.events-filter').hidden = false;
-    page.querySelector('#filter-events-status').hidden = false;
     const q = new URL(window.location.href).searchParams.get('q');
     if (q) {
       filterInput.value = q.slice(0, MAX_FILTER);

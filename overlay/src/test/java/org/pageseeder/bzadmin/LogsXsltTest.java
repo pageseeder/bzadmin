@@ -110,8 +110,8 @@ final class LogsXsltTest {
     assertTrue(recent.contains("<a href=\"/ctx/bzadmin/logs.html\" class=\"choice active\" aria-current=\"page\">Recent</a>"), recent);
     assertTrue(recent.contains("<a href=\"/ctx/bzadmin/logs.html?view=files\" class=\"choice\">Files</a>"), recent);
     assertTrue(recent.contains("set-threshold"), recent);
-    assertTrue(recent.contains("<label for=\"threshold-level\" class=\"input-group-label\">Capture threshold</label>"), "Labels the select: " + recent);
-    assertTrue(recent.contains("<select id=\"threshold-level\" class=\"input-group-field\" name=\"threshold\">"), recent);
+    assertTrue(recent.contains("<label for=\"threshold-level\">Capture threshold</label>"), "Labels the select: " + recent);
+    assertTrue(recent.contains("<select id=\"threshold-level\" name=\"threshold\">"), recent);
     assertTrue(recent.contains("Change<span class=\"visually-hidden\"> capture threshold</span></button>"), "Names what it changes: " + recent);
     assertFalse(recent.contains("switch-logs"), recent);
 
@@ -233,15 +233,22 @@ final class LogsXsltTest {
         + "<cause class='java.io.IOException' omitted='3'><step>b.C.d(C.java:2)</step></cause></throwable></event>"
         + "<event level='INFO' logger='org.example.Service' thread='main' timestamp='1792710123457' datetime='2026-10-22T23:02:03.457Z' message='Hello'/>"
         + "</recent-logs>");
-    assertTrue(html.replaceAll("\\s+", " ").contains("Captured from <b>logback</b> by an appender that bzadmin attaches to the root logger"), html);
-    assertTrue(html.contains("<dt>Captured</dt><dd class=\"key-metric-value\">300</dd>"), "The counts are a key metric");
+    assertTrue(html.contains("From <b>logback</b>, kept in memory"), "The essentials in the panel: " + html);
+    assertTrue(html.replaceAll("\\s+", " ").contains("<p id=\"recent-info-capture\" class=\"info-popover\" popover=\"\">Captured by an appender that bzadmin attaches to the root logger"), "The explanation in a popover: " + html);
+    assertTrue(html.contains("popovertarget=\"recent-info-capture\""), html);
+    assertTrue(html.contains("popovertarget=\"recent-info-capacity\" aria-label=\"About the events kept\""), "On the Captured metric: " + html);
+    assertTrue(html.contains("<dt>Captured<button type=\"button\" class=\"info-button link-button\" popovertarget=\"recent-info-capacity\""), "The counts are a key metric: " + html);
+    assertTrue(html.contains("</button></dt><dd class=\"key-metric-value\">300</dd>"), html);
     assertTrue(html.contains("at most 256, set by the global property <code>berlioz.admin.logs.recent-capacity</code>"), html);
     assertFalse(html.contains("2 shown"), html);
-    assertTrue(html.contains("its level (root logger) is <b>INFO</b>"), html);
-    assertTrue(html.contains("Events below INFO are not logged, so not captured."), html);
+    assertTrue(html.contains("Application level <b>INFO</b> (root logger)"), html);
+    assertTrue(html.contains("popovertarget=\"recent-info-threshold\""), html);
+    assertTrue(html.contains("Events below INFO are captured only from loggers set to a finer level."), html);
     assertTrue(html.contains("action=\"/ctx/bzadmin/api/logs/recent/threshold.xml\""), html);
-    assertTrue(html.contains("<option value=\"DEBUG\" selected>Debug</option>"), html);
-    assertTrue(html.contains("<option value=\"TRACE\">Trace</option>"), html);
+    assertTrue(html.contains("<option value=\"DEBUG\" selected>DEBUG</option>"), html);
+    assertTrue(html.contains("<option value=\"TRACE\">TRACE</option>"), html);
+    assertTrue(html.contains("<option value=\"INFO\">INFO (default)</option>"), "The level constants: " + html);
+    assertTrue(html.indexOf("id=\"refresh-events\"") < html.indexOf("recent-events-panel"), "Refresh above the panel: " + html);
     assertTrue(html.contains("&lt;script&gt;"), "Escaped");
     assertFalse(html.contains("<script>"), html);
     assertTrue(html.contains("<summary>java.lang.IllegalStateException: failed</summary>"), html);
@@ -250,9 +257,9 @@ final class LogsXsltTest {
 
     String above = page("bzadmin-logs-recent", "logs-recent", "ok",
         "<recent-logs backend='logback' threshold='WARN' root-level='INFO' capacity='256' captured='0'/>");
-    assertFalse(above.contains("are not logged"), above);
-    assertTrue(logsPage("bzadmin-logs", "", RECENT, FILES).contains("Captured from <b>logback 1.5.37</b>"), "The version of logback");
-    assertTrue(above.contains("<option value=\"WARN\" selected>Warnings</option>"), above);
+    assertFalse(above.contains("are captured only from"), above);
+    assertTrue(logsPage("bzadmin-logs", "", RECENT, FILES).contains("From <b>logback 1.5.37</b>"), "The version of logback");
+    assertTrue(above.contains("<option value=\"WARN\" selected>WARN</option>"), above);
   }
 
   @Test
@@ -272,7 +279,7 @@ final class LogsXsltTest {
     String html = logsPage("bzadmin-logs", "", RECENT, FILES);
     assertTrue(html.contains("<button type=\"button\" data-href=\"/ctx/bzadmin/logs/recent.html\" id=\"refresh-events\""), html);
     assertTrue(html.contains("<dl class=\"key-metrics\" id=\"recent-metrics\">"), "Replaced with the events: " + html);
-    assertTrue(html.contains("<p class=\"muted\" id=\"recent-threshold-note\">"), "Depends on the threshold: " + html);
+    assertTrue(html.contains("<span id=\"recent-threshold-note\">"), "Depends on the threshold: " + html);
     // What bzadmin-logs.js reads from the fetched page
     String fetched = page("bzadmin-logs-recent", "logs-recent", "ok", "<recent-logs backend='logback' threshold='INFO' root-level='INFO' capacity='256' captured='0'/>");
     assertTrue(fetched.contains("id=\"recent-metrics\""), fetched);
@@ -290,11 +297,12 @@ final class LogsXsltTest {
         + "<event level='INFO' logger='org.example.service.OrderService' thread='http-worker-3' timestamp='1792710123000' datetime='2026-10-22T23:02:03Z' message='a'/>"
         + "</recent-logs>");
     // Shown by bzadmin-logs.js, so that there is no field that does nothing without script
-    assertTrue(html.contains("<span class=\"events-filter\" hidden>"), html);
+    assertTrue(html.contains("<div class=\"events-filter\" hidden>"), html);
     assertTrue(html.contains("<label for=\"filter-events\">Filter events</label>"), "A visible label: " + html);
     assertTrue(html.contains("<input type=\"search\" id=\"filter-events\" maxlength=\"256\""), html);
     assertTrue(html.contains("aria-describedby=\"filter-events-status\""), html);
-    assertTrue(html.contains("<span id=\"filter-events-status\" class=\"events-filter-status\" role=\"status\" hidden></span>"), html);
+    assertTrue(html.contains("<span id=\"filter-events-status\" class=\"events-filter-status\" role=\"status\"></span></div>"), "In the filter: " + html);
+    assertTrue(html.indexOf("<div class=\"panel recent-events-panel\">") < html.indexOf("filter-events"), "In the panel: " + html);
     // What the filter matches beyond the text shown: the full logger and thread names
     assertTrue(html.contains("title=\"org.example.service.OrderService (http-worker-3)\""), html);
 
@@ -331,7 +339,7 @@ final class LogsXsltTest {
         + "<dd class=\"key-metric-detail\">In the last 3 events</dd>"), html);
     assertTrue(html.contains("<dt>Warnings</dt><dd class=\"key-metric-value\">1</dd>"), html);
     assertTrue(html.matches("(?s).*<dt>Last error</dt><dd class=\"key-metric-value\">\\d+ \\w+ ago</dd><dd class=\"key-metric-detail\">Last</dd>.*"), html);
-    assertTrue(html.contains("<dt>Captured</dt><dd class=\"key-metric-value\">1,300</dd>"
+    assertTrue(html.contains("<svg-icon name=\"info-circle\"></svg-icon></button></dt><dd class=\"key-metric-value\">1,300</dd>"
         + "<dd class=\"key-metric-detail\">Since the application started; the last 256 are kept</dd>"), html);
 
     String errors = page("bzadmin-logs-recent", "logs-recent", "ok",
@@ -394,6 +402,11 @@ final class LogsXsltTest {
     String html = transform("bzadmin-logs", "config", content("logs-config", "ok", PROBLEMS + DETAILS + "</logging-configuration>")
         + content("logs-files", "ok", FILES) + content("logs-recent", "ok", RECENT));
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs.html?view=config\" class=\"choice active\" aria-current=\"page\">Configuration</a>"), html);
+    assertTrue(html.contains("<dl class=\"key-metrics\" id=\"logging-metrics\">"), html);
+    assertTrue(html.contains("<dt>Implementation</dt><dd class=\"key-metric-value\">logback 1.5.38</dd><dd class=\"key-metric-detail\">[webinf]/config/logback.xml</dd>"), html);
+    assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Appenders writing</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">Of 2, 1 not started</dd>"), html);
+    assertTrue(html.contains("<dt>Root level</dt><dd class=\"key-metric-value\">INFO</dd><dd class=\"key-metric-detail\">1 other logger configured</dd>"), html);
+    assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Status errors</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">0 warnings, since the last reset</dd>"), html);
     assertTrue(html.contains("Logging has problems: some events may be lost."), html);
     assertTrue(html.contains("The appender <code>FILE</code> is not started: logback drops its events."), html);
     assertTrue(html.contains("At startup, <code>[webinf]/config/logback-test.xml</code> failed to load, and Berlioz used a later file."), html);
@@ -439,6 +452,9 @@ final class LogsXsltTest {
     assertTrue(html.contains("Logging was reconfigured after startup, so this record may no longer apply."), html);
     assertTrue(html.contains("SLF4J uses <code>nop</code> (<code>org.slf4j.helpers.NOPLoggerFactory</code>)."), html);
     assertTrue(html.contains(">ignored</span>"), html);
+    assertTrue(html.contains("<dt>Implementation</dt><dd class=\"key-metric-value\">NOPLoggerFactory</dd><dd class=\"key-metric-detail\">Its own configuration</dd>"), "Without logback: " + html);
+    assertTrue(html.contains("<dt>Appenders writing</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), html);
+    assertTrue(html.contains("<dt>Status errors</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), html);
     String none = page("bzadmin-logs", "config", "logs-config", "ok",
         "<logging-configuration framework='logback' verdict='writing'><startup initialised='false'/></logging-configuration>");
     assertTrue(none.contains("Berlioz did not configure logging"), none);
