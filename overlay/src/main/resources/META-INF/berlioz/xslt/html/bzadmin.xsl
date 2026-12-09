@@ -269,6 +269,9 @@
 <!-- Used by the pages with a Berlioz control button -->
 <xsl:template match="content[@name='berlioz-control']" mode="bzadmin-content"/>
 
+<!-- Used by the pages that abbreviate class names: the host's package root, labelled [app] (bzadmin/_functions.xsl) -->
+<xsl:template match="content[@name='application-package']" mode="bzadmin-content"/>
+
 <!--
   A button that posts the Berlioz 'berlioz-reload' control parameter to an overlay service that runs GetBerliozControl,
   whose response tells the frontend whether Berlioz applied it. The button is always shown, and

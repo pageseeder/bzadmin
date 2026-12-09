@@ -326,6 +326,15 @@ final class MetadataXsltTest {
     assertFalse(guarded.contains("org.pageseeder.bzadmin.guard.berlioz.generator.ListRuntimeServices"), guarded);
     String bzindex = render(services.replace("org.pageseeder.berlioz.generator.ListRuntimeServices", "org.pageseeder.bzindex.generator.ListIndexes"));
     assertTrue(bzindex.contains("<span class=\"generator-origin origin-bzindex\">[bzindex]</span>.ListIndexes"), bzindex);
+    String app = render(services.replace("org.pageseeder.berlioz.generator.ListRuntimeServices", "com.example.shop.generator.ListProducts")
+        .replace("</root>", "<content generator=\"org.pageseeder.bzadmin.application.GetApplicationPackage\" name=\"application-package\""
+            + " target=\"main\" status=\"ok\"><application-package root=\"com.example.shop\"/></content></root>"));
+    assertTrue(app.contains("<span class=\"generator-origin origin-app\">[app]</span>.ListProducts"), app);
+    assertTrue(app.contains("<code class=\"generator-full-name\">com.example.shop.generator.ListProducts</code>"), "Full name kept: " + app);
+    String appGrouped = render(services.replace("org.pageseeder.berlioz.generator.ListRuntimeServices", "com.example.shop.generator.ListProducts")
+        .replace("<http-parameters/>", "<http-parameters><parameter name=\"view\">generator</parameter></http-parameters>")
+        .replace("</root>", "<content name=\"application-package\" target=\"main\" status=\"ok\"><application-package root=\"com.example.shop\"/></content></root>"));
+    assertTrue(appGrouped.contains("<span class=\"generator-origin origin-app\">[app]</span> · com.example.shop.generator</span>"), appGrouped);
     String grouped = render(services.replace("<http-parameters/>", "<http-parameters><parameter name=\"view\">generator</parameter></http-parameters>"));
     assertTrue(grouped.contains("<h2 class=\"generator-title\"><span>ListRuntimeServices "), grouped);
     assertTrue(grouped.contains("org.pageseeder.berlioz.generator</span>"), grouped);

@@ -410,6 +410,41 @@ final class LogsXsltTest {
   }
 
   @Test
+  void abbreviatesTheLoggersOfTheApplicationPackage() throws Exception {
+    String events = "<recent-logs backend='logback' threshold='INFO' root-level='INFO' capacity='256' captured='4'>"
+        + "<event level='INFO' logger='com.example.shop.web.Checkout' thread='main' timestamp='1792710123000' datetime='2026-10-22T23:02:03Z' message='a'/>"
+        + "<event level='INFO' logger='com.example.shopping.Cart' thread='main' timestamp='1792710123001' datetime='2026-10-22T23:02:03Z' message='b'/>"
+        + "<event level='INFO' logger='org.pageseeder.berlioz.Init' thread='main' timestamp='1792710123002' datetime='2026-10-22T23:02:03Z' message='c'/>"
+        + "<event level='INFO' logger='org.pageseeder.bzindex.Indexer' thread='main' timestamp='1792710123003' datetime='2026-10-22T23:02:03Z' message='d'/>"
+        + "</recent-logs>";
+    String html = transform("bzadmin-logs-recent", "", content("logs-recent", "ok", events) + appPackage("com.example.shop"));
+    assertTrue(html.contains("title=\"com.example.shop.web.Checkout (main)\"><abbr title=\"com.example.shop\" class=\"origin-app\">[app]</abbr>.web.Checkout</td>"),
+        "The full name in the title, the subpackages kept: " + html);
+    assertTrue(html.contains("(main)\">com.example.shopping.Cart</td>"), "Only at a package boundary: " + html);
+    assertTrue(html.contains("<abbr title=\"org.pageseeder.berlioz\">[berlioz]</abbr>.Init</td>"), "Built-in aliases kept: " + html);
+    assertFalse(html.contains("<content"), html);
+
+    // The longest package wins: the built-in aliases under a wider root, the root on a tie
+    String wide = transform("bzadmin-logs-recent", "", content("logs-recent", "ok", events) + appPackage("org.pageseeder"));
+    assertTrue(wide.contains("<abbr title=\"org.pageseeder.berlioz\">[berlioz]</abbr>.Init</td>"), wide);
+    String tie = transform("bzadmin-logs-recent", "", content("logs-recent", "ok", events) + appPackage("org.pageseeder.bzindex"));
+    assertTrue(tie.contains("<abbr title=\"org.pageseeder.bzindex\" class=\"origin-app\">[app]</abbr>.Indexer</td>"), tie);
+
+    // Not set or invalid: no [app]
+    String invalid = transform("bzadmin-logs-recent", "", content("logs-recent", "ok", events)
+        + "<content generator='org.pageseeder.bzadmin.application.GetApplicationPackage' name='application-package' target='main' status='ok'>"
+        + "<application-package invalid='true'/></content>");
+    assertFalse(invalid.contains("[app]"), invalid);
+    assertTrue(invalid.contains("(main)\">com.example.shop.web.Checkout</td>"), invalid);
+  }
+
+  /** The content of GetApplicationPackage with a package root. */
+  private static String appPackage(String root) {
+    return "<content generator='org.pageseeder.bzadmin.application.GetApplicationPackage' name='application-package' target='main' status='ok'>"
+        + "<application-package root='" + root + "'/></content>";
+  }
+
+  @Test
   void summarisesTheRecentEventsInKeyMetrics() throws Exception {
     String html = page("bzadmin-logs-recent", "logs-recent", "ok",
         "<recent-logs backend='logback' threshold='INFO' root-level='INFO' capacity='256' captured='1300'>"

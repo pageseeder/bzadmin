@@ -29,12 +29,14 @@
     <url pattern="/bzadmin/services"/>
     <generator class="org.pageseeder.bzadmin.guard.berlioz.generator.ListRuntimeServices" name="runtime-services" target="main"/>
     <generator class="org.pageseeder.bzadmin.berlioz.GetBerliozControl"     name="berlioz-control"  target="main"/>
+    <generator class="org.pageseeder.bzadmin.application.GetApplicationPackage" name="application-package" target="main"/>
   </service>
 
   <!-- The service matching a Berlioz path ('url', without context path or extension) and HTTP 'method' (default GET) -->
   <service id="bzadmin-services-lookup" method="get">
     <url pattern="/bzadmin/services/lookup"/>
     <generator class="org.pageseeder.bzadmin.guard.berlioz.generator.GetMatchingService" name="service-match" target="main"/>
+    <generator class="org.pageseeder.bzadmin.application.GetApplicationPackage" name="application-package" target="main"/>
   </service>
 
   <!-- CACHE ================================================================================= -->
@@ -133,6 +135,7 @@
     <generator class="org.pageseeder.bzadmin.log.ListLogFiles" name="logs-files"   target="main"/>
     <!-- The recent events captured by the logging adapter (logback), if any -->
     <generator class="org.pageseeder.bzadmin.log.GetRecentEvents"  name="logs-recent"  target="main"/>
+    <generator class="org.pageseeder.bzadmin.application.GetApplicationPackage" name="application-package" target="main"/>
   </service>
 
   <service id="bzadmin-logs-raw" method="get">
@@ -144,6 +147,7 @@
   <service id="bzadmin-logs-recent" method="get">
     <url pattern="/bzadmin/logs/recent" />
     <generator class="org.pageseeder.bzadmin.log.GetRecentEvents" name="logs-recent"  target="main"/>
+    <generator class="org.pageseeder.bzadmin.application.GetApplicationPackage" name="application-package" target="main"/>
   </service>
 
   <!-- Service parameters take precedence over request parameters: GET requests never reset the statistics -->
@@ -157,6 +161,7 @@
     <generator class="org.pageseeder.bzadmin.guard.berlioz.system.ListLibraries"     name="libraries"   target="main"/>
     <!-- The Security view: settings and servlet context only, no secret or configured value -->
     <generator class="org.pageseeder.bzadmin.application.GetSecurityReview"           name="security"    target="main"/>
+    <generator class="org.pageseeder.bzadmin.application.GetApplicationPackage" name="application-package" target="main"/>
   </service>
 
   <service id="bzadmin-application-statistics" method="get">
@@ -164,6 +169,7 @@
     <generator class="org.pageseeder.bzadmin.guard.berlioz.system.GetGeneratorStatistics" name="statistics"  target="main">
       <parameter name="reset" value="false"/>
     </generator>
+    <generator class="org.pageseeder.bzadmin.application.GetApplicationPackage" name="application-package" target="main"/>
   </service>
 
   <!-- INTERNAL API ========================================================================== -->

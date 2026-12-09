@@ -72,33 +72,66 @@
 </xsl:function>
 
 <!--
-  The known package of a class, labelled by its last segment.
-  Known packages describe namespaces, not verified JAR provenance.
+  The host's main package root (berlioz.admin.app-package), labelled [app]: empty when not set or
+  invalid, or when the page has no content 'application-package' (GetApplicationPackage)
+-->
+<xsl:variable name="bzadmin-app-package" as="xs:string"
+              select="string((/root/content[@name = 'application-package']/application-package/@root)[1])"/>
+
+<!--
+  The known package of a class: the host's package root or a built-in package, the longest that
+  contains the class, the host's on a tie. Known packages describe namespaces, not verified JAR
+  provenance.
 
   @param class the fully qualified class name
   @return the package, or an empty string
 -->
 <xsl:function name="f:known-package" as="xs:string">
   <xsl:param name="class" as="xs:string?"/>
-  <xsl:variable name="packages" select="('org.pageseeder.berlioz', 'org.pageseeder.bzadmin', 'org.pageseeder.bzindex', 'org.pageseeder.bastille',
-    'org.pageseeder.flint', 'org.pageseeder.bridge', 'net.sf.ehcache', 'org.hibernate')"/>
-  <xsl:sequence select="string($packages[starts-with($class, concat(., '.'))][1])"/>
+  <xsl:variable name="packages" select="($bzadmin-app-package[. != ''], 'org.pageseeder.berlioz', 'org.pageseeder.bzadmin',
+    'org.pageseeder.bzindex', 'org.pageseeder.bastille', 'org.pageseeder.flint', 'org.pageseeder.bridge', 'net.sf.ehcache', 'org.hibernate')"/>
+  <xsl:variable name="matches" select="$packages[starts-with($class, concat(., '.'))]"/>
+  <xsl:variable name="longest" select="max(for $m in $matches return string-length($m))"/>
+  <xsl:sequence select="string($matches[string-length(.) = $longest][1])"/>
+</xsl:function>
+
+<!--
+  The label of a known package: 'app' for the host's package root, otherwise its last segment
+
+  @param package the known package (see f:known-package)
+  @return the label, or an empty string
+-->
+<xsl:function name="f:package-origin" as="xs:string">
+  <xsl:param name="package" as="xs:string"/>
+  <xsl:sequence select="if ($package = '') then ''
+                        else if ($package = $bzadmin-app-package) then 'app'
+                        else string(tokenize($package, '\.')[last()])"/>
 </xsl:function>
 
 <xsl:function name="f:generator-origin" as="xs:string">
   <xsl:param name="class" as="xs:string?"/>
-  <xsl:sequence select="string(tokenize(f:known-package(f:generator-class($class)), '\.')[last()])"/>
+  <xsl:sequence select="f:package-origin(f:known-package(f:generator-class($class)))"/>
 </xsl:function>
 
 <!--
   The class of the label of a known package: 'generator-origin', plus a modifier for the
-  packages shown in their own colour.
+  packages shown in their own colour (see f:origin-modifier).
 
-  @param origin the label of the package (its last segment)
+  @param origin the label of the package (see f:package-origin)
 -->
 <xsl:function name="f:origin-class" as="xs:string">
   <xsl:param name="origin" as="xs:string?"/>
-  <xsl:sequence select="if ($origin = 'bzindex') then 'generator-origin origin-bzindex' else 'generator-origin'"/>
+  <xsl:sequence select="string-join(('generator-origin', f:origin-modifier($origin)), ' ')"/>
+</xsl:function>
+
+<!--
+  The class of the packages shown in their own colour: the host's package root and bzindex.
+
+  @param origin the label of the package (see f:package-origin)
+-->
+<xsl:function name="f:origin-modifier" as="xs:string?">
+  <xsl:param name="origin" as="xs:string?"/>
+  <xsl:sequence select="if ($origin = ('app', 'bzindex')) then concat('origin-', $origin) else ()"/>
 </xsl:function>
 
 <xsl:function name="f:generator-label" as="xs:string">
@@ -136,7 +169,7 @@
   <xsl:param name="classname"/>
   <xsl:variable name="package" select="f:known-package($classname)"/>
   <xsl:choose>
-    <xsl:when test="$package != ''"><xsl:variable name="origin" select="tokenize($package, '\.')[last()]"/><abbr title="{$package}"><xsl:if test="$origin = 'bzindex'"><xsl:attribute name="class" select="'origin-bzindex'"/></xsl:if>[<xsl:value-of select="$origin"/>]</abbr><xsl:value-of select="substring($classname, string-length($package) + 1)"/></xsl:when>
+    <xsl:when test="$package != ''"><xsl:variable name="origin" select="f:package-origin($package)"/><abbr title="{$package}"><xsl:if test="f:origin-modifier($origin)"><xsl:attribute name="class" select="f:origin-modifier($origin)"/></xsl:if>[<xsl:value-of select="$origin"/>]</abbr><xsl:value-of select="substring($classname, string-length($package) + 1)"/></xsl:when>
     <xsl:otherwise><xsl:value-of select="$classname"/></xsl:otherwise>
   </xsl:choose>
 </xsl:function>

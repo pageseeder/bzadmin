@@ -112,6 +112,9 @@
   --error-on-fill: #fff;
   --error-subtle: #fff0f4;
 
+  /* The [app] label of the host's own classes (berlioz.admin.app-package), on --surface */
+  --origin-app-text: #7a3497;
+
   /* Links, on --surface */
   --link: var(--dark-primary);
   --link-visited: var(--darker-primary);

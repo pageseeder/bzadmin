@@ -34,6 +34,7 @@
     --warning-subtle: #382a18;
     --error-text: #ff85a6;
     --error-subtle: #3b1e29;
+    --origin-app-text: #d4a5f0;
 
     --link: var(--light-primary);
     --link-visited: var(--default-primary);

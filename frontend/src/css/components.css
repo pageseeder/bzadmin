@@ -753,6 +753,11 @@ bar-chart {
   color: var(--success-text);
 }
 
+/* The host's own classes (berlioz.admin.app-package) stand apart from every library. */
+.origin-app {
+  color: var(--origin-app-text);
+}
+
 .generator-full-name {
   overflow-wrap: anywhere;
 }
