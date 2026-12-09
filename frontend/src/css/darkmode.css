@@ -52,5 +52,6 @@
 
     --chart-border: #0198dc;
     --chart-slice-3: hsl(201, 60%, 18%);
+    --chart-bar: #0198dc;
   }
 }

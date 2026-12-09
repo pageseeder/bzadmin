@@ -88,6 +88,86 @@ final class LogsXsltTest {
     assertTrue(undated.indexOf(option("d2", "app.log")) < undated.indexOf(compressed("d1", "app.1.log.gz")), undated);
   }
 
+  @Test
+  void showsTheSizeOfFilesByDay() throws Exception {
+    String html = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='configured'>"
+        + "<log-directory name='app' path='/var/log/app' total='4' truncated='false'>"
+        + sized("e1", "app.2026-12-01.0.log", 1000) + sized("e2", "app.2026-12-01.1.log", 500)
+        + sized("e3", "app.log", 300) + "<log-file id='e4' name='app.2026-12-04.0.log.gz' size='200' datetime='2026-12-05T00:00:00Z' compressed='true'/>"
+        + "</log-directory>"
+        + "<log-directory name='web' path='/var/log/web' total='1' truncated='false'>" + sized("e5", "web_2026_12_01.log", 2000) + "</log-directory>"
+        + "</log-files>");
+    String chart = html.substring(html.indexOf("<bar-chart"), html.indexOf("</bar-chart>"));
+    assertTrue(chart.contains("values=\"3500,,,200\""), "Summed across indexed names and directories, empty slots without a file: " + chart);
+    assertTrue(chart.contains("labels=\"2026-12-01,2026-12-02,2026-12-03,2026-12-04\""), chart);
+    assertTrue(chart.contains("counts=\"3,0,0,1\""), chart);
+    assertTrue(chart.contains("marked=\"2026-12-04\""), "Days with archives: " + chart);
+    assertTrue(chart.contains("marked-label=\"Includes compressed files (size on disk)\""), chart);
+    assertTrue(chart.contains("role=\"img\"") && chart.contains("aria-details=\"log-days-table\""), chart);
+    assertTrue(html.contains("<h3 id=\"log-days-title\">Size of files by date in their name</h3>"), html);
+    assertTrue(html.contains("not the amount logged on that day"), html);
+    assertTrue(html.contains("<section id=\"log-days\" class=\"panel log-days\" aria-labelledby=\"log-days-title\">"), "A panel of its own: " + html);
+    assertTrue(html.indexOf("id=\"switch-logs\"") < html.indexOf("log-days-title")
+        && html.indexOf("log-days-title") < html.indexOf("<section id=\"log-content\""), "Between the selector and the table of files: " + html);
+    String table = html.substring(html.indexOf("<details id=\"log-days-table\""), html.indexOf("</details>")).replaceAll(">\\s+<", "><");
+    assertTrue(table.contains("<tr><td>2026-12-04</td><td data-sort=\"1\">1</td><td data-sort=\"200\">200 bytes</td><td>Yes</td></tr>"
+        + "<tr><td>2026-12-01</td><td data-sort=\"3\">3</td><td data-sort=\"3500\">3.5 KB</td><td>No</td></tr>"), "Newest first, days with files: " + table);
+    assertTrue(table.contains("The 2 days between 2026-12-01 and 2026-12-04 without a file are not listed."), table);
+    assertTrue(html.contains("Without a day in their name: 1 current file, app.log (300 bytes)."), html);
+    assertFalse(html.contains("dated before"), html);
+  }
+
+  @Test
+  void limitsTheSizeByDayTo90Days() throws Exception {
+    String html = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='4' truncated='false'>"
+        + sized("f1", "app.2026-12-31.log", 100) + sized("f2", "app.2026-10-03.log", 200)
+        + sized("f3", "app.2026-10-02.log", 400) + sized("f4", "app.2026-01-15.log", 800)
+        + "</log-directory></log-files>");
+    String chart = html.substring(html.indexOf("<bar-chart"), html.indexOf("</bar-chart>"));
+    String labels = chart.substring(chart.indexOf("labels=\"") + 8);
+    labels = labels.substring(0, labels.indexOf('"'));
+    assertEquals(90, labels.split(",").length, labels);
+    assertTrue(labels.startsWith("2026-10-03,") && labels.endsWith(",2026-12-31"), labels);
+    assertTrue(chart.contains("values=\"200,"), chart);
+    assertTrue(html.contains("2 files dated before 2026-10-03, from 2026-01-15: 1.2 KB."), html);
+  }
+
+  @Test
+  void summarizesTheFilesWithoutADay() throws Exception {
+    String html = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='8' truncated='true'>"
+        + sized("g1", "app.2026-12-01.log", 100) + sized("g2", "app.2026-12-02.log", 100)
+        + sized("g3", "app.log", 1000) + sized("g4", "error.log", 1000)
+        + sized("g5", "audit-2026-11.log", 5000) + sized("g6", "audit-2026-10.log", 5000)
+        + "<log-file id='g7' name='app.1.log.gz' size='700' datetime='2026-12-05T00:00:00Z' compressed='true'/>"
+        + sized("g8", "app.2026-02-30.log", 50)
+        + "</log-directory></log-files>");
+    String chart = html.substring(html.indexOf("<bar-chart"), html.indexOf("</bar-chart>"));
+    assertTrue(chart.contains("values=\"100,100\""), "Only the days in the bars: " + chart);
+    assertTrue(chart.contains("marked=\"\""), chart);
+    assertTrue(html.contains("Without a day in their name: 2 current files, app.log, error.log (2 KB); 2 monthly files (10 KB); "
+        + "1 undated archive (700 bytes on disk); 1 file with another date (50 bytes)."), html);
+    assertTrue(html.contains("Not all log files are listed, so only the days of the files listed are shown."), html);
+  }
+
+  @Test
+  void showsNoSizeByDayWithFewerThanTwoDays() throws Exception {
+    String one = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='3' truncated='false'>"
+        + sized("h1", "app.2026-12-01.0.log", 100) + sized("h2", "app.2026-12-01.1.log", 100) + sized("h3", "app.log", 100)
+        + "</log-directory></log-files>");
+    assertFalse(one.contains("<bar-chart"), one);
+    assertFalse(one.contains("log-days"), one);
+    String none = page("bzadmin-logs", "files", "logs-files", "ok", FILES);
+    assertFalse(none.contains("<bar-chart"), none);
+  }
+
+  private static String sized(String id, String name, long size) {
+    return "<log-file id='" + id + "' name='" + name + "' size='" + size + "' datetime='2026-12-05T00:00:00Z'/>";
+  }
+
   private static String archive(String id, String name) {
     return "<log-file id='" + id + "' name='" + name + "' size='2048' datetime='2026-10-23T01:02:03Z' compressed='true'/>";
   }

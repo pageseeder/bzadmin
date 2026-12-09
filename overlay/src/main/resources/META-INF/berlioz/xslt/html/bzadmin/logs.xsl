@@ -354,6 +354,7 @@
   </xsl:for-each>
 </section>
 <xsl:if test="descendant::log-file">
+<xsl:apply-templates select="log-files" mode="bzadmin-logs-days"/>
 <section id="log-content" class="panel">
   <div class="table-scroll" tabindex="0" role="group" aria-label="Log files"><sortable-table>
   <table class="basic-table log-files-table" aria-label="Log files">
@@ -449,6 +450,143 @@
   <xsl:param name="file" as="element(log-file)"/>
   <xsl:variable name="period" select="f:log-period($file/@name)"/>
   <xsl:sequence select="if ($period = '' and $file/@compressed = 'true') then '#archives' else $period"/>
+</xsl:function>
+
+<!--
+  The day of a log file: the date in its name when it is a valid daily date ('yyyy-mm-dd'), or ''
+-->
+<xsl:function name="f:log-day" as="xs:string">
+  <xsl:param name="name" as="xs:string"/>
+  <xsl:variable name="date" select="f:log-date($name)"/>
+  <xsl:sequence select="if (string-length($date) = 10 and $date castable as xs:date) then $date else ''"/>
+</xsl:function>
+
+<!-- The log files by the day in their names (see f:log-day), for the size by day -->
+<xsl:key name="log-day" match="log-file" use="f:log-day(@name)"/>
+
+<!--
+  The size of the listed files by the date in their names, so that unusual days stand out: one bar per
+  day from the earliest day with a file to the latest, over at most 90 days, and a table of the same
+  days. Files without a daily date and files dated before the range are summarized. Only shown when
+  at least two days have files. A panel of its own above #log-content, removed by the script when a
+  file is shown there. Sizes are those of the files now, not the amount logged on a day.
+-->
+<xsl:template match="log-files" mode="bzadmin-logs-days">
+  <xsl:variable name="files" select="descendant::log-file"/>
+  <xsl:variable name="daily" select="$files[f:log-day(@name) != '']"/>
+  <xsl:variable name="dates" select="distinct-values($daily/xs:date(f:log-day(@name)))" as="xs:date*"/>
+  <xsl:if test="count($dates) ge 2">
+    <xsl:variable name="root" select="."/>
+    <xsl:variable name="last" select="max($dates)" as="xs:date"/>
+    <xsl:variable name="first" select="max((min($dates), $last - xs:dayTimeDuration('P89D')))" as="xs:date"/>
+    <xsl:variable name="range" select="for $i in 0 to days-from-duration($last - $first) return $first + xs:dayTimeDuration(concat('P', $i, 'D'))" as="xs:date*"/>
+    <xsl:variable name="earlier" select="$daily[xs:date(f:log-day(@name)) lt $first]"/>
+    <xsl:variable name="days" as="element(day)*">
+      <xsl:for-each select="$range">
+        <xsl:variable name="day" select="key('log-day', string(.), $root)"/>
+        <day date="{.}" files="{count($day)}" size="{sum($day/@size)}" compressed="{exists($day[@compressed = 'true'])}"/>
+      </xsl:for-each>
+    </xsl:variable>
+    <xsl:variable name="dated" select="$days[@files != '0']"/>
+    <section id="log-days" class="panel log-days" aria-labelledby="log-days-title">
+      <h3 id="log-days-title">Size of files by date in their name</h3>
+      <p class="muted">The size of the files with each date in their name as they are now, not the amount logged on that day: rolling by size can split a day across files, a file can be copied, truncated or removed after the day it names, and archives are compressed.</p>
+      <bar-chart role="img" aria-label="{concat('Size of log files by date in their name, from ', $first, ' to ', $last)}" aria-details="log-days-table"
+                 values="{string-join(for $d in $days return if ($d/@files = '0') then '' else string($d/@size), ',')}"
+                 labels="{string-join($days/@date, ',')}"
+                 counts="{string-join($days/@files, ',')}"
+                 marked="{string-join($days[@compressed = 'true']/@date, ',')}"
+                 marked-label="Includes compressed files (size on disk)"/>
+      <xsl:apply-templates select="." mode="bzadmin-logs-days-summary">
+        <xsl:with-param name="first" select="$first"/>
+        <xsl:with-param name="earlier" select="$earlier"/>
+      </xsl:apply-templates>
+      <xsl:if test="log-directory[@truncated = 'true']">
+        <p>Not all log files are listed, so only the days of the files listed are shown.</p>
+      </xsl:if>
+      <details id="log-days-table" class="log-days-table">
+        <summary>Size by date, as a table</summary>
+        <div class="table-scroll" tabindex="0" role="group" aria-label="Size of log files by date"><sortable-table>
+        <table class="basic-table" aria-label="Size of log files by date in their name">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th class="number">Files</th>
+              <th class="number">Size</th>
+              <th>Compressed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <xsl:for-each select="reverse($dated)">
+              <tr>
+                <td><xsl:value-of select="@date"/></td>
+                <td data-sort="{@files}"><xsl:value-of select="f:count(@files)"/></td>
+                <td data-sort="{@size}"><xsl:value-of select="f:size(@size)"/></td>
+                <td><xsl:value-of select="if (@compressed = 'true') then 'Yes' else 'No'"/></td>
+              </tr>
+            </xsl:for-each>
+          </tbody>
+        </table>
+        </sortable-table></div>
+        <xsl:if test="count($dated) lt count($days)">
+          <xsl:variable name="empty" select="count($days) - count($dated)"/>
+          <p class="muted"><xsl:value-of select="if ($empty = 1) then 'The day' else concat('The ', f:count($empty), ' days')"/> between <xsl:value-of select="$first"/> and <xsl:value-of select="$last"/> without a file <xsl:value-of select="if ($empty = 1) then 'is' else 'are'"/> not listed.</p>
+        </xsl:if>
+      </details>
+    </section>
+  </xsl:if>
+</xsl:template>
+
+<!--
+  The files that are not in the bars: those without a daily date (current, monthly, undated archives,
+  other dates) and those dated before the range shown.
+-->
+<xsl:template match="log-files" mode="bzadmin-logs-days-summary">
+  <xsl:param name="first" as="xs:date"/>
+  <xsl:param name="earlier" as="element(log-file)*"/>
+  <xsl:variable name="undated" select="descendant::log-file[f:log-day(@name) = '']"/>
+  <xsl:variable name="current" select="$undated[f:log-date(@name) = '' and not(@compressed = 'true')]"/>
+  <xsl:variable name="archives" select="$undated[f:log-date(@name) = '' and @compressed = 'true']"/>
+  <xsl:variable name="monthly" select="$undated[string-length(f:log-date(@name)) = 7]"/>
+  <xsl:variable name="other" select="$undated[string-length(f:log-date(@name)) = 10]"/>
+  <xsl:variable name="parts" as="xs:string*">
+    <xsl:if test="$current">
+      <xsl:variable name="names" as="xs:string*">
+        <xsl:perform-sort select="distinct-values($current/@name)"><xsl:sort select="."/></xsl:perform-sort>
+      </xsl:variable>
+      <xsl:sequence select="concat(f:files(count($current), 'current file', 'current files'), ', ',
+                                   string-join(subsequence($names, 1, 5), ', '),
+                                   if (count($names) gt 5) then concat(' and ', f:count(count($names) - 5), ' others') else '',
+                                   ' (', f:size(sum($current/@size)), ')')"/>
+    </xsl:if>
+    <xsl:if test="$monthly">
+      <xsl:sequence select="concat(f:files(count($monthly), 'monthly file', 'monthly files'), ' (', f:size(sum($monthly/@size)), ')')"/>
+    </xsl:if>
+    <xsl:if test="$archives">
+      <xsl:sequence select="concat(f:files(count($archives), 'undated archive', 'undated archives'), ' (', f:size(sum($archives/@size)), ' on disk)')"/>
+    </xsl:if>
+    <xsl:if test="$other">
+      <xsl:sequence select="concat(f:files(count($other), 'file with another date', 'files with other dates'), ' (', f:size(sum($other/@size)), ')')"/>
+    </xsl:if>
+  </xsl:variable>
+  <xsl:if test="exists($parts) or exists($earlier)">
+    <ul class="log-days-summary">
+      <xsl:if test="exists($parts)">
+        <li>Without a day in their name: <xsl:value-of select="string-join($parts, '; ')"/>.</li>
+      </xsl:if>
+      <xsl:if test="exists($earlier)">
+        <li><xsl:value-of select="f:files(count($earlier), 'file', 'files')"/> dated before <xsl:value-of select="$first"/>, from <xsl:value-of select="min($earlier/xs:date(f:log-day(@name)))"/>: <xsl:value-of select="f:size(sum($earlier/@size))"/>.</li>
+      </xsl:if>
+    </ul>
+  </xsl:if>
+</xsl:template>
+
+<!-- A number of files: '1 current file', '1,234 current files' -->
+<xsl:function name="f:files" as="xs:string">
+  <xsl:param name="count" as="xs:integer"/>
+  <xsl:param name="one" as="xs:string"/>
+  <xsl:param name="many" as="xs:string"/>
+  <xsl:sequence select="concat(f:count($count), ' ', if ($count = 1) then $one else $many)"/>
 </xsl:function>
 
 <!--

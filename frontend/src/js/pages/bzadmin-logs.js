@@ -11,13 +11,19 @@ const MAX_LINES = 5000;
 // The Recent and Files views, the recent events and a log file on their own page
 const page = document.querySelector('.page-bzadmin-logs, .page-bzadmin-logs-recent, .page-bzadmin-logs-raw');
 if (page) {
-  /** Shows a log file in place of the list of files or of the log file shown. */
-  const showLog = (form, id) => {
+  /** Shows a log file in place of the list of files, and of their size by date, or of the log file shown. */
+  const showLog = async (form, id) => {
     form.elements.id.value = id;
-    reloadFragment(`${form.action}?id=${encodeURIComponent(id)}`, '#log-content', page.querySelector('#log-content'), {
-      anchor: form.querySelector('[type=submit]'),
-      error: 'Unable to load log'
-    });
+    const doc = await reloadFragment(
+      `${form.action}?id=${encodeURIComponent(id)}`,
+      '#log-content',
+      page.querySelector('#log-content'),
+      {
+        anchor: form.querySelector('[type=submit]'),
+        error: 'Unable to load log'
+      }
+    );
+    if (doc) page.querySelector('#log-days')?.remove();
   };
 
   // When selecting a log file to view

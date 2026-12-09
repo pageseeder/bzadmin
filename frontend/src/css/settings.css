@@ -134,7 +134,7 @@
   --code-value: #2e6b00;
   --code-entity: #7a3497;
 
-  /* Charts (<pie-chart> and <line-chart>) */
+  /* Charts (<pie-chart>, <line-chart> and <bar-chart>) */
   --chart-border: #066aa2;
   --chart-slice-1: #066aa2;
   --chart-slice-2: #0198dc;
@@ -145,6 +145,8 @@
   --chart-series-2-fill: #066aa2;
   --chart-series-3-line: #e8590c;
   --chart-series-3-fill: rgb(232 89 12 / 35%);
+  --chart-bar: #066aa2;
+  --chart-bar-marked: #e8590c;
 }
 
 /* State changes remain immediate when motion is reduced. */

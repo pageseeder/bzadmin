@@ -76,18 +76,18 @@ The Files view shows how the sizes of the listed files compare across the dates 
 
 ### Days
 
-- A file belongs to a day when its name has a daily date (`f:log-date` gives `yyyy-mm-dd`), as in the selector. The time last modified is not used.
+- A file belongs to a day when its name has a daily date (`f:log-date` gives `yyyy-mm-dd`), as in the selector, that is a valid date (`f:log-day`; `2026-02-30` is not). The time last modified is not used.
 - The size of a day is the sum of the `size` of its files, from every listed directory and registered file: `app.2026-12-01.0.log` and `app.2026-12-01.1.log` count as one day. Archives count at their size on disk, which is the only size the listing has (see [compressed log files](#compressed-log-files)).
-- Files without a daily date are kept out of the bars and summarized beside them, with their number and total size: current files (undated, not archives), monthly files (`yyyy-mm`) and undated archives. Current files are named, since there are few and one is usually the live log.
-- The bars cover the 90 calendar days ending on the latest day with a file. A day in that range without a file has an empty slot labeled "No file", not a zero-height bar, so a gap is visible. Files dated earlier are summarized in a sentence with their number, total size and earliest date. 90 days covers the common daily `maxHistory` settings without making the bars too narrow to read.
+- Files without a daily date are kept out of the bars and summarized beside them, with their number and total size: current files (undated, not archives), monthly files (`yyyy-mm`), undated archives and, if any, files whose date is not a valid day. Current files are named, up to five, since there are few and one is usually the live log.
+- The bars cover the calendar days from the earliest day with a file to the latest, at most 90 days ending on the latest. A day in that range without a file has an empty slot labeled "No file", not a zero-height bar, so a gap is visible. Files dated earlier are summarized in a sentence with their number, total size and earliest date. 90 days covers the common daily `maxHistory` settings without making the bars too narrow to read.
 - The section is shown when at least two days have files; with one day or none, there is nothing to compare.
 - A truncated directory listing (more than 1000 files) gives only the days of the files listed, and the section says so, as the key metrics do.
 
 ### Display
 
-- A section above the table of files, inside `#log-content`, so it is replaced with the table when a file is shown. It is headed "Size of files by date in their name".
-- `<bar-chart>`, a new component in the manner of `<pie-chart>`, renders one bar per day from its `values` and `labels` attributes and a list of the days that include archives, which get a second fill and a legend entry: "Includes compressed files (size on disk)". Bars are scaled to the largest day shown, with that size as the only axis label. Each bar has an SVG `<title>` with the date, the size and the number of files. The SVG uses attributes, not `style`, to fit the CSP.
-- A table of the same days (date, files, size, compressed) is the accessible and script-free form of the data, in a `<details>` below the chart. The chart has `role="img"` and `aria-details` pointing to it. Without script, the table is all there is.
+- A panel of its own (`#log-days`) between the file selector and the table of files (`#log-content`), headed "Size of files by date in their name". When a file is shown in `#log-content`, `bzadmin-logs.js` removes it, as the table is replaced; without script, the file opens on its own page, which has no chart.
+- `<bar-chart>`, a new component in the manner of `<pie-chart>`, renders one bar per day from its `values` (empty for a day without a file), `labels` and `counts` (files per day) attributes and `marked`, the days that include archives, which get a second fill and a legend entry from `marked-label`: "Includes compressed files (size on disk)". Bars are scaled to the largest day shown, whose size is the only value label, above the bars; the first and last dates are shown under the axis. Each slot has an SVG `<title>` with the date, the size and the number of files, or "No file" (`lib/bars.js`). The SVG uses attributes and classes, not `style`, to fit the CSP; its colours are `--chart-bar` and `--chart-bar-marked`.
+- A table of the days with files (date, files, size, compressed), newest first, is the accessible and script-free form of the data, in a `<details>` below the chart, which says how many days of the range have no file. The chart has `role="img"` and `aria-details` pointing to it. Without script, the table is all there is.
 - The key metrics of the Files view do not change.
 
 ### Scope
@@ -96,7 +96,8 @@ All of this is computed in `logs.xsl` from the output of `ListLogFiles`, which d
 
 ### Tests
 
-- `LogsXsltTest`: days summed across indexed names and directories; an empty slot for a day without a file; the 90-day range and the summary of earlier files; days with archives marked; current, monthly and undated-archive files kept out of the bars and summarized; no section with fewer than two days; the note on a truncated listing.
+- `LogsXsltTest`: days summed across indexed names and directories; days whose date is not valid kept out; an empty slot for a day without a file; the 90-day range and the summary of earlier files; days with archives marked; current, monthly and undated-archive files kept out of the bars and summarized; no section with fewer than two days; the note on a truncated listing.
+- `bars.test.js`: the values of the slots, empty ones without a file, and their tooltips.
 - The development host's `devLogSamples` already writes dated text files and archives, enough to check the chart by eye.
 
 ## Recent events
