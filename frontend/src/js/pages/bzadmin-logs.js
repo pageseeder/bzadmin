@@ -3,13 +3,15 @@ import { describeMatches, highlightPattern, matches, toFilter, MAX_FILTER } from
 
 /** The most occurrences of the filter highlighted, so that a short filter stays fast. */
 const MAX_HIGHLIGHTS = 2000;
-import { fetchDocument, post, reloadFragment } from '../lib/http.js';
+import { fetchDocument, post, reloadFragment, swapFragment } from '../lib/http.js';
 
 /** The maximum number of lines of a raw log kept in the page when new lines are added. */
 const MAX_LINES = 5000;
 
-// The Recent and Files views, the recent events and a log file on their own page
-const page = document.querySelector('.page-bzadmin-logs, .page-bzadmin-logs-recent, .page-bzadmin-logs-raw');
+// The Recent, Files and Requests views, the recent events and a log file on their own page
+const page = document.querySelector(
+  '.page-bzadmin-logs, .page-bzadmin-logs-recent, .page-bzadmin-logs-raw, .page-bzadmin-logs-requests'
+);
 if (page) {
   /** Shows a log file in place of the list of files, and of their size by date, or of the log file shown. */
   const showLog = async (form, id) => {
@@ -290,6 +292,53 @@ if (page) {
       await reloadEvents();
     } catch (error) {
       flash(form, `Unable to change the capture threshold to ${threshold}: ${error.message}`, { type: 'error' });
+    }
+  });
+
+  /**
+   * Shows the analysis of a request log in place of the view, and puts its file and filters in the
+   * address, so that a reload, the Back button and a shared link show the same analysis. A response
+   * that is not OK (an invalid filter, a file that is gone, too many reads) is opened as a page,
+   * which explains it.
+   */
+  const showRequests = async (url, anchor, push = true) => {
+    const view = page.querySelector('#request-log-view');
+    if (!view) return;
+    dim(view, true);
+    try {
+      await swapFragment(url, '#request-log-view', view);
+      clearFlash(anchor);
+      if (push) history.pushState({ requests: true }, '', url);
+    } catch (error) {
+      if (error.status) window.location.assign(url);
+      else flash(anchor, `Unable to analyse requests: ${error.message}`, { type: 'error' });
+    } finally {
+      dim(view, false);
+    }
+  };
+
+  // When analysing a log file with the filters of the form
+  on(page, 'submit', '#request-log-form', (event, form) => {
+    event.preventDefault();
+    const params = new URLSearchParams(new FormData(form));
+    // Blank filters and the default number of requests stay out of the address
+    for (const [name, value] of [...params]) {
+      if (value.trim() === '' || (name === 'rows' && value === '1000')) params.delete(name);
+    }
+    showRequests(`${form.action}?${params}`, form.querySelector('[type=submit]'));
+  });
+
+  // When adding a filter from a value of the counts, or removing the filters
+  on(page, 'click', '#request-log a[href*="/logs/requests"]', (event, link) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    showRequests(link.href, page.querySelector('#request-log-form [type=submit]') ?? link);
+  });
+
+  // Back and Forward between analyses
+  window.addEventListener('popstate', (event) => {
+    if (event.state?.requests || page.querySelector('#request-log-view')) {
+      showRequests(window.location.href, page.querySelector('#request-log-form [type=submit]'), false);
     }
   });
 }

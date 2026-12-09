@@ -1,0 +1,285 @@
+package org.pageseeder.bzadmin.log;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.file.NoSuchFileException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+
+import org.pageseeder.berlioz.content.ContentStatus;
+import org.pageseeder.berlioz.content.Generator;
+import org.pageseeder.berlioz.content.Request;
+import org.pageseeder.berlioz.content.Response;
+import org.pageseeder.berlioz.output.OutputWriter;
+import org.pageseeder.berlioz.output.OutputWriter.ContextOption;
+import org.pageseeder.berlioz.output.OutputWriter.FieldOption;
+import org.pageseeder.bzadmin.access.AdminGuard;
+import org.pageseeder.bzadmin.access.AdminPermission;
+import org.pageseeder.bzadmin.log.LogFiles.LogFile;
+import org.pageseeder.bzadmin.log.RequestStats.Counts;
+import org.pageseeder.bzadmin.log.RequestStats.Row;
+import org.pageseeder.bzadmin.log.RequestStats.Unrecognized;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Analyses a log file listed by {@link ListLogFiles} as a request log, in the extended NCSA format
+ * that Jetty writes by default or the NCSA format (see {@link RequestLine}): the counts of the
+ * requests by status, address range, address, User Agent and hour, and the most recent requests,
+ * all of the requests that match the filters.
+ *
+ * <p>The work is bounded: the last {@value #MAX_TEXT_BYTES} bytes of a text file, or an archive from
+ * its start up to {@value GetLogEntries#MAX_UNCOMPRESSED} uncompressed or
+ * {@value GetLogEntries#MAX_COMPRESSED} compressed bytes; lines of at most
+ * {@value GetLogEntries#MAX_LINE_LENGTH} characters; {@value RequestStats#MAX_VALUES} values per
+ * grouping; at most {@value #MAX_ROWS} rows of at most {@value #MAX_ROW_CHARS} characters together;
+ * and at most {@value LogReads#MAX_CONCURRENT} reads of log files at the same time. Nothing is kept
+ * after the response.
+ *
+ * <h3>Parameters</h3>
+ * <ul>
+ *   <li>{@code id} or {@code name}: the log file, as for {@link GetLogEntries}; without either,
+ *     {@code <no-log reason="no-file"/>} with a 200, and nothing is read</li>
+ *   <li>{@code status}: status codes or classes, comma-separated ({@code 404}, {@code 4xx,500})</li>
+ *   <li>{@code ip}: a client address, or a range in CIDR notation</li>
+ *   <li>{@code agent}: text in the User Agent, ignoring case</li>
+ *   <li>{@code rows}: the number of requests to return, {@value #DEFAULT_ROWS} by default, at most {@value #MAX_ROWS}</li>
+ * </ul>
+ *
+ * <pre>{@code
+ * <request-log id="..." name="2026_12_09.request.log" size="73400320" read="73400320" lines="268114"
+ *              recognized="268110" unrecognized="4" matched="1250" first="..." last="...">
+ *   <filter status="4xx"/>
+ *   <unrecognized-line n="1">...</unrecognized-line>
+ *   <statuses><status code="404" class="4xx" count="1203"/></statuses>
+ *   <ranges overflow="false" not-ip="0"><range cidr="203.0.113.0/24" count="1250"/><other count="0" values="0"/></ranges>
+ *   <addresses overflow="false"><address ip="203.0.113.7" count="1100"/><other count="150" values="31"/></addresses>
+ *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
+ *   <hours offset="+00:00" earlier="0"><hour start="2026-12-09T00:00:00Z" count="41"/></hours>
+ *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." user="-" time="..." method="GET" target="/missing.html"
+ *         protocol="HTTP/1.1" status="404" bytes="312" referer="-" agent="..."/></rows>
+ * </request-log>
+ * }</pre>
+ *
+ * <p>Errors: {@code <no-log id="..."/>} with a 404 for an unknown file, {@code <no-log reason="busy"/>}
+ * with a 503 when too many log files are read, {@code <no-log reason="invalid-filter" parameter="ip"/>}
+ * with a 400 for an invalid filter.
+ *
+ * @author Christophe Lauret
+ * @version 0.14.2
+ */
+public final class GetRequestLog implements Generator {
+
+  static final int DEFAULT_ROWS = 1000;
+
+  static final int MAX_ROWS = 10_000;
+
+  /** The most characters of the rows together. */
+  static final long MAX_ROW_CHARS = 4L * 1024 * 1024;
+
+  /** The most bytes of a text file read: the last ones. */
+  static final long MAX_TEXT_BYTES = 128L * 1024 * 1024;
+
+  static final int TOP_RANGES = 10;
+
+  static final int TOP_ADDRESSES = 20;
+
+  static final int TOP_AGENTS = 10;
+
+  @Override
+  public Response generate(Request req, OutputWriter out) {
+    if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
+    @Nullable String id = req.getParameter("id");
+    @Nullable String name = id == null ? req.getParameter("name") : null;
+    // No file selected: the page shows the selector only (an analysis starts only when asked)
+    if (id == null && name == null) return noLog(null, null, "no-file", ContentStatus.OK, out);
+    RequestFilter filter;
+    try {
+      filter = RequestFilter.of(req.getParameter("status"), req.getParameter("ip"), req.getParameter("agent"));
+    } catch (RequestFilter.Invalid ex) {
+      out.startObject("no-log");
+      if (id != null) out.field("id", id);
+      if (name != null) out.field("name", name);
+      out.field("reason", "invalid-filter");
+      out.field("parameter", ex.parameter());
+      out.endObject();
+      return Response.status(ContentStatus.BAD_REQUEST);
+    }
+    int rows = req.parameter("rows").asInt().clamp(1, MAX_ROWS).defaultValue(DEFAULT_ROWS);
+    LogFiles logs = LogFiles.fromSettings();
+    @Nullable LogFile file = id != null ? logs.find(id) : logs.findByName(name);
+    if (file == null) return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
+    if (!LogReads.acquire()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
+    RequestStats stats = new RequestStats(filter, rows, MAX_ROW_CHARS);
+    RequestScan scan;
+    try (SeekableByteChannel channel = file.open()) {
+      scan = file.compressed()
+          ? RequestScan.compressed(channel, stats, GetLogEntries.MAX_LINE_LENGTH, GetLogEntries.MAX_UNCOMPRESSED, GetLogEntries.MAX_COMPRESSED)
+          : RequestScan.text(channel, stats, MAX_TEXT_BYTES, GetLogEntries.MAX_LINE_LENGTH);
+    } catch (NoSuchFileException ex) {
+      // Deleted or replaced by a link since it was listed
+      return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
+    } catch (IOException ex) {
+      throw new UncheckedIOException(ex);
+    } finally {
+      LogReads.release();
+    }
+    write(file, scan, filter, stats, out);
+    return Response.ok();
+  }
+
+  private static void write(LogFile file, RequestScan scan, RequestFilter filter, RequestStats stats, OutputWriter out) {
+    out.startObject("request-log");
+    out.field("id", file.id());
+    out.field("name", file.name());
+    out.field("size", scan.size);
+    if (file.compressed()) {
+      out.field("compressed", true);
+      if (scan.stopped != null) out.field("stopped", scan.stopped.toString());
+      if (scan.uncompressedSize >= 0) out.field("uncompressed-size", scan.uncompressedSize);
+      if (scan.reportedSize >= 0) out.field("reported-size", scan.reportedSize);
+    }
+    out.field("read", scan.read);
+    out.field("partial", scan.partial());
+    if (scan.partial()) out.field("from", scan.from);
+    out.field("lines", stats.lines());
+    out.field("recognized", stats.recognized());
+    out.field("unrecognized", stats.lines() - stats.recognized());
+    out.field("matched", stats.matched());
+    @Nullable OffsetDateTime first = stats.first();
+    @Nullable OffsetDateTime last = stats.last();
+    if (first != null) out.field("first", time(first));
+    if (last != null) out.field("last", time(last));
+
+    out.startObject("filter");
+    for (String[] parameter : filter.parameters()) out.field(parameter[0], parameter[1]);
+    out.endObject();
+
+    out.startArray("unrecognized-lines", ContextOption.JSON_ONLY);
+    for (Unrecognized line : stats.unrecognized()) {
+      out.startObject("unrecognized-line");
+      if (line.n > 0) out.field("n", line.n);
+      out.field("text", line.text, FieldOption.XML_TEXT);
+      out.endObject();
+    }
+    out.endArray();
+
+    out.startObject("statuses");
+    out.startArray("values", ContextOption.JSON_ONLY);
+    long[] statuses = stats.statuses();
+    for (int code = 0; code < statuses.length; code++) {
+      if (statuses[code] == 0) continue;
+      out.startObject("status");
+      out.field("code", code);
+      out.field("class", code / 100 + "xx");
+      out.field("count", statuses[code]);
+      out.endObject();
+    }
+    out.endArray();
+    out.endObject();
+
+    out.startObject("ranges");
+    out.field("not-ip", stats.notIp());
+    counts(stats.ranges, TOP_RANGES, "range", "cidr", false, out);
+    out.endObject();
+
+    out.startObject("addresses");
+    counts(stats.addresses, TOP_ADDRESSES, "address", "ip", false, out);
+    out.endObject();
+
+    out.startObject("agents");
+    counts(stats.agents, TOP_AGENTS, "agent", "text", true, out);
+    out.endObject();
+
+    @Nullable ZoneOffset offset = stats.offset();
+    out.startObject("hours");
+    if (offset != null) out.field("offset", offset.getId());
+    out.field("earlier", stats.hoursEarlier());
+    out.startArray("values", ContextOption.JSON_ONLY);
+    if (offset != null) {
+      for (long[] hour : stats.hours()) {
+        out.startObject("hour");
+        out.field("start", time(Instant.ofEpochSecond(hour[0] * 3600 - offset.getTotalSeconds()).atOffset(offset)));
+        out.field("count", hour[1]);
+        out.endObject();
+      }
+    }
+    out.endArray();
+    out.endObject();
+
+    List<Row> rows = stats.rows();
+    out.startObject("rows");
+    out.field("requested", stats.maxRows());
+    out.field("kept", rows.size());
+    out.field("dropped", stats.rowsDropped());
+    out.startArray("values", ContextOption.JSON_ONLY);
+    for (Row row : rows) row(row, out);
+    out.endArray();
+    out.endObject();
+
+    out.endObject();
+  }
+
+  /**
+   * The values with the largest counts, then the others together.
+   *
+   * @param text Whether the value is the text of the element in XML.
+   */
+  private static void counts(Counts counts, int top, String element, String field, boolean text, OutputWriter out) {
+    out.field("overflow", counts.overflow());
+    List<Map.Entry<String, Long>> leading = counts.top(top);
+    long shown = 0;
+    out.startArray("values", ContextOption.JSON_ONLY);
+    for (Map.Entry<String, Long> e : leading) {
+      out.startObject(element);
+      out.field("count", e.getValue());
+      out.field(field, e.getKey(), text ? FieldOption.XML_TEXT : FieldOption.DEFAULT);
+      out.endObject();
+      shown += e.getValue();
+    }
+    out.endArray();
+    if (counts.total() > shown) {
+      out.startObject("other");
+      out.field("count", counts.total() - shown);
+      // Not known when values were not tracked
+      if (!counts.overflow()) out.field("values", counts.distinct() - leading.size());
+      out.endObject();
+    }
+  }
+
+  private static void row(Row row, OutputWriter out) {
+    out.startObject("row");
+    if (row.n > 0) out.field("n", row.n);
+    out.field("ip", row.address);
+    out.field("user", row.user);
+    if (row.time != null) out.field("time", time(row.time));
+    if (row.method != null) out.field("method", row.method);
+    out.field("target", row.target);
+    if (row.protocol != null) out.field("protocol", row.protocol);
+    out.field("status", row.status);
+    if (row.bytes >= 0) out.field("bytes", row.bytes);
+    if (row.referer != null) out.field("referer", row.referer);
+    if (row.agent != null) out.field("agent", row.agent);
+    if (!row.cut.isEmpty()) out.field("cut", String.join(" ", row.cut));
+    out.endObject();
+  }
+
+  private static String time(OffsetDateTime time) {
+    return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(time);
+  }
+
+  private static Response noLog(@Nullable String id, @Nullable String name, @Nullable String reason, ContentStatus status, OutputWriter out) {
+    out.startObject("no-log");
+    if (id != null) out.field("id", id);
+    if (name != null) out.field("name", name);
+    if (reason != null) out.field("reason", reason);
+    out.endObject();
+    return Response.status(status);
+  }
+
+}

@@ -26,11 +26,24 @@ export function slotValues(labels, values) {
 
 /**
  * @param {string} label
- * @param {number|null} value the size in bytes, `null` without a file
+ * @param {number|null} value the size in bytes, or the number of requests with `unit` 'requests';
+ *   `null` without data
  * @param {number} count the number of files
- * @returns {string} the tooltip of a slot: `2026-12-01: 2 KB, 2 files` or `2026-12-02: No file`
+ * @param {string} [unit] 'size' (default) or 'requests'
+ * @returns {string} the tooltip of a slot: `2026-12-01: 2 KB, 2 files`, `2026-12-02: No file`, or
+ *   `2026-12-09 14:00: 1,203 requests`
  */
-export function describeSlot(label, value, count) {
+export function describeSlot(label, value, count, unit = 'size') {
+  if (unit === 'requests') return `${label}: ${formatCount(value ?? 0)} ${value === 1 ? 'request' : 'requests'}`;
   if (value === null) return `${label}: No file`;
   return `${label}: ${formatSize(value)}, ${formatCount(count)} ${count === 1 ? 'file' : 'files'}`;
+}
+
+/**
+ * @param {number} max the largest value
+ * @param {string} [unit] 'size' (default) or 'requests'
+ * @returns {string} the label of the largest value, above the bars
+ */
+export function describeMax(max, unit = 'size') {
+  return unit === 'requests' ? `${formatCount(max)} ${max === 1 ? 'request' : 'requests'}` : formatSize(max);
 }

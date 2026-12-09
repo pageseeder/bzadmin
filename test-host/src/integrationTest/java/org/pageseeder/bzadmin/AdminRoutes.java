@@ -35,6 +35,7 @@ final class AdminRoutes {
         Arguments.of("/bzadmin/system/thread", 400),
         Arguments.of("/bzadmin/logs", 200),
         Arguments.of("/bzadmin/logs/raw", invalidParameter),
+        Arguments.of("/bzadmin/logs/requests", 200),
         Arguments.of("/bzadmin/logs/recent", 200),
         Arguments.of("/bzadmin/application", 200),
         Arguments.of("/bzadmin/application/statistics", 200));

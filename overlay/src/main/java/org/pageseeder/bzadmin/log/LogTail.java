@@ -204,7 +204,7 @@ final class LogTail {
    * @return the uncompressed size in the trailer of the last gzip member: the last 4 bytes of the
    *   file, as an unsigned little-endian number (the size modulo 2^32), or -1 if the file is too short.
    */
-  private static long reportedSize(SeekableByteChannel channel) throws IOException {
+  static long reportedSize(SeekableByteChannel channel) throws IOException {
     long size = channel.size();
     if (size < 18) return -1;
     ByteBuffer trailer = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN);

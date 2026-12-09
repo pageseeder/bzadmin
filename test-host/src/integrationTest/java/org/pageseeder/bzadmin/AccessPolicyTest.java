@@ -74,6 +74,7 @@ final class AccessPolicyTest {
         Arguments.of("GET", "/bzadmin/xslt/source", "path=xslt/html/bzadmin.xsl"),
         Arguments.of("GET", "/bzadmin/files/document", "path=/content/home.psml"),
         Arguments.of("GET", "/bzadmin/logs/raw", "id=" + LogIds.fixture("fixture.log")),
+        Arguments.of("GET", "/bzadmin/logs/requests", "id=" + LogIds.fixture("fixture.log")),
         Arguments.of("GET", "/bzadmin/services/lookup", "url=/bzadmin/config"),
         Arguments.of("POST", "/bzadmin/api/reload", ""),
         Arguments.of("POST", "/bzadmin/api/config/reload", ""),

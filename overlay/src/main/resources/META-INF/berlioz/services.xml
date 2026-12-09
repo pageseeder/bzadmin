@@ -144,6 +144,15 @@
     <generator class="org.pageseeder.bzadmin.log.GetLogEntries" name="logs-raw"  target="main"/>
   </service>
 
+  <!-- The Requests view: a listed log file analysed as a request log, with bounded work (bzadmin/logs.xsl) -->
+  <service id="bzadmin-logs-requests" method="get">
+    <url pattern="/bzadmin/logs/requests" />
+    <!-- The registered log files, for the selector -->
+    <generator class="org.pageseeder.bzadmin.log.ListLogFiles" name="logs-files"    target="main"/>
+    <!-- Empty without a file; counts and the most recent requests that match the filters -->
+    <generator class="org.pageseeder.bzadmin.log.GetRequestLog" name="logs-requests" target="main"/>
+  </service>
+
   <service id="bzadmin-logs-recent" method="get">
     <url pattern="/bzadmin/logs/recent" />
     <generator class="org.pageseeder.bzadmin.log.GetRecentEvents" name="logs-recent"  target="main"/>

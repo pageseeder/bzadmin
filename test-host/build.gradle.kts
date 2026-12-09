@@ -1,6 +1,7 @@
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.Random
 import java.util.zip.GZIPOutputStream
 import org.akhikhl.gretty.AppStartTask
@@ -121,8 +122,60 @@ val devLogSamples = tasks.register("devLogSamples") {
   }
 }
 
+// Request logs as Jetty names them (yyyy_mm_dd.request.log), next to the log files of the dev server, so
+// that the Requests view of the Logs page has requests to count: extended NCSA (Jetty's default) with a
+// few NCSA lines, IPv4 and IPv6 clients, a few lines that are not requests, and one day as a gzip archive
+val devRequestLogSamples = tasks.register("devRequestLogSamples") {
+  description = "Adds dated request logs to the log directory of the dev server"
+  val dir = devLogsDir
+  doLast {
+    val today = LocalDate.now()
+    val time = DateTimeFormatter.ofPattern("dd/MMM/yyyy:HH:mm:ss Z", Locale.ENGLISH)
+    val paths = listOf("/", "/home.html", "/style/home.css", "/bzadmin/logs.html", "/bzadmin/logs/requests.html?id=1",
+      "/missing.html", "/wp-login.php", "/api/search?q=jetty", "/favicon.ico")
+    val agents = listOf("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_2) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "curl/8.7.1", "-")
+    val clients = listOf("203.0.113.7", "203.0.113.42", "198.51.100.23", "192.0.2.1", "2001:db8::1", "2001:db8:1::5", "127.0.0.1")
+    // Days ago, number of requests, and whether the file is a gzip archive
+    for ((days, count, gz) in listOf(Triple(1, 2000, false), Triple(2, 800, false), Triple(3, 5000, true))) {
+      val date = today.minusDays(days.toLong())
+      val name = date.format(DateTimeFormatter.ofPattern("yyyy_MM_dd")) + ".request.log"
+      val file = dir.resolve(if (gz) "$name.gz" else name)
+      if (file.exists()) continue
+      dir.mkdirs()
+      val random = Random(100L + days)
+      var at = date.atStartOfDay(ZoneId.of("UTC"))
+      val stream = if (gz) GZIPOutputStream(file.outputStream()) else file.outputStream()
+      stream.bufferedWriter().use { out ->
+        out.write("${date} 00:00:00.001:INFO:oejs.Server:main: Started Server@1f2a3b4c{STARTING}\n")
+        repeat(count) { i ->
+          // Busier during the day
+          val hour = at.hour
+          at = at.plusSeconds(1L + random.nextInt(if (hour in 8..18) 30 else 120))
+          val path = paths[random.nextInt(paths.size)]
+          val status = when {
+            path == "/missing.html" || path == "/wp-login.php" -> 404
+            random.nextInt(200) == 0 -> 503
+            path.endsWith(".css") && random.nextBoolean() -> 304
+            path == "/" -> 302
+            else -> 200
+          }
+          val client = clients[random.nextInt(clients.size)]
+          val request = "\"${if (path.startsWith("/api") && random.nextBoolean()) "POST" else "GET"} $path HTTP/1.1\" $status ${if (status == 304) "-" else (200 + random.nextInt(20_000)).toString()}"
+          // A few lines in the NCSA format, without referrer and User Agent
+          if (i % 50 == 0) out.write("$client - - [${at.format(time)}] $request\n")
+          else out.write("$client - - [${at.format(time)}] $request \"-\" \"${agents[random.nextInt(agents.size)]}\"\n")
+        }
+        out.write("${date} 23:59:59.999:INFO:oejs.Server:main: Stopped Server@1f2a3b4c{STOPPING}\n")
+      }
+      file.setLastModified(at.toInstant().toEpochMilli())
+    }
+  }
+}
+
 tasks.withType<AppStartTask>().configureEach {
-  dependsOn(devLogSamples)
+  dependsOn(devLogSamples, devRequestLogSamples)
   // Gretty puts the overlay's resources folder on the classpath, without depending on the task that fills it
   dependsOn(overlayProject.tasks.named("processResources"))
 }

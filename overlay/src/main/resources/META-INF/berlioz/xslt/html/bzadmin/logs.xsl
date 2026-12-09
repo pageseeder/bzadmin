@@ -1,8 +1,10 @@
 <?xml version="1.0"?>
 <!--
-  Display the logs of the application, in two views: the recent events captured by the logging
-  adapter ('logs-recent', the default), and the log files ('logs-files', view=files), one of which
-  is shown in #log-content ('logs-raw', also a page of its own in the Files view).
+  Display the logs of the application, in four views: the recent events captured by the logging
+  adapter ('logs-recent', the default), the log files ('logs-files', view=files), one of which
+  is shown in #log-content ('logs-raw', also a page of its own in the Files view), the requests of
+  a log file analysed as a request log ('logs-requests', a page of its own), and the logging
+  configuration ('logs-config', view=config).
 -->
 <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                               xmlns:f="http://pageseeder.org/berlioz/xslt/function"
@@ -10,7 +12,7 @@
                               exclude-result-prefixes="#all">
 
 <!-- The views of the logs: the recent events, or the log files (also for a log file) -->
-<xsl:template match="content[@name='logs-recent']|content[@name='logs-raw']" mode="bzadmin-secondary-nav">
+<xsl:template match="content[@name='logs-recent']|content[@name='logs-raw']|content[@name='logs-requests']" mode="bzadmin-secondary-nav">
   <xsl:variable name="view" select="f:logs-view(.)"/>
   <xsl:call-template name="bzadmin-secondary-link">
     <xsl:with-param name="href"   select="f:to-path('/bzadmin/logs')"/>
@@ -23,6 +25,11 @@
     <xsl:with-param name="active" select="$view = 'files'"/>
   </xsl:call-template>
   <xsl:call-template name="bzadmin-secondary-link">
+    <xsl:with-param name="href"   select="f:to-path('/bzadmin/logs/requests')"/>
+    <xsl:with-param name="label"  select="'Requests'"/>
+    <xsl:with-param name="active" select="$view = 'requests'"/>
+  </xsl:call-template>
+  <xsl:call-template name="bzadmin-secondary-link">
     <xsl:with-param name="href"   select="concat(f:to-path('/bzadmin/logs'), '?view=config')"/>
     <xsl:with-param name="label"  select="'Configuration'"/>
     <xsl:with-param name="active" select="$view = 'config'"/>
@@ -30,14 +37,15 @@
 </xsl:template>
 
 <!--
-  The view of the logs page: 'files' (the log files, and a log file), 'config' (the logging
-  configuration), or '' for the recent events
+  The view of the logs page: 'files' (the log files, and a log file), 'requests' (a log file
+  analysed as a request log), 'config' (the logging configuration), or '' for the recent events
 -->
 <xsl:function name="f:logs-view" as="xs:string">
   <xsl:param name="content" as="element(content)"/>
   <xsl:variable name="root" select="$content/root()/root"/>
   <xsl:variable name="view" select="string($root/header/http-parameters/parameter[@name = 'view'][1])"/>
   <xsl:sequence select="if ($root/@service = 'bzadmin-logs-raw' or $view = 'files') then 'files'
+                        else if ($root/@service = 'bzadmin-logs-requests') then 'requests'
                         else if ($view = 'config') then 'config' else ''"/>
 </xsl:function>
 
@@ -370,7 +378,8 @@
       <xsl:for-each select="descendant::log-file">
         <xsl:sort select="@datetime" order="descending"/>
         <tr>
-          <td><a href="{f:to-path('/bzadmin/logs/raw')}?id={@id}" class="log-file-link" data-id="{@id}"><xsl:value-of select="@name"/></a></td>
+          <td><a href="{f:to-path('/bzadmin/logs/raw')}?id={@id}" class="log-file-link" data-id="{@id}"><xsl:value-of select="@name"/></a>
+            <xsl:if test="f:request-log-name(@name)"><xsl:text> </xsl:text><a href="{f:to-path('/bzadmin/logs/requests')}?id={@id}" class="request-log-link">Analyse requests</a></xsl:if></td>
           <td title="{parent::log-directory/@path}"><xsl:value-of select="parent::log-directory/@name"/></td>
           <td data-sort="{@size}"><xsl:value-of select="f:to-size(@size)"/><xsl:if test="@compressed = 'true'"> (compressed)</xsl:if></td>
           <td data-sort="{@datetime}"><xsl:sequence select="f:last-modified(@datetime)"/></td>
@@ -391,6 +400,8 @@
   Without dated files or undated archives, the options are not grouped.
 -->
 <xsl:template match="log-files" mode="bzadmin-logs-options">
+  <!-- The ID of the file to select, if any -->
+  <xsl:param name="selected" select="''" as="xs:string"/>
   <xsl:variable name="files" select="descendant::log-file"/>
   <!-- The directory is shown when the files come from more than one place -->
   <xsl:variable name="prefixed" select="count(log-directory) + (if (log-file) then 1 else 0) gt 1"/>
@@ -403,7 +414,7 @@
         <xsl:sort select="f:log-date(@name)" order="descending"/>
         <xsl:sort select="@name"/>
         <xsl:sort select="string(parent::log-directory/@name)"/>
-        <option value="{@id}"><xsl:value-of select="if ($prefixed and parent::log-directory) then concat(parent::log-directory/@name, '/', @name) else @name"/> (<xsl:value-of select="f:to-size(@size)"/><xsl:if test="@compressed = 'true'">, compressed</xsl:if>)</option>
+        <option value="{@id}"><xsl:if test="@id = $selected"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if><xsl:value-of select="if ($prefixed and parent::log-directory) then concat(parent::log-directory/@name, '/', @name) else @name"/> (<xsl:value-of select="f:to-size(@size)"/><xsl:if test="@compressed = 'true'">, compressed</xsl:if>)</option>
       </xsl:for-each>
     </xsl:variable>
     <xsl:choose>
@@ -878,6 +889,387 @@
     </p>
   </div>
   </xsl:if>
+</xsl:template>
+
+<!--
+  Whether the name of a log file suggests a request log ('request' or 'access', any case): the Files
+  view links it to the Requests view. Any file can be analysed from that view.
+-->
+<xsl:function name="f:request-log-name" as="xs:boolean">
+  <xsl:param name="name" as="xs:string"/>
+  <xsl:sequence select="matches($name, 'request|access', 'i')"/>
+</xsl:function>
+
+<!--
+  The Requests view: a form to select a log file and the filters, and the analysis of the file as a
+  request log in #request-log
+-->
+<xsl:template match="content[@name='logs-requests']" mode="bzadmin-content">
+  <xsl:variable name="root" select="root()/root"/>
+  <xsl:variable name="files" select="$root/content[@name='logs-files']/log-files"/>
+  <xsl:variable name="parameters" select="$root/header/http-parameters/parameter"/>
+  <xsl:variable name="id" select="string((request-log/@id, no-log/@id, $parameters[@name = 'id'])[1])"/>
+  <xsl:variable name="rows" select="string(($parameters[@name = 'rows'])[1])"/>
+  <div id="request-log-view">
+  <section class="panel">
+    <p class="muted">A log file read as a request log, in the extended NCSA format that Jetty writes by default (<code>CustomRequestLog</code>), or the NCSA format: the counts of the requests that match the filters, and the most recent of them. Jetty names its request logs <code>yyyy_mm_dd.request.log</code>: list their directory in the global property <code>berlioz.admin.logs</code>.</p>
+    <xsl:choose>
+      <xsl:when test="$files/descendant::log-file">
+        <form id="request-log-form" class="request-log-form" action="{f:to-path('/bzadmin/logs/requests')}">
+          <div class="request-log-file">
+            <label for="request-log-file">Log file</label>
+            <select id="request-log-file" name="id">
+              <xsl:apply-templates select="$files" mode="bzadmin-logs-options">
+                <xsl:with-param name="selected" select="$id"/>
+              </xsl:apply-templates>
+            </select>
+          </div>
+          <div class="request-log-filters">
+            <div>
+              <label for="request-status">Status</label>
+              <input type="text" id="request-status" name="status" maxlength="128" placeholder="4xx,500" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'status'][1]}"/>
+            </div>
+            <div>
+              <label for="request-ip">Client address or range</label>
+              <input type="text" id="request-ip" name="ip" maxlength="64" placeholder="203.0.113.0/24" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'ip'][1]}"/>
+            </div>
+            <div>
+              <label for="request-agent">User Agent contains</label>
+              <input type="text" id="request-agent" name="agent" maxlength="256" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent'][1]}"/>
+            </div>
+            <div>
+              <label for="request-rows">Requests shown</label>
+              <select id="request-rows" name="rows">
+                <xsl:for-each select="('1000', '5000', '10000')">
+                  <option value="{.}"><xsl:if test=". = $rows"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if><xsl:value-of select="f:count(.)"/></option>
+                </xsl:for-each>
+              </select>
+            </div>
+            <div class="request-log-submit">
+              <button type="submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
+            </div>
+          </div>
+        </form>
+      </xsl:when>
+      <xsl:otherwise>
+        <p>No log files: list their directories or files in the global property <code>berlioz.admin.logs</code>.</p>
+      </xsl:otherwise>
+    </xsl:choose>
+  </section>
+  <section id="request-log">
+    <!-- No file selected: nothing to say -->
+    <xsl:apply-templates select="no-log[not(@reason = 'no-file')]" mode="bzadmin-request-log"/>
+    <xsl:apply-templates select="request-log" mode="bzadmin-request-log"/>
+  </section>
+  </div>
+</xsl:template>
+
+<!-- Why a log file could not be analysed -->
+<xsl:template match="no-log" mode="bzadmin-request-log">
+  <div class="alert callout">
+    <p><svg-icon name="warning"/><xsl:text> </xsl:text>
+    <xsl:choose>
+      <xsl:when test="@reason = 'busy'">Too many log files are being read: try again in a moment.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter' and @parameter = 'status'">The status filter is not valid: give status codes or classes separated by commas, such as <code>404</code> or <code>4xx,500</code>, at most <xsl:value-of select="16"/>.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter' and @parameter = 'ip'">The address filter is not valid: give an IPv4 or IPv6 address, such as <code>203.0.113.7</code>, or a range, such as <code>203.0.113.0/24</code> or <code>2001:db8::/48</code>.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter'">The User Agent filter is not valid: it has more than 256 characters.</xsl:when>
+      <xsl:otherwise>No such log file: it may have been deleted or renamed.</xsl:otherwise>
+    </xsl:choose></p>
+  </div>
+</xsl:template>
+
+<!--
+  A link to the Requests view of the same file with the same filters, one of them replaced
+
+  @param name  The filter to replace: 'status', 'ip' or 'agent'
+  @param value Its value
+-->
+<xsl:function name="f:request-url" as="xs:string">
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:param name="name" as="xs:string"/>
+  <xsl:param name="value" as="xs:string"/>
+  <xsl:variable name="parameters" as="xs:string*">
+    <xsl:sequence select="concat('id=', $log/@id)"/>
+    <xsl:for-each select="('status', 'ip', 'agent')">
+      <xsl:variable name="filter" select="."/>
+      <xsl:variable name="v" select="if ($filter = $name) then $value else string($log/filter/@*[name() = $filter])"/>
+      <xsl:if test="$v != ''"><xsl:sequence select="concat($filter, '=', encode-for-uri($v))"/></xsl:if>
+    </xsl:for-each>
+    <xsl:if test="$log/rows/@requested != '1000'"><xsl:sequence select="concat('rows=', $log/rows/@requested)"/></xsl:if>
+  </xsl:variable>
+  <xsl:sequence select="concat(f:to-path('/bzadmin/logs/requests'), '?', string-join($parameters, '&amp;'))"/>
+</xsl:function>
+
+<!-- A time of a request log, as written in it: '2026-12-09 23:59:41' -->
+<xsl:function name="f:request-time" as="xs:string">
+  <xsl:param name="time" as="xs:string"/>
+  <xsl:sequence select="concat(substring($time, 1, 10), ' ', substring($time, 12, 8))"/>
+</xsl:function>
+
+<!-- A share of the requests that match: '12.5%' -->
+<xsl:function name="f:request-share" as="xs:string">
+  <xsl:param name="count"/>
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:sequence select="if (number($log/@matched) gt 0) then f:to-percent(number($count) div number($log/@matched)) else '—'"/>
+</xsl:function>
+
+<!--
+  The analysis of a log file: what was read, the counts and the most recent requests
+-->
+<xsl:template match="request-log" mode="bzadmin-request-log">
+  <xsl:variable name="log" select="."/>
+  <h2>Requests: <a href="{f:to-path('/bzadmin/logs/raw')}?id={@id}"><i><xsl:value-of select="@name"/></i></a></h2>
+  <xsl:apply-templates select="." mode="bzadmin-request-metrics"/>
+  <xsl:apply-templates select="." mode="bzadmin-request-coverage"/>
+  <xsl:if test="number(@recognized) gt 0">
+    <xsl:if test="filter/@*">
+      <p class="request-filters">Filtered by <xsl:for-each select="filter/@*">
+          <xsl:if test="position() gt 1">, </xsl:if>
+          <xsl:value-of select="if (name() = 'ip') then 'client' else if (name() = 'agent') then 'User Agent' else 'status'"/><xsl:text> </xsl:text><code><xsl:value-of select="."/></code>
+        </xsl:for-each>. <a href="{f:to-path('/bzadmin/logs/requests')}?id={@id}{if (rows/@requested != '1000') then concat('&amp;rows=', rows/@requested) else ''}">Show every request</a>
+      </p>
+    </xsl:if>
+    <xsl:choose>
+      <xsl:when test="@matched = '0'">
+        <p class="callout">No request matches the filters.</p>
+      </xsl:when>
+      <xsl:otherwise>
+        <div class="request-counts">
+          <xsl:apply-templates select="hours[hour]" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+          <xsl:apply-templates select="statuses" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+          <xsl:apply-templates select="ranges, addresses, agents[* or @overflow = 'true']" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+        </div>
+        <xsl:apply-templates select="rows" mode="bzadmin-request-rows"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:if>
+</xsl:template>
+
+<!-- The requests that match, the lines not recognized, the period and what was read -->
+<xsl:template match="request-log" mode="bzadmin-request-metrics">
+  <xsl:variable name="first" select="string(@first)"/>
+  <xsl:variable name="last" select="string(@last)"/>
+  <dl class="key-metrics" id="request-metrics">
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Requests'"/>
+      <xsl:with-param name="value" select="f:count(@matched)"/>
+      <xsl:with-param name="detail" select="if (filter/@*) then concat('Match, of ', f:count(@recognized), ' read') else concat('Of ', f:count(@lines), if (@lines = '1') then ' line read' else ' lines read')"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Unrecognized lines'"/>
+      <xsl:with-param name="value" select="f:count(@unrecognized)"/>
+      <xsl:with-param name="detail" select="'In neither request format'"/>
+      <xsl:with-param name="warning" select="@recognized = '0' and @lines != '0'"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Period'"/>
+      <xsl:with-param name="value" select="if ($first != '') then concat(substring($first, 12, 5), ' – ', substring($last, 12, 5)) else ()"/>
+      <xsl:with-param name="detail" select="if ($first = '') then () else if (substring($first, 1, 10) = substring($last, 1, 10)) then substring($first, 1, 10)
+                                           else concat(substring($first, 1, 10), ' to ', substring($last, 1, 10))"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Read'"/>
+      <xsl:with-param name="value" select="f:size(@read)"/>
+      <xsl:with-param name="detail" select="if (@partial = 'true') then concat('The last part, of ', f:size(@size))
+                                           else if (@stopped) then 'Not to the end of the archive'
+                                           else if (@compressed = 'true') then 'The whole archive, uncompressed' else 'The whole file'"/>
+      <xsl:with-param name="warning" select="@partial = 'true' or exists(@stopped)"/>
+    </xsl:call-template>
+  </dl>
+</xsl:template>
+
+<!-- What the counts cover, when not the whole file, and the lines not recognized -->
+<xsl:template match="request-log" mode="bzadmin-request-coverage">
+  <xsl:if test="@partial = 'true'">
+    <div class="warning callout">
+      <p><svg-icon name="warning"/> The file is larger than a read allows: the counts cover its last <xsl:value-of select="f:size(@read)"/> of <xsl:value-of select="f:size(@size)"/><xsl:if test="@first">, from <xsl:value-of select="f:request-time(@first)"/></xsl:if>, not the whole file.</p>
+    </div>
+  </xsl:if>
+  <xsl:if test="@stopped">
+    <div class="warning callout">
+      <p><svg-icon name="warning"/><xsl:text> </xsl:text>
+      <xsl:choose>
+        <xsl:when test="@stopped = 'invalid' and @lines = '0'">This file cannot be read as gzip: it is not a gzip archive, or it is corrupt.</xsl:when>
+        <xsl:when test="@stopped = 'invalid'">The archive is corrupt after <xsl:value-of select="f:size(@read)"/>: the counts cover the requests before.</xsl:when>
+        <xsl:when test="@stopped = 'ends-early'">The archive ends early: it may still be being compressed, or it was cut short. The counts cover the requests before.</xsl:when>
+        <xsl:when test="@stopped = 'output-limit'">Reading stopped after <xsl:value-of select="f:size(@read)"/> of uncompressed text, the limit of a read: the counts cover the first part of the archive<xsl:if test="@last">, up to <xsl:value-of select="f:request-time(@last)"/></xsl:if>.</xsl:when>
+        <xsl:otherwise>Reading stopped at the limit of compressed data read, after <xsl:value-of select="f:size(@read)"/> of uncompressed text: the counts cover the first part of the archive.</xsl:otherwise>
+      </xsl:choose>
+      <xsl:if test="@reported-size"> The archive reports <xsl:value-of select="f:size(@reported-size)"/> uncompressed.</xsl:if></p>
+    </div>
+  </xsl:if>
+  <xsl:if test="@recognized = '0'">
+    <p class="callout"><xsl:value-of select="if (@lines = '0') then 'The file has no complete line.' else 'No line of this file is a request in the extended NCSA or NCSA format.'"/></p>
+  </xsl:if>
+  <xsl:if test="unrecognized-line">
+    <details class="request-unrecognized">
+      <summary><xsl:value-of select="if (count(unrecognized-line) = 1) then 'The line not recognized' else concat('The first ', count(unrecognized-line), ' lines not recognized')"/></summary>
+      <pre class="rawlog"><code><xsl:for-each select="unrecognized-line"><span><xsl:if test="@n"><xsl:attribute name="data-n" select="@n"/></xsl:if><xsl:value-of select="."/></span><xsl:text>&#xA;</xsl:text></xsl:for-each></code></pre>
+    </details>
+  </xsl:if>
+</xsl:template>
+
+<!--
+  The requests by status: a pie chart of the status classes, each class always in the same colour,
+  with the table of the codes as its key and accessible form
+-->
+<xsl:template match="statuses" mode="bzadmin-request-counts">
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:variable name="classes" select="('2xx', '3xx', '4xx', '5xx')"/>
+  <xsl:variable name="counts" select="for $c in $classes return sum(status[@class = $c]/@count)"/>
+  <xsl:variable name="other" select="sum(status[not(@class = $classes)]/@count)"/>
+  <section class="panel request-statuses" aria-labelledby="request-statuses-title">
+    <h3 id="request-statuses-title">Status</h3>
+    <div class="request-chart">
+      <pie-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"/>
+      <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by status"><sortable-table>
+      <table class="basic-table request-counts-table" aria-label="Requests by status">
+        <thead><tr><th class="number">Status</th><th>Class</th><th class="number">Requests</th><th class="number">Share</th></tr></thead>
+        <tbody>
+          <xsl:for-each select="status">
+            <xsl:sort select="number(@count)" order="descending"/>
+            <xsl:variable name="slot" select="(index-of($classes, string(@class)), 5)[1]"/>
+            <tr>
+              <td class="number" data-sort="{@code}"><a href="{f:request-url($log, 'status', @code)}" title="Show only the requests with this status"><xsl:value-of select="@code"/></a></td>
+              <td data-sort="{@class}"><span class="request-key slot-{$slot}"/><a href="{f:request-url($log, 'status', @class)}" title="Show only the requests with this class of status"><xsl:value-of select="if ($slot = 5) then concat(@class, ' (other)') else @class"/></a></td>
+              <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
+              <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
+            </tr>
+          </xsl:for-each>
+        </tbody>
+      </table>
+      </sortable-table></div>
+    </div>
+  </section>
+</xsl:template>
+
+<!--
+  The requests by hour, over the last hours of the requests read, every hour shown
+-->
+<xsl:template match="hours" mode="bzadmin-request-counts">
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:variable name="labels" select="for $h in hour return concat(substring($h/@start, 1, 10), ' ', substring($h/@start, 12, 5))"/>
+  <section class="panel request-hours" aria-labelledby="request-hours-title">
+    <h3 id="request-hours-title">By hour</h3>
+    <p class="muted">The requests that match by hour, in the time zone of the log (<xsl:value-of select="if (@offset = 'Z') then 'UTC' else concat('UTC', @offset)"/>)<xsl:if test="number(@earlier) gt 0">: the last <xsl:value-of select="count(hour)"/> hours; <xsl:value-of select="f:count(@earlier)"/> earlier requests are not shown</xsl:if>.</p>
+    <bar-chart role="img" aria-label="{concat('Requests by hour, from ', $labels[1], ' to ', $labels[last()])}" aria-details="request-hours-table"
+               unit="requests" values="{string-join(hour/@count, ',')}" labels="{string-join($labels, ',')}"/>
+    <details id="request-hours-table">
+      <summary>Requests by hour, as a table</summary>
+      <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by hour"><sortable-table>
+      <table class="basic-table" aria-label="Requests by hour">
+        <thead><tr><th>Hour</th><th class="number">Requests</th></tr></thead>
+        <tbody>
+          <xsl:for-each select="reverse(hour)">
+            <tr><td><xsl:value-of select="concat(substring(@start, 1, 10), ' ', substring(@start, 12, 5))"/></td><td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td></tr>
+          </xsl:for-each>
+        </tbody>
+      </table>
+      </sortable-table></div>
+    </details>
+  </section>
+</xsl:template>
+
+<!--
+  The requests by address range, address or User Agent: the leading values, each a link that adds it
+  as a filter, then the others together
+-->
+<xsl:template match="ranges|addresses|agents" mode="bzadmin-request-counts">
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:variable name="kind" select="local-name()"/>
+  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Clients' else 'User Agents'"/>
+  <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else 'User Agent'"/>
+  <section class="panel request-{$kind}" aria-labelledby="request-{$kind}-title">
+    <h3 id="request-{$kind}-title"><xsl:value-of select="$title"/></h3>
+    <xsl:if test="$kind = 'ranges'">
+      <p class="muted">IPv4 addresses by <code>/24</code>, IPv6 by <code>/48</code>. Behind a proxy, the address is the proxy's unless Jetty uses a <code>ForwardedRequestCustomizer</code>.</p>
+    </xsl:if>
+    <div class="table-scroll" tabindex="0" role="group" aria-label="{$title}"><sortable-table>
+    <table class="basic-table request-counts-table" aria-label="{concat('Requests by ', lower-case($column))}">
+      <thead><tr><th><xsl:value-of select="$column"/></th><th class="number">Requests</th><th class="number">Share</th></tr></thead>
+      <tbody>
+        <xsl:for-each select="range|address|agent">
+          <xsl:variable name="value" select="string((@cidr, @ip, text())[1])"/>
+          <!-- A User Agent cut at its limit is matched by its start, within the limit of the filter -->
+          <xsl:variable name="filter" select="if ($kind = 'agents') then substring(replace($value, '…$', ''), 1, 256) else $value"/>
+          <tr>
+            <td class="request-value">
+              <xsl:choose>
+                <xsl:when test="$value = '-' or ($kind = 'addresses' and not(matches($value, '^[0-9a-fA-F:.\[\]]+$')))"><xsl:value-of select="if ($value = '-') then '- (none)' else $value"/></xsl:when>
+                <xsl:otherwise><a href="{f:request-url($log, if ($kind = 'agents') then 'agent' else 'ip', $filter)}" title="Show only these requests"><xsl:value-of select="$value"/></a></xsl:otherwise>
+              </xsl:choose>
+            </td>
+            <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
+            <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
+          </tr>
+        </xsl:for-each>
+        <xsl:for-each select="other">
+          <tr class="request-other">
+            <td data-sort="">Other<xsl:if test="@values"> (<xsl:value-of select="f:count(@values)"/><xsl:value-of select="if (@values = '1') then ' value' else ' values'"/>)</xsl:if></td>
+            <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
+            <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
+          </tr>
+        </xsl:for-each>
+      </tbody>
+    </table>
+    </sortable-table></div>
+    <xsl:if test="number(@not-ip) gt 0">
+      <p class="muted"><xsl:value-of select="f:count(@not-ip)"/> requests from clients logged by name, not address, are not in a range.</p>
+    </xsl:if>
+    <xsl:if test="@overflow = 'true'">
+      <p class="muted">Too many different values to count each of them: the counts of the values shown may be low, and the others are counted together.</p>
+    </xsl:if>
+  </section>
+</xsl:template>
+
+<!--
+  The most recent requests that match, most recent first, with their referrer and User Agent as
+  columns that a checkbox shows (by CSS, without script)
+-->
+<xsl:template match="rows" mode="bzadmin-request-rows">
+  <xsl:param name="log" as="element(request-log)"/>
+  <section class="panel request-rows" aria-labelledby="request-rows-title">
+    <h3 id="request-rows-title">Most recent requests</h3>
+    <p class="muted">
+      <xsl:choose>
+        <xsl:when test="number(@kept) lt number($log/@matched)">The last <xsl:value-of select="f:count(@kept)"/> of the <xsl:value-of select="f:count($log/@matched)"/> requests that match<xsl:if test="number(@dropped) gt 0">: fewer than <xsl:value-of select="f:count(@requested)"/>, to keep the page within its size</xsl:if>.</xsl:when>
+        <xsl:otherwise>The <xsl:value-of select="f:count(@kept)"/><xsl:value-of select="if (@kept = '1') then ' request' else ' requests'"/> that match.</xsl:otherwise>
+      </xsl:choose>
+      <xsl:text> Bytes include the headers of the response (</xsl:text><code>%O</code>).</p>
+    <p class="request-details-toggle"><label><input type="checkbox" id="show-request-details"/> Show the referrer and User Agent</label></p>
+    <div class="table-scroll" tabindex="0" role="group" aria-label="Most recent requests"><sortable-table>
+    <table class="basic-table request-rows-table" aria-label="Most recent requests">
+      <thead>
+        <tr>
+          <th class="time">Time</th>
+          <th>Client</th>
+          <th>Request</th>
+          <th class="number">Status</th>
+          <th class="number">Bytes</th>
+          <th class="request-detail">Referrer</th>
+          <th class="request-detail">User Agent</th>
+        </tr>
+      </thead>
+      <tbody>
+        <xsl:for-each select="reverse(row)">
+          <tr>
+            <xsl:if test="@agent"><xsl:attribute name="title" select="concat('Referrer: ', @referer, '&#xA;User Agent: ', @agent)"/></xsl:if>
+            <td><xsl:choose>
+              <xsl:when test="@time"><time datetime="{@time}"><xsl:value-of select="f:request-time(@time)"/></time></xsl:when>
+              <xsl:otherwise>—</xsl:otherwise>
+            </xsl:choose></td>
+            <td class="request-client"><xsl:value-of select="@ip"/><xsl:if test="@user != '-'"><span class="muted"> (<xsl:value-of select="@user"/>)</span></xsl:if></td>
+            <td class="request-value"><xsl:if test="@method"><b><xsl:value-of select="@method"/></b><xsl:text> </xsl:text></xsl:if><xsl:value-of select="@target"/></td>
+            <td class="number" data-sort="{@status}"><span class="tag{if (number(@status) ge 500) then ' warning' else ''}"><xsl:value-of select="@status"/></span></td>
+            <td class="number" data-sort="{(@bytes, -1)[1]}"><xsl:value-of select="if (@bytes) then f:count(@bytes) else '—'"/></td>
+            <td class="request-detail request-value"><xsl:value-of select="@referer"/></td>
+            <td class="request-detail request-value"><xsl:value-of select="@agent"/></td>
+          </tr>
+        </xsl:for-each>
+      </tbody>
+    </table>
+    </sortable-table></div>
+  </section>
 </xsl:template>
 
 </xsl:stylesheet>

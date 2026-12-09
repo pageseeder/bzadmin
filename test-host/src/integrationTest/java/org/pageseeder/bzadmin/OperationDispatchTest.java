@@ -343,7 +343,7 @@ final class OperationDispatchTest {
         assertFalse(read.body().contains("fixture-secret"), label);
         if (format.equals(".src") || format.equals(".xml")) {
           Document xml = parse(read.body());
-          assertEquals("12", xpath(xml, "count(/root/content[@status = 'forbidden'])"), label);
+          assertEquals("13", xpath(xml, "count(/root/content[@status = 'forbidden'])"), label);
           assertEquals("0", xpath(xml, "count(/root/content/node())"), "No generator output: " + label);
         }
         label = "/fixture/admin/operate" + format;

@@ -11,9 +11,10 @@ import javax.xml.transform.stream.StreamSource;
 import org.junit.jupiter.api.Test;
 
 /**
- * The Logs page renders the output of {@code ListLogFiles}, {@code GetLogEntries} and
- * {@code GetRecentEvents}: the Recent and Files views, files selected by ID, the cursor for new
- * lines, the recent events, their logging framework and capture threshold, and expected failures.
+ * The Logs page renders the output of {@code ListLogFiles}, {@code GetLogEntries},
+ * {@code GetRequestLog} and {@code GetRecentEvents}: the Recent, Files and Requests views, files
+ * selected by ID, the cursor for new lines, the counts and rows of a request log with its filters,
+ * the recent events, their logging framework and capture threshold, and expected failures.
  */
 final class LogsXsltTest {
 
@@ -575,6 +576,137 @@ final class LogsXsltTest {
     String none = page("bzadmin-logs", "config", "logs-config", "ok",
         "<logging-configuration framework='logback' verdict='writing'><startup initialised='false'/></logging-configuration>");
     assertTrue(none.contains("Berlioz did not configure logging"), none);
+  }
+
+  private static final String REQUEST_FILES = "<log-files origin='configured'><log-directory name='logs' path='/var/log' total='2' truncated='false'>"
+      + "<log-file id='0123456789abcdef' name='2026_12_09.request.log' size='73400320' datetime='2026-12-09T23:59:59Z'/>"
+      + "<log-file id='fedcba9876543210' name='app.log' size='2048' datetime='2026-12-10T01:02:03Z'/>"
+      + "</log-directory></log-files>";
+
+  private static final String REQUESTS = "<request-log id='0123456789abcdef' name='2026_12_09.request.log' size='73400320' read='73400320' partial='false'"
+      + " lines='12' recognized='10' unrecognized='2' matched='10' first='2026-12-09T00:00:02Z' last='2026-12-09T23:59:58Z'>"
+      + "<filter/>"
+      + "<unrecognized-line n='1'>2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</unrecognized-line>"
+      + "<statuses><status code='200' class='2xx' count='6'/><status code='404' class='4xx' count='3'/><status code='503' class='5xx' count='1'/></statuses>"
+      + "<ranges overflow='false' not-ip='1'><range count='8' cidr='203.0.113.0/24'/><range count='1' cidr='2001:db8::/48'/></ranges>"
+      + "<addresses overflow='false'><address count='7' ip='203.0.113.7'/><address count='1' ip='proxy.example.org'/><other count='2' values='2'/></addresses>"
+      + "<agents overflow='true'><agent count='5'>Mozilla/5.0 &amp; co</agent><agent count='2'>-</agent><other count='3'/></agents>"
+      + "<hours offset='Z' earlier='0'><hour start='2026-12-09T00:00:00Z' count='4'/><hour start='2026-12-09T01:00:00Z' count='0'/><hour start='2026-12-09T02:00:00Z' count='6'/></hours>"
+      + "<rows requested='1000' kept='2' dropped='0'>"
+      + "<row n='11' ip='203.0.113.7' user='-' time='2026-12-09T23:59:41Z' method='GET' target='/a?b=&lt;c&gt;' protocol='HTTP/1.1' status='404' bytes='312' referer='-' agent='Mozilla/5.0'/>"
+      + "<row n='12' ip='203.0.113.7' user='alice' time='2026-12-09T23:59:58Z' target='\\x16\\x03' status='400'/>"
+      + "</rows></request-log>";
+
+  @Test
+  void linksRequestLogsFromTheFilesView() throws Exception {
+    String html = page("bzadmin-logs", "files", "logs-files", "ok", REQUEST_FILES);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef\" class=\"request-log-link\">Analyse requests</a>"), html);
+    assertFalse(html.contains("requests.html?id=fedcba9876543210"), "Not app.log: " + html);
+    String nav = logsPage("bzadmin-logs", "files", RECENT, REQUEST_FILES);
+    assertTrue(nav.contains("<a href=\"/ctx/bzadmin/logs/requests.html\" class=\"choice\">Requests</a>"), nav);
+  }
+
+  @Test
+  void selectsARequestLogWithoutAnalysingIt() throws Exception {
+    String html = requests("", content("logs-requests", "ok", "<no-log reason='no-file'/>"));
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html\" class=\"choice active\" aria-current=\"page\">Requests</a>"), html);
+    assertTrue(html.contains("<form id=\"request-log-form\" class=\"request-log-form\" action=\"/ctx/bzadmin/logs/requests.html\">"), html);
+    assertTrue(html.contains("<option value=\"0123456789abcdef\">2026_12_09.request.log (73.4 MB)</option>"), html);
+    assertTrue(html.contains("<input type=\"text\" id=\"request-ip\" name=\"ip\""), html);
+    assertTrue(html.contains("<section id=\"request-log\"></section>"), html);
+    assertFalse(html.contains("switch-logs"), "Not the Files view: " + html);
+  }
+
+  @Test
+  void showsTheCountsAndRequestsOfARequestLog() throws Exception {
+    String html = requests("<parameter name='id'>0123456789abcdef</parameter>", content("logs-requests", "ok", REQUESTS));
+    assertTrue(html.contains("<option value=\"0123456789abcdef\" selected>2026_12_09.request.log"), "The file analysed is selected: " + html);
+    assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">10</dd><dd class=\"key-metric-detail\">Of 12 lines read</dd>"), html);
+    assertTrue(html.contains("<dt>Period</dt><dd class=\"key-metric-value\">00:00 – 23:59</dd><dd class=\"key-metric-detail\">2026-12-09</dd>"), html);
+    assertTrue(html.contains("<dt>Read</dt><dd class=\"key-metric-value\">73.4 MB</dd><dd class=\"key-metric-detail\">The whole file</dd>"), html);
+    assertTrue(html.contains("<span data-n=\"1\">2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</span>"), html);
+    // Status: one colour per class, other classes together
+    assertTrue(html.contains("<pie-chart values=\"6,0,3,1,0\" labels=\"2xx,3xx,4xx,5xx,Other\" aria-hidden=\"true\">"), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=404\" title=\"Show only the requests with this status\">404</a>"), html);
+    assertTrue(html.contains("<span class=\"request-key slot-4\"></span><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=5xx\""), html);
+    assertTrue(html.contains("<td class=\"number\" data-sort=\"6\">60.0%</td>"), html);
+    // Hours, every hour shown
+    assertTrue(html.contains("unit=\"requests\" values=\"4,0,6\" labels=\"2026-12-09 00:00,2026-12-09 01:00,2026-12-09 02:00\""), html);
+    assertTrue(html.contains("in the time zone of the log (UTC)."), html);
+    // Ranges and addresses, filters as links; names are not links
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;ip=203.0.113.0%2F24\" title=\"Show only these requests\">203.0.113.0/24</a>"), html);
+    assertTrue(html.contains("<td class=\"request-value\">proxy.example.org</td>"), html);
+    assertTrue(html.contains("1 requests from clients logged by name"), html);
+    assertTrue(html.contains("Other (2 values)"), html);
+    // User Agents, escaped; '-' is not a filter; the others after an overflow
+    assertTrue(html.contains("agent=Mozilla%2F5.0%20%26%20co\" title=\"Show only these requests\">Mozilla/5.0 &amp; co</a>"), html);
+    assertTrue(html.contains("<td class=\"request-value\">- (none)</td>"), html);
+    assertTrue(html.contains("Too many different values to count each of them"), html);
+    // Rows, most recent first
+    assertTrue(html.indexOf("23:59:58") < html.indexOf("23:59:41"), html);
+    assertTrue(html.contains("<td class=\"request-value\"><b>GET</b> /a?b=&lt;c&gt;</td>"), html);
+    assertTrue(html.contains("<td class=\"request-client\">203.0.113.7<span class=\"muted\"> (alice)</span></td>"), html);
+    assertTrue(html.contains("<time datetime=\"2026-12-09T23:59:41Z\">2026-12-09 23:59:41</time>"), html);
+    assertTrue(html.contains("<td class=\"number\" data-sort=\"-1\">—</td>"), "No bytes: " + html);
+    assertTrue(html.contains("<input type=\"checkbox\" id=\"show-request-details\">"), html);
+    assertTrue(html.contains("The last 2 of the 10 requests that match. Bytes include the headers of the response"), html);
+  }
+
+  @Test
+  void keepsTheFiltersInTheLinks() throws Exception {
+    String filtered = REQUESTS.replace("<filter/>", "<filter status='4xx' agent='bot'/>").replace("matched='10'", "matched='4'")
+        .replace("requested='1000'", "requested='5000'");
+    String html = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='status'>4xx</parameter><parameter name='agent'>bot</parameter>"
+        + "<parameter name='rows'>5000</parameter>", content("logs-requests", "ok", filtered));
+    assertTrue(html.contains("href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=4xx&amp;ip=203.0.113.0%2F24&amp;agent=bot&amp;rows=5000\""), html);
+    assertTrue(html.contains("Filtered by status <code>4xx</code>, User Agent <code>bot</code>."), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;rows=5000\">Show every request</a>"), html);
+    assertTrue(html.contains("<dd class=\"key-metric-detail\">Match, of 10 read</dd>"), html);
+    assertTrue(html.contains("value=\"4xx\""), "The form keeps the filters: " + html);
+    assertTrue(html.contains("<option value=\"5000\" selected>5,000</option>"), html);
+    String none = requests("", content("logs-requests", "ok", filtered.replace("matched='4'", "matched='0'")));
+    assertTrue(none.contains("No request matches the filters."), none);
+    assertFalse(none.contains("pie-chart"), none);
+  }
+
+  @Test
+  void saysWhatTheCountsCover() throws Exception {
+    String partial = requests("", content("logs-requests", "ok", REQUESTS.replace("read='73400320' partial='false'", "read='1000' partial='true' from='73399320'")));
+    assertTrue(partial.contains("the counts cover its last 1 KB of 73.4 MB, from 2026-12-09 00:00:02, not the whole file."), partial);
+    assertTrue(partial.contains("<div class=\"key-metric warning\"><dt>Read</dt>"), partial);
+    String stopped = requests("", content("logs-requests", "ok", REQUESTS.replace("partial='false'", "partial='false' compressed='true' stopped='output-limit' reported-size='300000000'")));
+    assertTrue(stopped.contains("the counts cover the first part of the archive, up to 2026-12-09 23:59:58."), stopped);
+    assertTrue(stopped.contains("The archive reports 300 MB uncompressed."), stopped);
+    String none = requests("", content("logs-requests", "ok",
+        "<request-log id='0123456789abcdef' name='app.log' size='10' read='10' partial='false' lines='2' recognized='0' unrecognized='2' matched='0'>"
+        + "<filter/><statuses/><ranges overflow='false' not-ip='0'/><addresses overflow='false'/><agents overflow='false'/><hours earlier='0'/>"
+        + "<rows requested='1000' kept='0' dropped='0'/></request-log>"));
+    assertTrue(none.contains("No line of this file is a request in the extended NCSA or NCSA format."), none);
+    assertTrue(none.contains("<dt>Period</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), none);
+    assertFalse(none.contains("Most recent requests"), none);
+  }
+
+  @Test
+  void explainsWhyARequestLogCannotBeAnalysed() throws Exception {
+    String invalid = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='ip'/>"));
+    assertTrue(invalid.contains("The address filter is not valid"), invalid);
+    assertTrue(invalid.contains("<option value=\"0123456789abcdef\" selected>"), "The file stays selected: " + invalid);
+    String status = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='status'/>"));
+    assertTrue(status.contains("The status filter is not valid"), status);
+    String busy = requests("", content("logs-requests", "service-unavailable", "<no-log id='0123456789abcdef' reason='busy'/>"));
+    assertTrue(busy.contains("Too many log files are being read"), busy);
+    String missing = requests("", content("logs-requests", "not-found", "<no-log id='0123456789abcdef'/>"));
+    assertTrue(missing.contains("No such log file"), missing);
+  }
+
+  /** The Requests view with the listing and the analysis, and these HTTP parameters. */
+  private static String requests(String parameters, String analysis) throws Exception {
+    String xml = "<root service='bzadmin-logs-requests' group='bzadmin'>"
+        + "<header><location path='/ctx/bzadmin/logs/requests.html'/><path context='/ctx' info='/bzadmin/logs/requests' extension='.html'/>"
+        + "<http-parameters>" + parameters + "</http-parameters>"
+        + "<berlioz version='0.14.4' mode='test'/></header>"
+        + content("logs-files", "ok", REQUEST_FILES) + analysis + "</root>";
+    return OverlayXslt.transform(new StreamSource(new StringReader(xml)));
   }
 
   /** The Logs page with both of its generators. */

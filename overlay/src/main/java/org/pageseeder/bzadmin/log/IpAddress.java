@@ -1,0 +1,186 @@
+package org.pageseeder.bzadmin.log;
+
+import java.util.Arrays;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * An IPv4 or IPv6 address read from text, without name resolution: {@code InetAddress} would look up
+ * a name that is not a literal address, and a request log may hold names.
+ *
+ * <p>An IPv4-mapped IPv6 address ({@code ::ffff:192.0.2.1}) is the IPv4 address, so that a client
+ * logged either way is counted and filtered as one.
+ */
+final class IpAddress {
+
+  /** The prefix of the ranges of IPv4 addresses counted together. */
+  static final int IPV4_RANGE = 24;
+
+  /** The prefix of the ranges of IPv6 addresses counted together. */
+  static final int IPV6_RANGE = 48;
+
+  /** 4 bytes for IPv4, 16 for IPv6. */
+  private final byte[] bytes;
+
+  private IpAddress(byte[] bytes) {
+    this.bytes = bytes;
+  }
+
+  /**
+   * @param text An IPv4 address in dotted decimal, or an IPv6 address, optionally in brackets.
+   * @return the address, or {@code null} if the text is not one.
+   */
+  static @Nullable IpAddress parse(String text) {
+    String s = text;
+    if (s.length() > 2 && s.charAt(0) == '[' && s.charAt(s.length() - 1) == ']') s = s.substring(1, s.length() - 1);
+    if (s.isEmpty() || s.length() > 45) return null;
+    byte[] bytes = s.indexOf(':') >= 0 ? ipv6(s) : ipv4(s);
+    if (bytes == null) return null;
+    if (bytes.length == 16 && isMapped(bytes)) bytes = Arrays.copyOfRange(bytes, 12, 16);
+    return new IpAddress(bytes);
+  }
+
+  /**
+   * @return whether this is an IPv4 address.
+   */
+  boolean isIpv4() {
+    return this.bytes.length == 4;
+  }
+
+  /**
+   * @return the number of bits of the address: 32 or 128.
+   */
+  int bits() {
+    return this.bytes.length * 8;
+  }
+
+  /**
+   * @return whether the first bits of the two addresses are the same; never for addresses of different kinds.
+   */
+  boolean samePrefix(IpAddress other, int prefix) {
+    if (other.bytes.length != this.bytes.length) return false;
+    int full = prefix / 8;
+    for (int i = 0; i < full; i++) {
+      if (this.bytes[i] != other.bytes[i]) return false;
+    }
+    int rest = prefix % 8;
+    if (rest == 0) return true;
+    int mask = (0xFF << (8 - rest)) & 0xFF;
+    return (this.bytes[full] & mask) == (other.bytes[full] & mask);
+  }
+
+  /**
+   * @return the range that this address is counted in, in CIDR notation: {@code 192.0.2.0/24} or
+   *   {@code 2001:db8::/48}.
+   */
+  String range() {
+    if (isIpv4()) {
+      return (this.bytes[0] & 0xFF) + "." + (this.bytes[1] & 0xFF) + "." + (this.bytes[2] & 0xFF) + ".0/" + IPV4_RANGE;
+    }
+    // The first three groups, without the zero groups that end them, which '::' replaces
+    int[] groups = new int[3];
+    for (int i = 0; i < 3; i++) groups[i] = (this.bytes[2 * i] & 0xFF) << 8 | (this.bytes[2 * i + 1] & 0xFF);
+    int last = 2;
+    while (last >= 0 && groups[last] == 0) last--;
+    StringBuilder range = new StringBuilder();
+    for (int i = 0; i <= last; i++) {
+      if (i > 0) range.append(':');
+      range.append(Integer.toHexString(groups[i]));
+    }
+    return range.append("::/").append(IPV6_RANGE).toString();
+  }
+
+  @Override
+  public boolean equals(@Nullable Object o) {
+    return o instanceof IpAddress && Arrays.equals(this.bytes, ((IpAddress) o).bytes);
+  }
+
+  @Override
+  public int hashCode() {
+    return Arrays.hashCode(this.bytes);
+  }
+
+  private static boolean isMapped(byte[] bytes) {
+    for (int i = 0; i < 10; i++) {
+      if (bytes[i] != 0) return false;
+    }
+    return bytes[10] == (byte) 0xFF && bytes[11] == (byte) 0xFF;
+  }
+
+  /**
+   * @return the 4 bytes of a dotted decimal address, or {@code null}.
+   */
+  private static byte @Nullable [] ipv4(String s) {
+    byte[] bytes = new byte[4];
+    int part = 0;
+    int value = -1;
+    for (int i = 0; i <= s.length(); i++) {
+      char c = i < s.length() ? s.charAt(i) : '.';
+      if (c == '.') {
+        if (value < 0 || part == 4) return null;
+        bytes[part++] = (byte) value;
+        value = -1;
+      } else if (c >= '0' && c <= '9') {
+        value = (value < 0 ? 0 : value * 10) + (c - '0');
+        if (value > 255) return null;
+      } else {
+        return null;
+      }
+    }
+    return part == 4 ? bytes : null;
+  }
+
+  /**
+   * @return the 16 bytes of an IPv6 address (RFC 4291, 2.2), or {@code null}.
+   */
+  private static byte @Nullable [] ipv6(String s) {
+    int gap = s.indexOf("::");
+    if (gap >= 0 && s.indexOf("::", gap + 1) >= 0) return null;
+    int[] head = gap < 0 ? groups(s) : gap == 0 ? new int[0] : groups(s.substring(0, gap));
+    int[] tail = gap < 0 ? new int[0] : gap + 2 == s.length() ? new int[0] : groups(s.substring(gap + 2));
+    if (head == null || tail == null) return null;
+    int count = head.length + tail.length;
+    if (gap < 0 ? count != 8 : count > 7) return null;
+    int[] all = new int[8];
+    System.arraycopy(head, 0, all, 0, head.length);
+    System.arraycopy(tail, 0, all, 8 - tail.length, tail.length);
+    byte[] bytes = new byte[16];
+    for (int i = 0; i < 8; i++) {
+      bytes[2 * i] = (byte) (all[i] >> 8);
+      bytes[2 * i + 1] = (byte) all[i];
+    }
+    return bytes;
+  }
+
+  /**
+   * @return the 16-bit groups separated by colons, the last of which may be an IPv4 address (two
+   *   groups), or {@code null}.
+   */
+  private static int @Nullable [] groups(String s) {
+    String[] parts = s.split(":", -1);
+    boolean dotted = parts[parts.length - 1].indexOf('.') >= 0;
+    int[] groups = new int[parts.length + (dotted ? 1 : 0)];
+    for (int i = 0; i < parts.length; i++) {
+      String part = parts[i];
+      if (dotted && i == parts.length - 1) {
+        byte[] ipv4 = ipv4(part);
+        if (ipv4 == null) return null;
+        groups[i] = (ipv4[0] & 0xFF) << 8 | (ipv4[1] & 0xFF);
+        groups[i + 1] = (ipv4[2] & 0xFF) << 8 | (ipv4[3] & 0xFF);
+      } else {
+        if (part.isEmpty() || part.length() > 4) return null;
+        int value = 0;
+        for (int j = 0; j < part.length(); j++) {
+          char c = part.charAt(j);
+          // ASCII only: Character.digit also accepts other scripts' digits
+          int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+          if (digit < 0) return null;
+          value = value << 4 | digit;
+        }
+        groups[i] = value;
+      }
+    }
+    return groups;
+  }
+
+}

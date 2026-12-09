@@ -1,5 +1,6 @@
 .page-bzadmin-logs,
-.page-bzadmin-logs-raw {
+.page-bzadmin-logs-raw,
+.page-bzadmin-logs-requests {
   /* The controls of the recent events: the filter, then the threshold and Refresh on the right */
   .recent-events-toolbar {
     display: flex;
@@ -176,6 +177,155 @@
       color: var(--accent-strong);
       font-variant-numeric: tabular-nums;
       user-select: none;
+    }
+  }
+
+  /* Requests view: the file and the filters on one row when there is room */
+  .request-log-form {
+    display: grid;
+    gap: var(--space-3);
+    /* Each label above its field */
+    label {
+      display: block;
+      margin: 0 0 var(--space-1);
+    }
+    #request-log-file {
+      max-width: 40rem;
+    }
+    input,
+    select {
+      margin: 0;
+    }
+  }
+  .request-log-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3) var(--space-4);
+    > div {
+      flex: 1 1 12rem;
+    }
+    .request-log-submit {
+      flex: 0 0 auto;
+      button {
+        margin: 0;
+      }
+    }
+  }
+  .request-filters {
+    color: var(--text-muted);
+    code {
+      color: var(--text);
+    }
+  }
+  .request-unrecognized {
+    margin-block-end: var(--space-4);
+    summary {
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+  }
+  .request-counts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    gap: 0 var(--space-5);
+    align-items: start;
+    /* The hours span the row: one bar per hour needs the width */
+    .request-hours {
+      grid-column: 1 / -1;
+    }
+  }
+  .request-counts-table,
+  .request-rows-table {
+    td[data-sort] {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  .request-value {
+    overflow-wrap: anywhere;
+  }
+  /* An address on one line: the table scrolls when the columns need more room */
+  .request-client,
+  .request-rows-table time {
+    white-space: nowrap;
+  }
+  .request-other td {
+    color: var(--text-muted);
+  }
+  /*
+    The status classes, each in the same colour whatever the counts (2xx to 5xx, then the others in
+    grey), validated as a categorical palette in light and dark mode; the table beside the chart
+    names each class and gives its count, so colour is never the only key.
+  */
+  .request-statuses {
+    --chart-border: var(--surface);
+    --chart-slice-1: #066aa2;
+    --chart-slice-2: #00b894;
+    --chart-slice-3: #f2a600;
+    --chart-slice-4: #ec4647;
+    --chart-slice-5: var(--border-strong);
+    @media (prefers-color-scheme: dark) {
+      --chart-slice-1: #338ced;
+      --chart-slice-2: #00a888;
+      --chart-slice-3: #d28e05;
+      --chart-slice-4: #e5484d;
+    }
+    .request-chart {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: var(--space-4);
+      > .table-scroll {
+        flex: 1 1 16rem;
+      }
+    }
+    pie-chart {
+      width: 7rem;
+      height: 7rem;
+    }
+    .request-key {
+      display: inline-block;
+      width: 0.75em;
+      height: 0.75em;
+      margin-inline-end: 0.5em;
+      border-radius: 2px;
+      background: var(--chart-slice-5);
+      &.slot-1 {
+        background: var(--chart-slice-1);
+      }
+      &.slot-2 {
+        background: var(--chart-slice-2);
+      }
+      &.slot-3 {
+        background: var(--chart-slice-3);
+      }
+      &.slot-4 {
+        background: var(--chart-slice-4);
+      }
+      @media (forced-colors: active) {
+        display: none;
+      }
+    }
+  }
+  /* The referrer and User Agent, shown as columns by the checkbox above the table, without script */
+  .request-details-toggle label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    input {
+      margin: 0;
+    }
+  }
+  .request-rows:not(:has(#show-request-details:checked)) .request-detail {
+    display: none;
+  }
+  .request-rows-table {
+    font-size: 90%;
+    th.time {
+      width: 150px;
+    }
+    td {
+      vertical-align: top;
     }
   }
 }

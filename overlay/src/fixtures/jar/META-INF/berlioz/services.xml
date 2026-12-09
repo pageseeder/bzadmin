@@ -74,6 +74,9 @@
       <parameter name="name" value="fixture.log"/>
     </generator>
     <generator class="org.pageseeder.bzadmin.log.GetRecentEvents" name="logs-recent" target="main"/>
+    <generator class="org.pageseeder.bzadmin.log.GetRequestLog" name="logs-requests" target="main">
+      <parameter name="name" value="fixture.log"/>
+    </generator>
     <generator class="org.pageseeder.bzadmin.xslt.ListXsltFiles" name="xslt" target="main"/>
     <generator class="org.pageseeder.bzadmin.xslt.GetXsltDocumentation" name="xslt-doc" target="main">
       <parameter name="path" value="xslt/html/bzadmin.xsl"/>

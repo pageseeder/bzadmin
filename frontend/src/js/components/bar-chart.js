@@ -10,13 +10,15 @@
  * named in a legend by `marked-label`. Each slot has an SVG `<title>` with its label, size and
  * number of files (`counts`).
  *
+ * With `unit="requests"`, the values are numbers of requests: the tooltips and the largest value
+ * are counts, and `counts` is not used.
+ *
  * Colours come from classes (`--chart-bar`, `--chart-bar-marked` in the CSS), not `style`, to fit
  * the CSP. The element itself carries `role="img"`, its label and `aria-details` to the table of
  * the same data.
  */
 
-import { describeSlot, slotValues, toList } from '../lib/bars.js';
-import { formatSize } from '../lib/format.js';
+import { describeMax, describeSlot, slotValues, toList } from '../lib/bars.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -49,7 +51,7 @@ function bar(x, width, height) {
 }
 
 class BarChart extends HTMLElement {
-  static observedAttributes = ['values', 'labels', 'counts', 'marked', 'marked-label'];
+  static observedAttributes = ['values', 'labels', 'counts', 'marked', 'marked-label', 'unit'];
 
   connectedCallback() {
     this.#render();
@@ -64,6 +66,7 @@ class BarChart extends HTMLElement {
     const values = slotValues(labels, toList(this.getAttribute('values')));
     const counts = toList(this.getAttribute('counts')).map((c) => Number(c) || 0);
     const marked = new Set(toList(this.getAttribute('marked')));
+    const unit = this.getAttribute('unit') ?? 'size';
     const max = Math.max(0, ...values.filter((v) => v !== null));
 
     // Stretched to the width of the element at a fixed height: the radius of the tops stays small
@@ -81,11 +84,12 @@ class BarChart extends HTMLElement {
       const x = i * slot + (slot - width) / 2;
       const group = element('g', { class: 'bar-chart-slot' });
       const title = element('title');
-      title.textContent = describeSlot(label, value, counts[i] ?? 0);
+      title.textContent = describeSlot(label, value, counts[i] ?? 0, unit);
       group.append(title);
       // The whole height of the slot shows the tooltip, however short the bar
       group.append(element('rect', { class: 'bar-chart-hit', x: i * slot, y: 0, width: slot, height: HEIGHT }));
-      if (value === null) {
+      // An hour without requests is a mark at the baseline too: a sliver would read as a few requests
+      if (value === null || (unit === 'requests' && value === 0)) {
         group.append(element('rect', { class: 'bar-chart-empty', x, y: HEIGHT - 2, width, height: 2 }));
       } else {
         // At least a sliver, so that a small day is not mistaken for a day without a file
@@ -99,7 +103,7 @@ class BarChart extends HTMLElement {
 
     const scale = document.createElement('div');
     scale.className = 'bar-chart-max';
-    scale.textContent = formatSize(max);
+    scale.textContent = describeMax(max, unit);
     const parts = [scale, svg];
     if (labels.length > 1) {
       // The first and last labels under the axis, so that the bars can be placed without hovering

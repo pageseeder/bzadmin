@@ -1,6 +1,6 @@
 # Log files and recent events
 
-The Logs page has two sources: bounded file reads and optional live event capture. Both require the admin verdict. Logging libraries remain host dependencies; absent logback must leave the page usable with an explicit unsupported state. A third view, Configuration (`?view=config`), says whether logging is writing events: see [logging configuration](logging-configuration.md).
+The Logs page has two sources: bounded file reads, also analysed as [request logs](#request-logs), and optional live event capture. Both require the admin verdict. Logging libraries remain host dependencies; absent logback must leave the page usable with an explicit unsupported state. A third view, Configuration (`?view=config`), says whether logging is writing events: see [logging configuration](logging-configuration.md).
 
 ## File discovery and reads
 
@@ -100,6 +100,137 @@ All of this is computed in `logs.xsl` from the output of `ListLogFiles`, which d
 - `bars.test.js`: the values of the slots, empty ones without a file, and their tooltips.
 - The development host's `devLogSamples` already writes dated text files and archives, enough to check the chart by eye.
 
+## Request logs
+
+Since 0.14.2.
+
+The Requests view (`/bzadmin/logs/requests`) analyses one listed log file as a request log: counts of the requests by status, client address, User Agent and hour, and a table of the most recent requests, each narrowed by the same filters. It reads the file the way the Files view does, by ID and within bounds, and keeps nothing between requests.
+
+### Formats
+
+A line is recognized in one of two formats, tried on every line, so a file may mix them:
+
+| Format | Pattern (Jetty `CustomRequestLog`) | Example |
+| --- | --- | --- |
+| Extended NCSA | `%{client}a - %u %t "%r" %s %O "%{Referer}i" "%{User-Agent}i"` | `203.0.113.7 - - [10/Dec/2026:07:56:24 +0000] "GET /home.html HTTP/1.1" 200 5123 "https://example.org/" "Mozilla/5.0 …"` |
+| NCSA | `%{client}a - %u %t "%r" %s %O` | `203.0.113.7 - alice [10/Dec/2026:07:56:24 +0000] "GET /home.html HTTP/1.1" 200 5123` |
+
+- Extended NCSA is the default of Jetty 10, 11 and 12 (`CustomRequestLog.EXTENDED_NCSA_FORMAT`) and the shape of Jetty 9's `NCSARequestLog` with `extended`, Tomcat's `combined` pattern and Apache's `combined` format. NCSA is Jetty's `NCSA_FORMAT` and the `common` pattern of Tomcat and Apache.
+- Fields after the last field of a format are ignored, so Jetty 9's optional latency and cookies still parse. A server name before the address (Jetty 9's `logServer`) does not.
+- Fields: the client address, the user (`-` for none; Jetty's second field, `-`, is read as any token), the time `[dd/MMM/yyyy:HH:mm:ss Z]` with its offset (GMT by Jetty's default), the request line, the status, the bytes sent (a number, or `-` for none), and in the extended format the referrer and User Agent (`-` for none). Quoted fields may hold `\"` and `\\` escapes, as Tomcat and Apache write them; a quote ends a field only before a space or the end of the line, so an unescaped quote inside a field does not end it early.
+- The request line is split into method, target and protocol when it starts with a method (letters) and a space and ends with a space and `HTTP/…`; the target is everything between, spaces included. Otherwise, for example for an invalid request that Jetty logged as received, the whole line is the target and the method and protocol are absent.
+- A line that matches neither format is counted as unrecognized and is not otherwise used. The first five unrecognized lines are returned, cut at 256 characters, so that a format can be identified.
+- Custom patterns, and `berlioz.admin` properties to declare them, are outside this version.
+
+`%O` counts the bytes of the whole response, headers included, not the body alone. `%{client}a` is the address of the peer, which behind a proxy is the proxy's, unless the host's Jetty uses a `ForwardedRequestCustomizer`. The page says both where it shows bytes and addresses.
+
+### Files
+
+- Any listed file can be analysed: a request log is not told apart by its name, and the listing never opens files. A file with no recognized line gives a result that says so.
+- Jetty's file names, `yyyy_mm_dd.request.log`, end in `.log`, and their dates are recognized by `f:log-date`, so they are listed and grouped like other log files once the host registers their directory in `berlioz.admin.logs`. Logback discovery does not find them, unless they are in the directory of a file appender; the [configuration reference](../reference/configuration.md) gives an example.
+- In the Files view, a file whose name contains `request` or `access` (any case) has an "Analyse requests" link to its Requests view. Any other file can be selected in the Requests view's own file selector.
+- Without `id` or `name`, `GetRequestLog` reads nothing and writes `<no-log reason="no-file"/>` with a 200, and the view shows the selector only: an analysis reads up to 128 MiB, so it starts only when asked.
+
+### Reads
+
+- **Text files:** the last 128 MiB, starting at the first line that begins in that range; the whole file when it is smaller. The end is the size when the file was opened, so lines being written are not counted.
+- **Archives:** decompressed from their start, with the limits of a [compressed read](#reads) (128 MiB of output, 16 MiB of input) and the same `stopped` reasons.
+- Lines are split at line feeds, without a carriage return before one, decoded as UTF-8 (malformed bytes replaced) and cut at 8192 characters, as in `LogTail`. A line that was cut is unrecognized. A last line without a line feed is being written: it is not counted in a text file; in an archive it is complete.
+- Line numbers are known when reading began at the start of the file, as for archives.
+- A read takes a `LogReads` permit, like a read of lines, and answers `busy` (503) when none is free within its wait.
+- The result says what was covered: the bytes read, the size, whether the read began after the start of the file (`partial`), why it stopped, the number of lines, recognized and not, and the times of the first and last requests read. The page says when the counts cover only part of the file, and which part.
+- Every count covers all the lines read that match the filters, not only the rows returned.
+
+128 MiB is about 500,000 lines of extended NCSA at typical lengths, a day of a busy application. Larger files are analysed in their last 128 MiB, or for archives their first; reading across files or periods is a later step.
+
+### Filters
+
+Parameters of `GetRequestLog`, kept in the page's address, apply to the counts and the rows. A line must match every filter given.
+
+| Parameter | Matches | Example |
+| --- | --- | --- |
+| `status` | Status codes or classes, comma-separated, at most 16 | `404`, `4xx,500` |
+| `ip` | A client address, or a CIDR range of IPv4 or IPv6 addresses; an address must be in it | `203.0.113.7`, `203.0.113.0/24`, `2001:db8::/48` |
+| `agent` | Text in the User Agent, ignoring case, at most 256 characters; a line without a User Agent does not match | `bot` |
+
+A blank parameter is no filter. A status filter is valid with codes of three digits or classes from `1xx` to `9xx`; an address filter with an address or a range whose prefix fits the address, an IPv4-mapped IPv6 range (`::ffff:192.0.2.0/120`) being the IPv4 range. Addresses are read as literals, never resolved as names. An invalid filter is not ignored: the response is `no-log` with `reason="invalid-filter"` (400), naming the parameter, so the page never shows unfiltered counts as filtered ones. The counts by address range give the CIDR of each range, so a range can be selected as a filter from the page.
+
+### Counts
+
+| Count | Grouped by | Kept |
+| --- | --- | --- |
+| Status | Status code, and its class (`2xx`…) | All |
+| Address ranges | IPv4 `/24`, IPv6 `/48` | The 10 largest, then Other |
+| Addresses | The address as logged, cut at 256 characters | The 20 largest, then Other |
+| User Agents | The full string, cut at 512 characters; none as `-`; only the lines in the extended format | The 10 largest, then Other |
+| Hours | The hour of the request, in the offset of the first request read | Every hour from the first to the last request, at most 48 |
+
+- Leading values are ordered by count, then by value. Each grouping, and the hours, tracks at most 10,000 distinct values. A value first seen after that is counted only in Other, and the grouping is marked `overflow="true"`: its leading entries are then lower bounds. The page says so.
+- A client address that is not a valid IPv4 or IPv6 address, for example a host name when Jetty resolves names, is counted under its own text in Addresses and in `not-ip` of the ranges, outside the ranges and their Other. An IPv4-mapped IPv6 address is counted as the IPv4 address in its range.
+- A request whose time does not parse is counted everywhere but in the hours, and its row has no time.
+- The hours before those shown, and the requests of hours not tracked, are counted together in `earlier`.
+
+### Rows
+
+- The most recent matching requests, in the order of the file: `rows` of them, 1000 by default, at most 10,000. Their text is limited to 4 Mi characters in all, counting their fields and 64 for the fixed ones: the oldest rows are dropped first, and the response says how many were kept and how many were `dropped` for that limit rather than their number.
+- Each row has the line number when it is known (as for line reads), the client address, the user, the time, the method, the target, the protocol, the status, the bytes, and in the extended format the referrer and User Agent. The target is cut at 2048 characters, the referrer at 1024, the User Agent at 512, and the address, user, method and protocol at 256. A cut value ends with `…`, and `cut` lists the fields cut among the address, user, target, referrer and User Agent. A row keeps only these values, never the line.
+- With typical lines of 250 to 400 bytes, 10,000 rows stay within the 4 MiB, and the table is about 70,000 cells. The page renders 1000 rows by default and offers 5000 and 10,000. A client that wants more uses the JSON of the generator over several files, not a larger limit.
+
+### Output
+
+`GetRequestLog`, in a new service `bzadmin-logs-requests` (`/bzadmin/logs/requests`, `GET`), with the `id` or `name` parameters of `GetLogEntries`:
+
+```xml
+<request-log id="0123456789abcdef" name="2026_12_09.request.log" size="73400320"
+             read="73400320" partial="false" lines="268114" recognized="268110" unrecognized="4"
+             matched="1250" first="2026-12-09T00:00:02Z" last="2026-12-09T23:59:58Z">
+  <filter status="4xx" ip="203.0.113.0/24"/>
+  <unrecognized-line n="1">2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</unrecognized-line>
+  <statuses><status code="403" class="4xx" count="47"/><status code="404" class="4xx" count="1203"/></statuses>
+  <ranges not-ip="0" overflow="false"><range count="1250" cidr="203.0.113.0/24"/></ranges>
+  <addresses overflow="false"><address count="1100" ip="203.0.113.7"/><other count="150" values="31"/></addresses>
+  <agents overflow="false"><agent count="900">Mozilla/5.0 …</agent><agent count="350">-</agent></agents>
+  <hours offset="Z" earlier="0"><hour start="2026-12-09T00:00:00Z" count="41"/>…</hours>
+  <rows requested="1000" kept="1000" dropped="0">
+    <row n="268100" ip="203.0.113.7" user="-" time="2026-12-09T23:59:41Z" method="GET"
+         target="/missing.html" protocol="HTTP/1.1" status="404" bytes="312"
+         referer="-" agent="Mozilla/5.0 …"/>
+  </rows>
+</request-log>
+```
+
+- Statuses are in the order of their codes; the other groupings in the order of their counts. Archives add `compressed`, `stopped`, `uncompressed-size` and `reported-size`, as `log` does. `partial="true"` gives the position where the read began as `from`.
+- `other` gives the count and number of distinct values grouped there. `values` is absent after an overflow, when it is not known.
+- Absent values are left out, not written as zero: `bytes` for `-`, `first` and `last` when no time parsed.
+- JSON has the same fields, in camel case where hyphenated (`notIp`, `uncompressedSize`). Each grouping, `hours` and `rows` is an object whose `values` array holds its entries, and the unrecognized lines are the array `unrecognizedLines`; an entry's text, such as a User Agent, is its `text`.
+- Errors, as `no-log`: not found (404), `busy` (503), and `invalid-filter` (400) with `parameter`; without a file, `no-file` (200).
+
+### Page
+
+- The Requests view of the Logs page, a tab after Files, at `/bzadmin/logs/requests?id=…` (service `bzadmin-logs-requests`, with `ListLogFiles` for the selector): the file selector, the filters form, the key metrics (requests matched of recognized, unrecognized lines, time span, coverage), then the counts and the rows.
+- Status has a `<pie-chart>` of the classes `2xx` to `5xx`, then the other classes together, beside a table of the codes with their class. Each class keeps its colour whatever the counts or filters, and the table names it, so the colour is never the only key. The colours are a categorical palette checked for colour-vision deficiency in light and dark mode.
+- Hours are a `<bar-chart unit="requests">`, which shows counts rather than sizes and an hour without requests at the baseline, with a table of the same hours in a `<details>`.
+- Address ranges, addresses and User Agents are tables with their count and share, without charts: their leading values change with the filters, so colours by rank would not identify them.
+- Values in the tables link to the same view with that value added as a filter (`status` with a code or class, `ip` with a range's CIDR or an address, `agent` with the string, its first 256 characters when longer), so filters can be added without typing them. `-` and addresses that are names are not links. "Show every request" removes the filters.
+- Rows are in a `<sortable-table>`, most recent first, with the time, client (and user), request, status and bytes as columns. The referrer and User Agent are in the row's tooltip, and a checkbox shows them as columns with CSS (`:has()`), without script.
+- The filters form works without script, as a `GET` form. With script, `bzadmin-logs.js` replaces `#request-log-view` in place, puts the file and filters in the address (`history.pushState`, without blank filters or the default number of rows) and shows the analysis again on Back and Forward. A response that is not OK (an invalid filter, a file gone, too many reads) is opened as a page, which explains it.
+
+### Privacy and security
+
+- Client addresses, users, targets with query strings, referrers and User Agents can identify people. They are shown in full to administrators with `VIEW`, as the lines of the file are in the Files view, and responses are not cached. They are not logged, and the server keeps nothing after the response.
+- Values from the file are escaped as text. The links that add a filter encode the value as a parameter.
+- The work of a request is bounded by the read, the grouping limits and the 4 MiB of rows. Filter parameters have fixed limits. Reads have no side effects.
+
+### Tests
+
+- `RequestLineTest`: both formats, the extra trailing fields of Jetty 9, escaped quotes, `-` fields, a request line that is not three parts, an offset other than GMT, times that do not parse, lines in neither format.
+- `RequestFilterTest`: IPv4, IPv6 and mapped addresses and their ranges, names that are not addresses; filters by code and class, address and range, User Agent, together; invalid filters.
+- `RequestScanTest`: counts and rows of a file, Other and the 10,000-value limit with `overflow`, the hours across midnight and the 48-hour limit; reads: the last 128 MiB of a larger text file starting at a line boundary, `partial` and `from`, archives with `stopped`; the rows limits by number and by 4 MiB.
+- `AdminOperationsTest`: the XML, JSON and HTML, the filters and `rows`, an archive, an invalid filter, a file not found or outside the log directory, the view without a file. `AccessPolicyTest` and `DirectInvocationTest` (through the fixture JAR) check its authorization.
+- `bars.test.js`: the tooltips and largest value in requests.
+- `LogsXsltTest`: the view with and without a file, the selected file and filters in the form, filter links, the coverage and overflow notes, the errors, the link from the Files view.
+- `devRequestLogSamples` writes dated `yyyy_mm_dd.request.log` files to the development host's log directory, in both formats, one as a gzip archive, with a few unrecognized lines and IPv6 clients.
+
 ## Recent events
 
 `LoggingBackends` isolates optional logback classes. `LogbackBackend` captures into a ring of 256 events by default, with INFO as its default threshold; threshold changes are operations. The global property `berlioz.admin.logs.recent-capacity` sets the size of the ring, from 1 to 4096 (out-of-range numbers are clamped, other values ignored, each reported once). `AdminFilter.init()` usually starts the capture before Berlioz loads its settings, so `LoggingBackends` applies the property from a Berlioz `ConfigListener`, on every load and reload, and at once if the settings are already loaded; it never reads a property before Berlioz is set up, which would load the settings early. A resize publishes the new ring before copying the most recent events into it, and a logging thread that finds the ring replaced after adding its event adds it again, so no event is lost and adding still does not lock; a slot only takes a more recent event than the one it holds. A reader may miss events while they are copied. `RecentEvent` copies bounded text (8192 characters), names (256), causes (8) and stack steps per throwable (16), avoiding retention of arbitrary logging event objects. Backend lifecycle cleanup must remove capture resources on undeploy.
@@ -127,4 +258,4 @@ Tests: the matching rule is a function in `frontend/src/js/lib/` with its own te
 
 ## Implementation and tests
 
-Java: `overlay/src/main/java/org/pageseeder/bzadmin/log/` (archives: `GzipReader`, `LogTail.readCompressed`); frontend: `frontend/src/js/pages/bzadmin-logs.js`; XSLT: `overlay/src/main/resources/META-INF/berlioz/xslt/html/bzadmin/logs.xsl`. Adapter tests run separately with logback; `NoLogbackHostTest` checks its absence. `AdminOperationsTest` covers bounded file operations. Log4j2 live capture remains future scope.
+Java: `overlay/src/main/java/org/pageseeder/bzadmin/log/` (archives: `GzipReader`, `LogTail.readCompressed`; request logs: `GetRequestLog`, `RequestScan`, `RequestLine`, `RequestFilter`, `IpAddress`, `RequestStats`); frontend: `frontend/src/js/pages/bzadmin-logs.js`; XSLT: `overlay/src/main/resources/META-INF/berlioz/xslt/html/bzadmin/logs.xsl`. Adapter tests run separately with logback; `NoLogbackHostTest` checks its absence. `AdminOperationsTest` covers bounded file operations. Log4j2 live capture remains future scope.

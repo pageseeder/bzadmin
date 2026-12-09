@@ -11,7 +11,7 @@ These are Berlioz global properties, usually set in `config-<mode>.xml`. The hos
 | `berlioz.admin.app-package` | The host's main Java package root, such as `com.example.shop`, labelled `[app]` where Logs, Application and Services abbreviate class and logger names; see [generator names](../design/metadata-contract.md#generator-names) | No `[app]` label; any value that is not a package name is treated as not set |
 | `berlioz.admin.username` | Fallback BASIC login user | No default account |
 | `berlioz.admin.password` | Fallback password; use a generated PBKDF2 hash for deployed hosts | No default password |
-| `berlioz.admin.logs` | Comma-separated log files/directories relative to the data folder | Discover logback file appenders when available |
+| `berlioz.admin.logs` | Comma-separated log files/directories relative to the data folder; replaces discovery, so list the application's log directories with others, such as Jetty's request logs: `logs,jetty-logs` | Discover logback file appenders when available |
 | `berlioz.admin.logs.recent-capacity` | Number of recent log events held (logback), from 1 to 4096; applied when the configuration is loaded or reloaded, keeping the events captured | 256 |
 | `bastille.psml.root` | PSML repository root configuration; legacy name retained | See [repository contract](../design/psml.md) for fallback resolution |
 

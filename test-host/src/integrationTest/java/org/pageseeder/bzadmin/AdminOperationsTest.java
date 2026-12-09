@@ -189,6 +189,80 @@ final class AdminOperationsTest {
   }
 
   /**
+   * A log file analysed as a request log: counts and rows of the requests that match the filters,
+   * in XML, JSON and HTML, and the expected failures.
+   */
+  @Test
+  void analysesARequestLog() throws Exception {
+    String lines = "2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started\n"
+        + request("203.0.113.7", "00:10:00", "GET /a HTTP/1.1", 200, "Mozilla/5.0") + "\n"
+        + request("203.0.113.8", "00:20:00", "GET /b?q=fixture HTTP/1.1", 404, "Googlebot/2.1") + "\n"
+        + request("2001:db8::1", "01:05:00", "GET /a HTTP/1.1", 404, "Mozilla/5.0") + "\n"
+        + "198.51.100.1 - alice [09/Dec/2026:02:00:00 +0000] \"POST /api HTTP/1.1\" 503 -\n";
+    Files.writeString(logs.resolve("2026_12_09.request.log"), lines);
+    String id = LogIds.fixture("2026_12_09.request.log");
+    HttpResponse<String> response = host.get("/bzadmin/logs/requests.src?id=" + id);
+    assertEquals(200, response.statusCode(), response.body());
+    Document xml = parse(response.body());
+    assertEquals("5", xpath(xml, "//request-log/@lines"));
+    assertEquals("4", xpath(xml, "//request-log/@recognized"));
+    assertEquals("1", xpath(xml, "//request-log/@unrecognized"));
+    assertEquals("false", xpath(xml, "//request-log/@partial"));
+    assertEquals("2026-12-09T00:10:00Z", xpath(xml, "//request-log/@first"));
+    assertEquals("2", xpath(xml, "//statuses/status[@code='404']/@count"));
+    assertEquals("2", xpath(xml, "//ranges/range[@cidr='203.0.113.0/24']/@count"));
+    assertEquals("1", xpath(xml, "//ranges/range[@cidr='2001:db8::/48']/@count"));
+    assertEquals("2", xpath(xml, "//agents/agent[.='Mozilla/5.0']/@count"));
+    assertEquals("3", xpath(xml, "count(//hours/hour)"));
+    assertEquals("4", xpath(xml, "count(//rows/row)"));
+    assertEquals("alice", xpath(xml, "//rows/row[4]/@user"));
+    assertEquals("", xpath(xml, "//rows/row[4]/@bytes"), "No bytes");
+
+    Document filtered = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&status=4xx&ip=203.0.113.0/24").body());
+    assertEquals("1", xpath(filtered, "//request-log/@matched"));
+    assertEquals("/b?q=fixture", xpath(filtered, "//rows/row/@target"));
+    assertEquals("4xx", xpath(filtered, "//filter/@status"));
+    Document limited = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&rows=2").body());
+    assertEquals("2", xpath(limited, "count(//rows/row)"));
+    assertEquals("4", xpath(limited, "//request-log/@matched"), "Every request is counted");
+
+    String json = host.get("/bzadmin/logs/requests.json?id=" + id + "&agent=bot").body();
+    assertJson(json, "\"matched\":1");
+    assertJson(json, "\"agent\":\"bot\"");
+    String html = host.get("/bzadmin/logs/requests.html?id=" + id).body();
+    assertTrue(html.contains("<pie-chart values=\"1,0,2,1,0\""), html);
+    assertTrue(html.contains("Analyse<span class=\"visually-hidden\"> requests</span>"), html);
+
+    HttpResponse<String> invalid = host.get("/bzadmin/logs/requests.src?id=" + id + "&ip=localhost");
+    assertEquals(400, invalid.statusCode());
+    assertEquals("ip", xpath(parse(invalid.body()), "//no-log[@reason='invalid-filter']/@parameter"));
+    HttpResponse<String> page = host.get("/bzadmin/logs/requests.html?id=" + id + "&status=4x");
+    assertEquals(400, page.statusCode());
+    assertTrue(page.body().contains("The status filter is not valid"), page.body());
+    assertEquals(404, host.get("/bzadmin/logs/requests.src?id=0000000000000000").statusCode());
+    assertEquals(404, host.get("/bzadmin/logs/requests.src?name=secret.log").statusCode(), "Outside the log directory");
+    assertEquals("no-file", xpath(parse(host.get("/bzadmin/logs/requests.src").body()), "//no-log/@reason"));
+    assertEquals(200, host.get("/bzadmin/logs/requests.json").statusCode());
+    HttpResponse<String> none = host.get("/bzadmin/logs/requests.html");
+    assertEquals(200, none.statusCode());
+    assertTrue(none.body().contains("<option value=\"" + id + "\">"), "The selector, without an analysis");
+  }
+
+  @Test
+  void analysesACompressedRequestLog() throws Exception {
+    Path archive = gzip(logs.resolve("2026_12_08.request.log.gz"), request("203.0.113.7", "05:00:00", "GET / HTTP/1.1", 200, "curl/8") + "\n", 100);
+    Document xml = parse(host.get("/bzadmin/logs/requests.src?id=" + LogIds.fixture(archive.getFileName().toString())).body());
+    assertEquals("true", xpath(xml, "//request-log/@compressed"));
+    assertEquals("100", xpath(xml, "//request-log/@matched"));
+    assertEquals("", xpath(xml, "//request-log/@stopped"));
+    assertEquals("100", xpath(xml, "//rows/row[last()]/@n"));
+  }
+
+  private static String request(String address, String time, String line, int status, String agent) {
+    return address + " - - [09/Dec/2026:" + time + " +0000] \"" + line + "\" " + status + " 512 \"-\" \"" + agent + "\"";
+  }
+
+  /**
    * @return the file, the text repeated in a gzip archive.
    */
   private static Path gzip(Path file, String text, int times) throws Exception {
