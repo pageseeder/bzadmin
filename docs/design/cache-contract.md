@@ -161,7 +161,9 @@ the overlay supports them. An operation without the capability is 501 (`unsuppor
 Name/value text, display only (`configuration` capability); names are the library's own, so a developer can
 match them with the library's documentation and the host's configuration files. The page follows a duration (the
 seconds of an EHCache 2 `…Seconds` property, an ISO 8601 duration such as Caffeine's `PT48H`) with the same in
-days, hours, minutes and seconds (`172800 (2 days)`); XML and JSON have the reported value only.
+days, hours, minutes and seconds (`172800 (2 days)`), and shows the key and value types of JCache and native
+Caffeine (`keyType`, `valueType`) by their simple name with the full name as its title (`String` for
+`java.lang.String`); XML and JSON have the reported value only.
 
 - **Effective configuration** of the cache, as the library reports it at run time (current: limits per tier,
   expiry, eviction policy, persistence, transactions, replication for EHCache 2; types, store-by-value,

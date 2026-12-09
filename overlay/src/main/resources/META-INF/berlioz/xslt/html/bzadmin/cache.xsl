@@ -741,7 +741,8 @@
 
 <!--
   A configuration property as shown: its value as the library reports it, followed for a duration (seconds of
-  EHCache 2 `…Seconds`, ISO 8601 durations of Caffeine) by the duration in readable units.
+  EHCache 2 `…Seconds`, ISO 8601 durations of Caffeine) by the duration in readable units. The key and value
+  types of JCache and native Caffeine show their simple name, with the full name as its title.
 -->
 <xsl:function name="f:cache-property-value" as="node()*">
   <xsl:param name="property" as="element(property)"/>
@@ -752,6 +753,9 @@
                         then xs:dayTimeDuration($value) div xs:dayTimeDuration('PT1S')
                         else ()"/>
   <xsl:choose>
+    <xsl:when test="$property/@name = ('keyType', 'valueType') and contains($value, '.')">
+      <abbr title="{$value}"><xsl:value-of select="tokenize($value, '\.')[last()]"/></abbr>
+    </xsl:when>
     <xsl:when test="$seconds gt 0">
       <xsl:value-of select="$value"/>
       <xsl:text> </xsl:text>

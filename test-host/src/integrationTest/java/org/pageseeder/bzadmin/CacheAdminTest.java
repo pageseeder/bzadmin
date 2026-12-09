@@ -121,6 +121,7 @@ final class CacheAdminTest {
     assertTrue(html.contains("Reset statistics"), html);
     assertTrue(html.matches("(?s).*<th>Average put time</th><td>[0-9.]+ [µm]s</td>.*"), html);
     assertTrue(html.contains("Clear entries"), html);
+    assertTrue(html.contains("<th>keyType</th><td><abbr title=\"java.lang.String\">String</abbr></td>"), "Simple type name, full name as its title");
 
     String ehcache = host.get("/bzadmin/cache/info.html?" + FIXTURE).body();
     assertTrue(ehcache.contains("View keys"), ehcache);
