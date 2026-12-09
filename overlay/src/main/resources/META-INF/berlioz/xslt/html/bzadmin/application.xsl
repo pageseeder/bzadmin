@@ -320,27 +320,135 @@
 </xsl:function>
 
 <!--
-  Display the generator statistics in the selected view: performance or status codes
+  Returns the package of the rows of the generator statistics selected by the 'package' parameter,
+  empty for all the rows
+-->
+<xsl:function name="f:statistics-package" as="xs:string">
+  <xsl:param name="root" as="node()"/>
+  <xsl:sequence select="normalize-space($root/root/header/http-parameters/parameter[@name = 'package'][1])"/>
+</xsl:function>
+
+<!--
+  Returns the package of a generator, as its class is shown (see f:generator-class), empty for the
+  default package
+-->
+<xsl:function name="f:generator-package" as="xs:string">
+  <xsl:param name="generator" as="xs:string?"/>
+  <xsl:variable name="class" select="f:generator-class($generator)"/>
+  <xsl:sequence select="if (contains($class, '.')) then replace($class, '\.[^.]*$', '') else ''"/>
+</xsl:function>
+
+<!--
+  Returns whether a generator is in a package or one of its subpackages
+-->
+<xsl:function name="f:in-package" as="xs:boolean">
+  <xsl:param name="generator" as="xs:string?"/>
+  <xsl:param name="package" as="xs:string"/>
+  <xsl:variable name="own" select="f:generator-package($generator)"/>
+  <xsl:sequence select="$own = $package or starts-with($own, concat($package, '.'))"/>
+</xsl:function>
+
+<!--
+  Returns the packages above a package that can be selected, outermost first: not those that only
+  name a domain suffix, such as `com`, `org`, `au.com` or `nz.co` (one segment, or a country code then
+  a common second-level label)
+-->
+<xsl:function name="f:parent-packages" as="xs:string*">
+  <xsl:param name="package" as="xs:string"/>
+  <xsl:variable name="segments" select="tokenize($package, '\.')"/>
+  <xsl:for-each select="2 to count($segments) - 1">
+    <xsl:variable name="n" select="."/>
+    <xsl:if test="not($n = 2 and string-length($segments[1]) = 2
+                      and $segments[2] = ('ac', 'co', 'com', 'edu', 'gov', 'govt', 'net', 'org'))">
+      <xsl:sequence select="string-join($segments[position() le $n], '.')"/>
+    </xsl:if>
+  </xsl:for-each>
+</xsl:function>
+
+<!--
+  Display the generator statistics in the selected view: performance or status codes. The 'package'
+  parameter filters the rows of the table, and its totals; the key metrics remain application-wide,
+  which #statistics-scope says in the filter panel when the rows are filtered.
 -->
 <xsl:template match="content[@name='statistics']" mode="bzadmin-application">
 <xsl:variable name="view" select="f:application-view(root(.))"/>
+<xsl:variable name="package" select="f:statistics-package(root(.))"/>
+<xsl:variable name="query" select="string-join((if ($view = 'status-codes') then 'view=status-codes' else (),
+                                                 if ($package != '') then concat('package=', encode-for-uri($package)) else ()), '&amp;')"/>
 <section>
   <h2>Generator <xsl:value-of select="if ($view = 'status-codes') then 'status codes' else 'performance'"/></h2>
   <xsl:apply-templates select="statistics" mode="bzadmin-application-key-metrics"/>
   <p class="actions">
-    <button type="button" data-href="{f:to-path('/bzadmin/application/statistics')}{if ($view = 'status-codes') then '?view=status-codes' else ''}" id="refresh-statistics" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
+    <button type="button" data-href="{f:to-path('/bzadmin/application/statistics')}{if ($query != '') then concat('?', $query) else ''}" id="refresh-statistics" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
     <xsl:apply-templates select="statistics/@since" mode="bzadmin-application-since"/>
     <button type="button" data-href="{f:xml-url('/bzadmin/api/application/statistics/reset')}" id="reset-statistics" class="button alert"><svg-icon name="trash"/> Reset statistics</button>
   </p>
   <xsl:for-each select="statistics">
+    <xsl:variable name="rows" select="if ($package = '') then statistic else statistic[f:in-package(@generator, $package)]"/>
+    <xsl:apply-templates select="." mode="bzadmin-application-filter"/>
     <div class="table-scroll" tabindex="0" role="group" aria-label="Generator statistics"><sortable-table>
     <xsl:choose>
-      <xsl:when test="$view = 'status-codes'"><xsl:apply-templates select="." mode="bzadmin-application-status-table"/></xsl:when>
-      <xsl:otherwise><xsl:apply-templates select="." mode="bzadmin-application-performance-table"/></xsl:otherwise>
+      <xsl:when test="$view = 'status-codes'"><xsl:apply-templates select="." mode="bzadmin-application-status-table"><xsl:with-param name="rows" select="$rows"/></xsl:apply-templates></xsl:when>
+      <xsl:otherwise><xsl:apply-templates select="." mode="bzadmin-application-performance-table"><xsl:with-param name="rows" select="$rows"/></xsl:apply-templates></xsl:otherwise>
     </xsl:choose>
     </sortable-table></div>
   </xsl:for-each>
 </section>
+</xsl:template>
+
+<!--
+  The scope of the table and of the key metrics, next to the package filter, hidden unless the rows
+  are filtered: the generators shown, of all of them. A status, whose content and visibility are
+  updated in place when the statistics are refreshed or filtered (#statistics-scope).
+-->
+<xsl:template match="statistics" mode="bzadmin-application-scope">
+  <xsl:variable name="package" select="f:statistics-package(root(.))"/>
+  <xsl:variable name="shown" select="count(statistic[f:in-package(@generator, $package)])"/>
+  <span id="statistics-scope" class="statistics-scope" role="status">
+    <xsl:choose>
+      <xsl:when test="$package = ''"><xsl:attribute name="hidden">hidden</xsl:attribute></xsl:when>
+      <xsl:otherwise>
+        <xsl:value-of select="concat('Showing ', f:count($shown), ' of ', f:count(count(statistic)),
+                                     if (count(statistic) = 1) then ' generator' else ' generators',
+                                     '. Key metrics include all.')"/>
+      </xsl:otherwise>
+    </xsl:choose>
+  </span>
+</xsl:template>
+
+<!--
+  The package filter of the statistics table, in a panel: a GET form of the Application page, which
+  bzadmin-application.js submits in place as soon as a package is selected (it hides the button).
+  The packages are those of every generator and the packages above them (see f:parent-packages),
+  sorted so that each package follows the one above it, with their number of generators, subpackages
+  included; and the selected package even when no generator is in it (after a reset).
+-->
+<xsl:template match="statistics" mode="bzadmin-application-filter">
+  <xsl:variable name="view" select="f:application-view(root(.))"/>
+  <xsl:variable name="package" select="f:statistics-package(root(.))"/>
+  <xsl:variable name="statistics" select="statistic"/>
+  <xsl:variable name="own" select="distinct-values(statistic/f:generator-package(@generator)[. != ''])"/>
+  <xsl:variable name="packages" select="distinct-values(($own, for $p in $own return f:parent-packages($p), $package)[. != ''])"/>
+  <div class="panel statistics-filter-panel">
+  <form id="statistics-filter" class="statistics-filter" method="get" action="{f:to-path('/bzadmin/application')}">
+    <input type="hidden" name="view" value="{$view}"/>
+    <label for="statistics-package">Package</label>
+    <!-- Not restored by the browser on reload, so that it shows the package of the address -->
+    <select id="statistics-package" name="package" autocomplete="off">
+      <option value="">All packages</option>
+      <xsl:for-each select="$packages">
+        <xsl:sort select="."/>
+        <xsl:variable name="name" select="."/>
+        <option value="{$name}">
+          <xsl:if test="$name = $package"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if>
+          <xsl:value-of select="concat($name, ' (', f:count(count($statistics[f:in-package(@generator, $name)])), ')')"/>
+        </option>
+      </xsl:for-each>
+    </select>
+    <button type="submit" class="button hollow">Filter<span class="visually-hidden"> generators by package</span></button>
+    <xsl:apply-templates select="." mode="bzadmin-application-scope"/>
+  </form>
+  </div>
 </xsl:template>
 
 <!--
@@ -359,6 +467,7 @@
   class of statuses and the calls
 -->
 <xsl:template match="statistics" mode="bzadmin-application-performance-table">
+  <xsl:param name="rows" as="element(statistic)*" select="statistic"/>
   <table class="basic-table statistics-table is-panel" aria-label="Generator performance" data-columns="performance">
     <thead>
       <tr>
@@ -391,16 +500,16 @@
         <td></td>
         <td></td>
         <td></td>
-        <xsl:variable name="counts" select="statistic/status/@*"/>
+        <xsl:variable name="counts" select="$rows/status/@*"/>
         <xsl:for-each select="$bzadmin-status-classes">
           <xsl:variable name="total" select="f:status-class-count($counts, xs:integer(@code))"/>
           <td class="status{if ($total = 0) then ' muted' else if (@code = 5) then ' server_error' else ''}"><xsl:value-of select="f:count($total)"/></td>
         </xsl:for-each>
-        <td class="calls"><xsl:value-of select="f:count(sum(statistic/@count))"/></td>
+        <td class="calls"><xsl:value-of select="f:count(sum($rows/@count))"/></td>
       </tr>
     </tfoot>
     <tbody>
-      <xsl:for-each select="statistic">
+      <xsl:for-each select="$rows">
         <xsl:sort select="f:generator-class(@generator)"/>
       <tr>
         <xsl:apply-templates select="." mode="bzadmin-application-statistic"/>
@@ -434,9 +543,10 @@
   listed in `data-columns`, so that a refresh can tell whether the columns changed.
 -->
 <xsl:template match="statistics" mode="bzadmin-application-status-table">
-  <xsl:variable name="names" select="distinct-values(statistic/status/@*/local-name())"/>
+  <xsl:param name="rows" as="element(statistic)*" select="statistic"/>
+  <xsl:variable name="names" select="distinct-values($rows/status/@*/local-name())"/>
   <xsl:variable name="codes" select="$bzadmin-statuses[@always = 'true' or @name = $names]"/>
-  <xsl:variable name="statistics" select="statistic"/>
+  <xsl:variable name="statistics" select="$rows"/>
   <table class="basic-table statistics-table is-panel" aria-label="Generator status codes" data-columns="{string-join(('status-codes', $codes/@code), ' ')}">
     <thead>
       <tr>
@@ -476,7 +586,7 @@
       </tr>
     </tfoot>
     <tbody>
-      <xsl:for-each select="statistic">
+      <xsl:for-each select="$rows">
         <xsl:sort select="f:generator-class(@generator)"/>
       <tr>
         <xsl:apply-templates select="." mode="bzadmin-application-statistic"/>

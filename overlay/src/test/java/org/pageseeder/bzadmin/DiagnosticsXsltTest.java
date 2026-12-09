@@ -350,11 +350,81 @@ final class DiagnosticsXsltTest {
         + "</td><td class=\"status\">" + classes[4] + "</td><td class=\"status server_error\">" + classes[5] + "</td>"), performance);
   }
 
+  private static final String PACKAGES = "<statistics since='2026-10-27T10:00:00+11:00'>"
+      + "<statistic generator='org.example.web.Api' count='9' avg-etag='10' avg-process='1500'>"
+      + "<status ok='3' created='1' found='1' forbidden='1' not_implemented='1' gateway_timeout='2'/></statistic>"
+      + "<statistic generator='org.example.web.Page' count='4' avg-etag='10' avg-process='1500'>"
+      + "<status ok='3' forbidden='1'/></statistic>"
+      + "<statistic generator='org.pageseeder.bzadmin.guard.berlioz.generator.GetGlobalConfig' count='6' avg-etag='10' avg-process='200000'>"
+      + "<status ok='5' not_found='1'/></statistic>"
+      + "<statistic generator='au.com.example.app.Search' count='2' avg-etag='10' avg-process='1500'>"
+      + "<status ok='2'/></statistic>"
+      + "</statistics>";
+
+  @Test
+  void filtersTheRowsByPackageAndKeepsTheKeyMetricsApplicationWide() throws Exception {
+    String all = statistics(PACKAGES, "status-codes");
+    assertTrue(all.contains("<div class=\"panel statistics-filter-panel\"><form id=\"statistics-filter\" class=\"statistics-filter\" method=\"get\" action=\"/ctx/bzadmin/application.html\">"
+        + "<input type=\"hidden\" name=\"view\" value=\"status-codes\">"), all);
+    // The packages as shown and the packages above them, except domain suffixes (au, au.com, org), sorted,
+    // with their number of generators, subpackages included
+    assertTrue(all.contains("<option value=\"\">All packages</option>"
+        + "<option value=\"au.com.example\">au.com.example (1)</option>"
+        + "<option value=\"au.com.example.app\">au.com.example.app (1)</option>"
+        + "<option value=\"org.example\">org.example (2)</option>"
+        + "<option value=\"org.example.web\">org.example.web (2)</option>"
+        + "<option value=\"org.pageseeder\">org.pageseeder (1)</option>"
+        + "<option value=\"org.pageseeder.berlioz\">org.pageseeder.berlioz (1)</option>"
+        + "<option value=\"org.pageseeder.berlioz.generator\">org.pageseeder.berlioz.generator (1)</option></select>"
+        + "<button type=\"submit\" class=\"button hollow\">Filter"), all);
+    assertTrue(all.contains("<span id=\"statistics-scope\" class=\"statistics-scope\" role=\"status\" hidden></span></form></div>"), all);
+    assertTrue(all.contains("<td class=\"calls\">21</td>"), all);
+
+    String web = statistics(PACKAGES, "status-codes", "org.example.web");
+    assertTrue(web.contains("<option value=\"org.example.web\" selected>org.example.web (2)</option>"), web);
+    assertTrue(web.contains("data-href=\"/ctx/bzadmin/application/statistics.html?view=status-codes&amp;package=org.example.web\" id=\"refresh-statistics\""), web);
+    // In the filter panel, not above the key metrics
+    assertTrue(web.contains("</button><span id=\"statistics-scope\" class=\"statistics-scope\" role=\"status\">"
+        + "Showing 2 of 4 generators. Key metrics include all.</span></form></div>"), web);
+    // The key metrics count every generator
+    assertTrue(metrics(web).startsWith("<div class=\"key-metric\"><dt>Generator calls</dt><dd class=\"key-metric-value\">21</dd>"
+        + "<dd class=\"key-metric-detail\">by 4 generators</dd></div>"), web);
+    assertTrue(web.contains("<dt>Generators with errors</dt><dd class=\"key-metric-value\">3</dd>"), web);
+    // The rows, the totals and the columns of the package only
+    assertFalse(web.contains("GetGlobalConfig</button>"), web);
+    assertFalse(web.contains("au.com.example.app.Search</span>"), web);
+    assertTrue(web.contains("data-columns=\"status-codes 200 201 301 302 400 403 404 500 501 504\""), web);
+    assertTrue(web.contains("<td class=\"calls\">13</td>"), web);
+    assertFalse(web.contains("<td class=\"calls\">21</td>"), web);
+
+    // A package above: its subpackages included
+    String pageseeder = statistics(PACKAGES, "performance", "org.pageseeder");
+    assertTrue(pageseeder.contains("<input type=\"hidden\" name=\"view\" value=\"performance\">"), pageseeder);
+    assertTrue(pageseeder.contains("data-href=\"/ctx/bzadmin/application/statistics.html?package=org.pageseeder\""), pageseeder);
+    assertTrue(pageseeder.contains("Showing 1 of 4 generators. Key metrics include all."), pageseeder);
+    assertTrue(pageseeder.contains("<dt>Slow generators</dt><dd class=\"key-metric-value\">1</dd>"), pageseeder);
+    assertTrue(pageseeder.contains("GetGlobalConfig</button>"), pageseeder);
+    assertTrue(pageseeder.contains("<td class=\"calls\">6</td></tr></tfoot>"), pageseeder);
+    // Not a package that only starts with the same letters
+    assertTrue(statistics(PACKAGES, "performance", "org.page").contains("Showing 0 of 4 generators."));
+
+    // A package without generators, after a reset: still selected, without rows
+    String gone = statistics("<statistics since='2026-10-27T10:00:00+11:00'/>", "performance", "org.example.web");
+    assertTrue(gone.contains("<option value=\"org.example.web\" selected>org.example.web (0)</option>"), gone);
+    assertTrue(gone.contains("Showing 0 of 0 generators. Key metrics include all."), gone);
+  }
+
   /** The generator statistics, on their own, in the given view. */
   private static String statistics(String content, String view) throws Exception {
+    return statistics(content, view, null);
+  }
+
+  /** The generator statistics, on their own, in the given view, filtered by package unless {@code null}. */
+  private static String statistics(String content, String view, String pkg) throws Exception {
     String xml = "<root service='bzadmin-application-statistics' group='bzadmin'>"
         + "<header><location path='/ctx/bzadmin/application/statistics.html'/><path context='/ctx' info='/bzadmin/application/statistics' extension='.html'/>"
-        + "<http-parameters><parameter name='view'>" + view + "</parameter></http-parameters>"
+        + "<http-parameters><parameter name='view'>" + view + "</parameter>"
+        + (pkg == null ? "" : "<parameter name='package'>" + pkg + "</parameter>") + "</http-parameters>"
         + "<berlioz version='0.14.6' mode='test'/></header>"
         + "<content generator='org.pageseeder.bzadmin.X' name='statistics' target='main' status='ok'>"
         + content + "</content></root>";

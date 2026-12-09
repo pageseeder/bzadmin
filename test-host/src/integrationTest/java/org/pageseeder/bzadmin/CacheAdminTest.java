@@ -135,7 +135,7 @@ final class CacheAdminTest {
     assertTrue(ehcache.contains("<h3>Storage tiers</h3>"), ehcache);
     assertTrue(ehcache.contains("1,000 entries"), ehcache);
     assertTrue(html.contains("No limit"), "The Caffeine cache has no maximum");
-    assertTrue(html.contains("Unbounded: </strong>"), html);
+    assertTrue(html.contains("<li><span class=\"tag warning\">Unbounded</span>"), html);
     // The recent activity, in its own panel, reads the XML of the same cache, from the handler (no envelope)
     assertTrue(ehcache.contains("<section class=\"cache-rates panel\" hidden data-source=\"/bzadmin/api/cache/info.xml?" + FIXTURE.replace("&", "&amp;") + "\""), ehcache);
     HttpResponse<String> source = host.get("/bzadmin/api/cache/info.xml?" + FIXTURE);

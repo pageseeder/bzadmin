@@ -12,6 +12,33 @@
     margin-inline-start: 0;
   }
 
+  /* The package filter of the statistics table, in its panel, and the scope of the key metrics when it applies */
+  .statistics-filter-panel {
+    margin-block-end: var(--space-6);
+  }
+  .statistics-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    label,
+    select,
+    button {
+      margin: 0;
+    }
+    select {
+      width: auto;
+      max-width: 100%;
+    }
+    /* Shown without script only: the script applies the filter when a package is selected */
+    .button[hidden] {
+      display: none;
+    }
+  }
+  .statistics-scope {
+    color: var(--text-muted);
+  }
+
   .statistics-table {
     font-size: 90%;
 
