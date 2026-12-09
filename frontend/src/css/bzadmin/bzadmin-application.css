@@ -12,10 +12,7 @@
     margin-inline-start: 0;
   }
 
-  /* The package filter of the statistics table, in its panel, and the scope of the key metrics when it applies */
-  .statistics-filter-panel {
-    margin-block-end: var(--space-6);
-  }
+  /* The package filter of the statistics table, and the scope of the key metrics when it applies */
   .statistics-filter {
     display: flex;
     flex-wrap: wrap;

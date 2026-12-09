@@ -364,7 +364,7 @@ final class DiagnosticsXsltTest {
   @Test
   void filtersTheRowsByPackageAndKeepsTheKeyMetricsApplicationWide() throws Exception {
     String all = statistics(PACKAGES, "status-codes");
-    assertTrue(all.contains("<div class=\"panel statistics-filter-panel\"><form id=\"statistics-filter\" class=\"statistics-filter\" method=\"get\" action=\"/ctx/bzadmin/application.html\">"
+    assertTrue(all.contains("<div class=\"panel\"><form id=\"statistics-filter\" class=\"statistics-filter\" method=\"get\" action=\"/ctx/bzadmin/application.html\">"
         + "<input type=\"hidden\" name=\"view\" value=\"status-codes\">"), all);
     // The packages as shown and the packages above them, except domain suffixes (au, au.com, org), sorted,
     // with their number of generators, subpackages included

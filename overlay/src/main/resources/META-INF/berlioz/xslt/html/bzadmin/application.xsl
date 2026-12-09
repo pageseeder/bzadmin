@@ -429,7 +429,7 @@
   <xsl:variable name="statistics" select="statistic"/>
   <xsl:variable name="own" select="distinct-values(statistic/f:generator-package(@generator)[. != ''])"/>
   <xsl:variable name="packages" select="distinct-values(($own, for $p in $own return f:parent-packages($p), $package)[. != ''])"/>
-  <div class="panel statistics-filter-panel">
+  <div class="panel">
   <form id="statistics-filter" class="statistics-filter" method="get" action="{f:to-path('/bzadmin/application')}">
     <input type="hidden" name="view" value="{$view}"/>
     <label for="statistics-package">Package</label>
