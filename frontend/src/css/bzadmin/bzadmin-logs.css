@@ -38,24 +38,19 @@
   .events-filter-status {
     color: var(--text-muted);
   }
-  /* The logging framework and the level of the application, with their explanations in popovers */
-  .recent-events-summary {
+  /* What is captured and Refresh, on the right under the key metrics, as on the System page */
+  .recent-events-note {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-5);
-    margin: var(--space-4) 0 0;
+    justify-content: flex-end;
+    gap: var(--space-3);
     color: var(--text-muted);
     b {
       color: var(--text);
     }
   }
-  /* The level of the application on the right, under the capture threshold */
-  #recent-threshold-note {
-    margin-inline-start: auto;
-  }
-  .recent-threshold-warning {
-    color: var(--warning-text);
+  #recent-info-capture p:last-child {
+    margin-bottom: 0;
   }
 
   /* log files */

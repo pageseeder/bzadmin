@@ -524,7 +524,7 @@
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Captured'"/>
       <xsl:with-param name="value" select="f:count(@captured)"/>
-      <xsl:with-param name="detail" select="concat('Since the application started; the last ', f:count(@capacity), ' are kept')"/>
+      <xsl:with-param name="detail" select="concat('Since startup; last ', f:count(@capacity), ' kept')"/>
       <xsl:with-param name="info" as="node()*">
         <button type="button" class="info-button link-button" popovertarget="recent-info-capacity" aria-label="About the events kept"><svg-icon name="info-circle"/></button>
       </xsl:with-param>
@@ -552,19 +552,16 @@
 </xsl:template>
 
 <!--
-  The level of the application and, when the capture threshold is below it, that the events below it
-  are not captured. Replaced with the events when they are refreshed (#recent-threshold-note).
-
-  @param levels The levels, from the lowest
+  What is captured, at the capture threshold. Replaced with the events when they are refreshed or the
+  threshold changes (#recent-threshold-note).
 -->
 <xsl:template match="recent-logs" mode="bzadmin-recent-threshold-note">
-  <xsl:param name="levels" as="xs:string*"/>
   <span id="recent-threshold-note">
-    <xsl:if test="@root-level">Application level <b><xsl:value-of select="@root-level"/></b> (root logger)<xsl:text> </xsl:text></xsl:if>
-    <button type="button" class="info-button link-button" popovertarget="recent-info-threshold" aria-label="About the capture threshold"><svg-icon name="info-circle"/></button>
-    <xsl:if test="@root-level and index-of($levels, @threshold) lt index-of($levels, @root-level)">
-      <span class="recent-threshold-warning"><svg-icon name="warning"/> Events below <xsl:value-of select="@root-level"/> are captured only from loggers set to a finer level.</span>
-    </xsl:if>
+    <xsl:choose>
+      <xsl:when test="@threshold = 'OFF'">Capture is off</xsl:when>
+      <xsl:when test="@threshold = 'ERROR'">Errors logged by the application, kept in memory</xsl:when>
+      <xsl:otherwise>Events logged at <b><xsl:value-of select="@threshold"/></b> or above, kept in memory</xsl:otherwise>
+    </xsl:choose>
   </span>
 </xsl:template>
 
@@ -576,10 +573,18 @@
   <xsl:apply-templates select="." mode="bzadmin-recent-key-metrics">
     <xsl:with-param name="levels" select="$levels"/>
   </xsl:apply-templates>
-  <p class="actions">
+  <!-- What is captured, with the explanation in a popover, and Refresh, on the right as on the System page -->
+  <p class="recent-events-note">
+    <xsl:apply-templates select="." mode="bzadmin-recent-threshold-note"/>
+    <button type="button" class="info-button link-button" popovertarget="recent-info-capture" aria-label="About the recent events"><svg-icon name="info-circle"/></button>
     <button type="button" data-href="{f:to-path('/bzadmin/logs/recent')}" id="refresh-events" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
   </p>
-  <!-- The essentials and the controls; the explanations are in the popovers -->
+  <div id="recent-info-capture" class="info-popover" popover="">
+    <p>Captured from <xsl:value-of select="@backend"/><xsl:if test="@version"><xsl:text> </xsl:text><xsl:value-of select="@version"/></xsl:if> by an appender that bzadmin attaches to the root logger, and kept in memory: they are lost when the application restarts, and events of loggers that are not additive do not reach it.</p>
+    <p>The capture threshold selects which of the events that the application logs are kept here; it does not change what the application logs. The levels of its loggers decide that: with the root logger at INFO and a logger set to DEBUG, a DEBUG threshold captures the DEBUG events of that logger, and of the loggers that inherit its level, but no others. <a href="{f:to-path('/bzadmin/logs')}?view=config">See the levels of the loggers</a>.</p>
+  </div>
+  <p id="recent-info-capacity" class="info-popover" popover="">The events captured since the application started, of which the last <xsl:value-of select="@capacity"/> are kept, set by the global property <code>berlioz.admin.logs.recent-capacity</code> (1 to 4096).</p>
+  <!-- The controls -->
   <div class="panel recent-events-panel">
     <div class="recent-events-toolbar">
       <!-- Shown by bzadmin-logs.js, which filters the rows: without script, it would do nothing -->
@@ -599,16 +604,6 @@
         <button type="submit" class="button">Change<span class="visually-hidden"> capture threshold</span></button>
       </form>
     </div>
-    <p class="recent-events-summary">
-      <span>From <b><xsl:value-of select="@backend"/><xsl:if test="@version"><xsl:text> </xsl:text><xsl:value-of select="@version"/></xsl:if></b>, kept in memory
-        <button type="button" class="info-button link-button" popovertarget="recent-info-capture" aria-label="About the capture"><svg-icon name="info-circle"/></button></span>
-      <xsl:apply-templates select="." mode="bzadmin-recent-threshold-note">
-        <xsl:with-param name="levels" select="$levels"/>
-      </xsl:apply-templates>
-    </p>
-    <p id="recent-info-capture" class="info-popover" popover="">Captured by an appender that bzadmin attaches to the root logger, and kept in memory: they are lost when the application restarts, and events of loggers that are not additive do not reach it.</p>
-    <p id="recent-info-threshold" class="info-popover" popover="">The capture threshold selects which of the events that the application logs are kept here. It does not change what the application logs: the levels of its loggers decide that. With the root logger at INFO and a logger set to DEBUG, a DEBUG threshold captures the DEBUG events of that logger, and of the loggers that inherit its level, but no others.</p>
-    <p id="recent-info-capacity" class="info-popover" popover="">The last events that the application logged at or above the capture threshold: at most <xsl:value-of select="@capacity"/>, set by the global property <code>berlioz.admin.logs.recent-capacity</code> (1 to 4096).</p>
   </div>
   <div class="table-scroll" tabindex="0" role="group" aria-label="Recent log events"><sortable-table>
   <table class="basic-table events is-panel" aria-label="Recent log events">

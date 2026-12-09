@@ -233,22 +233,22 @@ final class LogsXsltTest {
         + "<cause class='java.io.IOException' omitted='3'><step>b.C.d(C.java:2)</step></cause></throwable></event>"
         + "<event level='INFO' logger='org.example.Service' thread='main' timestamp='1792710123457' datetime='2026-10-22T23:02:03.457Z' message='Hello'/>"
         + "</recent-logs>");
-    assertTrue(html.contains("From <b>logback</b>, kept in memory"), "The essentials in the panel: " + html);
-    assertTrue(html.replaceAll("\\s+", " ").contains("<p id=\"recent-info-capture\" class=\"info-popover\" popover=\"\">Captured by an appender that bzadmin attaches to the root logger"), "The explanation in a popover: " + html);
+    assertTrue(html.contains("<p class=\"recent-events-note\"><span id=\"recent-threshold-note\">Events logged at <b>DEBUG</b> or above, kept in memory</span>"), "What is captured, in short: " + html);
+    assertTrue(html.replaceAll("\\s+", " ").contains("<div id=\"recent-info-capture\" class=\"info-popover\" popover=\"\"><p>Captured from logback by an appender that bzadmin attaches to the root logger"), "The explanation in a popover: " + html);
     assertTrue(html.contains("popovertarget=\"recent-info-capture\""), html);
     assertTrue(html.contains("popovertarget=\"recent-info-capacity\" aria-label=\"About the events kept\""), "On the Captured metric: " + html);
     assertTrue(html.contains("<dt>Captured<button type=\"button\" class=\"info-button link-button\" popovertarget=\"recent-info-capacity\""), "The counts are a key metric: " + html);
     assertTrue(html.contains("</button></dt><dd class=\"key-metric-value\">300</dd>"), html);
-    assertTrue(html.contains("at most 256, set by the global property <code>berlioz.admin.logs.recent-capacity</code>"), html);
+    assertTrue(html.contains("the last 256 are kept, set by the global property <code>berlioz.admin.logs.recent-capacity</code>"), html);
     assertFalse(html.contains("2 shown"), html);
-    assertTrue(html.contains("Application level <b>INFO</b> (root logger)"), html);
-    assertTrue(html.contains("popovertarget=\"recent-info-threshold\""), html);
-    assertTrue(html.contains("Events below INFO are captured only from loggers set to a finer level."), html);
+    assertTrue(html.contains("a DEBUG threshold captures the DEBUG events of that logger"), "Finer loggers: " + html);
+    assertFalse(html.contains("Application level"), "In the Configuration view: " + html);
+    assertTrue(html.indexOf("recent-info-capture\"") < html.indexOf("id=\"refresh-events\""), "Refresh after the note: " + html);
     assertTrue(html.contains("action=\"/ctx/bzadmin/api/logs/recent/threshold.xml\""), html);
     assertTrue(html.contains("<option value=\"DEBUG\" selected>DEBUG</option>"), html);
     assertTrue(html.contains("<option value=\"TRACE\">TRACE</option>"), html);
     assertTrue(html.contains("<option value=\"INFO\">INFO (default)</option>"), "The level constants: " + html);
-    assertTrue(html.indexOf("id=\"refresh-events\"") < html.indexOf("recent-events-panel"), "Refresh above the panel: " + html);
+    assertTrue(html.indexOf("id=\"refresh-events\"") < html.indexOf("recent-events-panel"), "Refresh outside the panel: " + html);
     assertTrue(html.contains("&lt;script&gt;"), "Escaped");
     assertFalse(html.contains("<script>"), html);
     assertTrue(html.contains("<summary>java.lang.IllegalStateException: failed</summary>"), html);
@@ -257,9 +257,11 @@ final class LogsXsltTest {
 
     String above = page("bzadmin-logs-recent", "logs-recent", "ok",
         "<recent-logs backend='logback' threshold='WARN' root-level='INFO' capacity='256' captured='0'/>");
-    assertFalse(above.contains("are captured only from"), above);
-    assertTrue(logsPage("bzadmin-logs", "", RECENT, FILES).contains("From <b>logback 1.5.37</b>"), "The version of logback");
+    assertTrue(above.contains("Events logged at <b>WARN</b> or above"), above);
+    assertTrue(logsPage("bzadmin-logs", "", RECENT, FILES).contains("Captured from logback 1.5.37 by"), "The version of logback");
     assertTrue(above.contains("<option value=\"WARN\" selected>WARN</option>"), above);
+    assertTrue(page("bzadmin-logs-recent", "logs-recent", "ok", "<recent-logs backend='logback' threshold='OFF' capacity='256' captured='0'/>")
+        .contains("<span id=\"recent-threshold-note\">Capture is off</span>"), "Off");
   }
 
   @Test
@@ -340,7 +342,7 @@ final class LogsXsltTest {
     assertTrue(html.contains("<dt>Warnings</dt><dd class=\"key-metric-value\">1</dd>"), html);
     assertTrue(html.matches("(?s).*<dt>Last error</dt><dd class=\"key-metric-value\">\\d+ \\w+ ago</dd><dd class=\"key-metric-detail\">Last</dd>.*"), html);
     assertTrue(html.contains("<svg-icon name=\"info-circle\"></svg-icon></button></dt><dd class=\"key-metric-value\">1,300</dd>"
-        + "<dd class=\"key-metric-detail\">Since the application started; the last 256 are kept</dd>"), html);
+        + "<dd class=\"key-metric-detail\">Since startup; last 256 kept</dd>"), html);
 
     String errors = page("bzadmin-logs-recent", "logs-recent", "ok",
         "<recent-logs backend='logback' threshold='ERROR' root-level='INFO' capacity='256' captured='0'/>");
