@@ -82,7 +82,7 @@ final class ArchiveSizesTest {
     return Files.write(this.dir.resolve(name), data);
   }
 
-  private LogFile file(String name) throws IOException {
+  private LogFile file(String name) {
     LogFiles files = LogFiles.of(List.of(this.dir));
     return files.list().get(0).files().stream().filter(f -> f.name().equals(name)).findFirst().orElseThrow();
   }
