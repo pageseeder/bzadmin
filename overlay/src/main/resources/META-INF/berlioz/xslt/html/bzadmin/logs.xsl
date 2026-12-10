@@ -722,7 +722,7 @@
   <xsl:apply-templates select="." mode="bzadmin-recent-key-metrics">
     <xsl:with-param name="levels" select="$levels"/>
   </xsl:apply-templates>
-  <!-- What is captured, with the explanation in a popover, and Refresh, on the right as on the System page -->
+  <!-- What is captured, with the explanation in a popover and the feedback on the threshold, and Refresh on the right -->
   <p class="recent-events-note">
     <xsl:apply-templates select="." mode="bzadmin-recent-threshold-note"/>
     <button type="button" class="info-button link-button" popovertarget="recent-info-capture" aria-label="About the recent events"><svg-icon name="info-circle"/></button>

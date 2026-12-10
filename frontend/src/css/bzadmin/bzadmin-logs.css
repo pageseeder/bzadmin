@@ -39,15 +39,17 @@
   .events-filter-status {
     color: var(--text-muted);
   }
-  /* What is captured and Refresh, on the right under the key metrics, as on the System page */
+  /* What is captured and the feedback on the threshold under the key metrics, Refresh on the right */
   .recent-events-note {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--space-3);
     color: var(--text-muted);
     b {
       color: var(--text);
+    }
+    #refresh-events {
+      margin-left: auto;
     }
   }
   #recent-info-capture p:last-child {

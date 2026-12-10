@@ -286,12 +286,14 @@ if (page) {
   on(page, 'submit', '#set-threshold', async (event, form) => {
     event.preventDefault();
     const threshold = form.elements.threshold.value;
+    // The feedback goes on the line of the note, which says the new threshold, so that the form does not move
+    const anchor = page.querySelector('.recent-events-note .info-button') ?? form;
     try {
       await post(form.action, { threshold });
-      flash(form, `Capture threshold changed to ${threshold}`);
+      flash(anchor, 'Capture threshold updated');
       await reloadEvents();
     } catch (error) {
-      flash(form, `Unable to change the capture threshold to ${threshold}: ${error.message}`, { type: 'error' });
+      flash(anchor, `Unable to change the capture threshold to ${threshold}: ${error.message}`, { type: 'error' });
     }
   });
 
