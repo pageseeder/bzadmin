@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,7 +36,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Analyses a log file listed by {@link ListLogFiles} as a request log, in the extended NCSA format
  * that Jetty writes by default or the NCSA format (see {@link RequestLine}): the counts of the
- * requests by status, address range, address, User Agent and hour, and the most recent requests,
+ * requests by status, address range, address, User Agent, group of User Agent and hour, and the most recent requests,
  * all of the requests that match the filters.
  *
  * <p>The work is bounded: the last {@value #MAX_TEXT_BYTES} bytes of a text file, or an archive from
@@ -58,6 +59,8 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@code status}: status codes or classes, comma-separated ({@code 404}, {@code 4xx,500})</li>
  *   <li>{@code ip}: a client address, or a range in CIDR notation</li>
  *   <li>{@code agent}: text in the User Agent, ignoring case</li>
+ *   <li>{@code agent-group}: the group of the User Agent, ignoring case ({@code Chrome 120 on macOS},
+ *     {@code Googlebot}, {@code curl}; see {@link AgentGroup})</li>
  *   <li>{@code rows}: the number of requests to return, {@value #DEFAULT_ROWS} by default, at most {@value #MAX_ROWS}</li>
  * </ul>
  *
@@ -70,6 +73,7 @@ import org.jspecify.annotations.Nullable;
  *   <ranges overflow="false" not-ip="0"><range cidr="203.0.113.0/24" count="1250"/><other count="0" values="0"/></ranges>
  *   <addresses overflow="false"><address ip="203.0.113.7" count="1100"/><other count="150" values="31"/></addresses>
  *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
+ *   <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/></agent-groups>
  *   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
  *     <hour start="2026-12-09T00:00:00+11:00" count="41"/></hours>
  *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." user="-" time="..." method="GET" target="/missing.html"
@@ -102,6 +106,8 @@ public final class GetRequestLog implements Generator {
 
   static final int TOP_AGENTS = 10;
 
+  static final int TOP_AGENT_GROUPS = 15;
+
   @Override
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
@@ -111,7 +117,7 @@ public final class GetRequestLog implements Generator {
     if (id == null && name == null) return noLog(null, null, "no-file", ContentStatus.OK, out);
     RequestFilter filter;
     try {
-      filter = RequestFilter.of(req.getParameter("status"), req.getParameter("ip"), req.getParameter("agent"));
+      filter = RequestFilter.of(req.getParameter("status"), req.getParameter("ip"), req.getParameter("agent"), req.getParameter("agent-group"));
     } catch (RequestFilter.Invalid ex) {
       out.startObject("no-log");
       if (id != null) out.field("id", id);
@@ -209,6 +215,10 @@ public final class GetRequestLog implements Generator {
     counts(stats.agents, TOP_AGENTS, "agent", "text", true, out);
     out.endObject();
 
+    out.startObject("agent-groups");
+    counts(stats.agentGroups, TOP_AGENT_GROUPS, "agent-group", "name", false, group -> stats.agentKind(group).id(), out);
+    out.endObject();
+
     @Nullable LocalDate day = stats.hoursDay();
     out.startObject("hours");
     out.field("zone", zone.getId());
@@ -247,6 +257,17 @@ public final class GetRequestLog implements Generator {
    * @param text Whether the value is the text of the element in XML.
    */
   private static void counts(Counts counts, int top, String element, String field, boolean text, OutputWriter out) {
+    counts(counts, top, element, field, text, null, out);
+  }
+
+  /**
+   * The values with the largest counts, then the others together.
+   *
+   * @param text Whether the value is the text of the element in XML.
+   * @param kind The kind of each value, written before it, or {@code null} for none.
+   */
+  private static void counts(Counts counts, int top, String element, String field, boolean text,
+      @Nullable Function<String, String> kind, OutputWriter out) {
     out.field("overflow", counts.overflow());
     List<Map.Entry<String, Long>> leading = counts.top(top);
     long shown = 0;
@@ -254,6 +275,7 @@ public final class GetRequestLog implements Generator {
     for (Map.Entry<String, Long> e : leading) {
       out.startObject(element);
       out.field("count", e.getValue());
+      if (kind != null) out.field("kind", kind.apply(e.getKey()));
       out.field(field, e.getKey(), text ? FieldOption.XML_TEXT : FieldOption.DEFAULT);
       out.endObject();
       shown += e.getValue();

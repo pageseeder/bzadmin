@@ -591,6 +591,7 @@ final class LogsXsltTest {
       + "<ranges overflow='false' not-ip='1'><range count='8' cidr='203.0.113.0/24'/><range count='1' cidr='2001:db8::/48'/></ranges>"
       + "<addresses overflow='false'><address count='7' ip='203.0.113.7'/><address count='1' ip='proxy.example.org'/><other count='2' values='2'/></addresses>"
       + "<agents overflow='true'><agent count='5'>Mozilla/5.0 &amp; co</agent><agent count='2'>-</agent><other count='3'/></agents>"
+      + "<agent-groups overflow='false'><agent-group count='4' kind='browser' name='Chrome 120 on macOS'/><agent-group count='3' kind='bot' name='Googlebot'/><agent-group count='2' kind='none' name='-'/><other count='1' values='1'/></agent-groups>"
       + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4'/><hour start='2026-12-09T01:00:00+11:00' count='0'/><hour start='2026-12-09T02:00:00+11:00' count='6'/></hours>"
       + "<rows requested='1000' kept='2' dropped='0'>"
       + "<row n='11' ip='203.0.113.7' user='-' time='2026-12-09T23:59:41Z' method='GET' target='/a?b=&lt;c&gt;' protocol='HTTP/1.1' status='404' bytes='312' referer='-' agent='Mozilla/5.0'/>"
@@ -647,6 +648,11 @@ final class LogsXsltTest {
     assertTrue(html.contains("agent=Mozilla%2F5.0%20%26%20co\" title=\"Show only these requests\">Mozilla/5.0 &amp; co</a>"), html);
     assertTrue(html.contains("<td class=\"request-value\">- (none)</td>"), html);
     assertTrue(html.contains("Too many different values to count each of them"), html);
+    // User Agents by group first, then by string; a group is a filter, with its kind for robots and tools
+    assertTrue(html.contains("id=\"show-agent-groups\" value=\"groups\" checked>"), html);
+    assertTrue(html.indexOf("class=\"request-agent-groups\"") < html.indexOf("class=\"request-agent-strings\""), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;agent-group=Chrome%20120%20on%20macOS\" title=\"Show only these requests\">Chrome 120 on macOS</a></td>"), html);
+    assertTrue(html.contains("title=\"Show only these requests\">Googlebot</a> <span class=\"tag\">bot</span></td>"), html);
     // Rows, most recent first
     assertTrue(html.indexOf("23:59:58") < html.indexOf("23:59:41"), html);
     assertTrue(html.contains("<td class=\"request-value\"><b>GET</b> /a?b=&lt;c&gt;</td>"), html);
@@ -667,6 +673,9 @@ final class LogsXsltTest {
         + "<parameter name='rows'>5000</parameter>", content("logs-requests", "ok", filtered));
     assertTrue(html.contains("href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=4xx&amp;ip=203.0.113.0%2F24&amp;agent=bot&amp;rows=5000\""), html);
     assertTrue(html.contains("Filtered by status <code>4xx</code>, User Agent <code>bot</code>."), html);
+    String grouped = requests("", content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter agent-group='Googlebot'/>")));
+    assertTrue(grouped.contains("Filtered by User Agent group <code>Googlebot</code>."), grouped);
+    assertTrue(grouped.contains("&amp;agent-group=Googlebot\""), grouped);
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;rows=5000\">Show every request</a>"), html);
     assertTrue(html.contains("<dd class=\"key-metric-detail\">Match, of 10 read</dd>"), html);
     assertTrue(html.contains("value=\"4xx\""), "The form keeps the filters: " + html);

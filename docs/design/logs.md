@@ -104,7 +104,7 @@ All of this is computed in `logs.xsl` from the output of `ListLogFiles`, which d
 
 Since 0.14.2.
 
-The Requests view (`/bzadmin/logs/requests`) analyses one listed log file as a request log: counts of the requests by status, client address, User Agent and hour, and a table of the most recent requests, each narrowed by the same filters. It reads the file the way the Files view does, by ID and within bounds, and keeps nothing between requests.
+The Requests view (`/bzadmin/logs/requests`) analyses one listed log file as a request log: counts of the requests by status, client address, User Agent (as a string and by group) and hour, and a table of the most recent requests, each narrowed by the same filters. It reads the file the way the Files view does, by ID and within bounds, and keeps nothing between requests.
 
 ### Formats
 
@@ -152,6 +152,7 @@ Parameters of `GetRequestLog`, kept in the page's address, apply to the counts a
 | `status` | Status codes or classes, comma-separated, at most 16 | `404`, `4xx,500` |
 | `ip` | A client address, or a CIDR range of IPv4 or IPv6 addresses; an address must be in it | `203.0.113.7`, `203.0.113.0/24`, `2001:db8::/48` |
 | `agent` | Text in the User Agent, ignoring case, at most 256 characters; a line without a User Agent does not match | `bot` |
+| `agent-group` | The group of the User Agent (see Counts), ignoring case, at most 256 characters; a line without a User Agent does not match | `Chrome 120 on macOS`, `Googlebot` |
 
 A blank parameter is no filter. A status filter is valid with codes of three digits or classes from `1xx` to `9xx`; an address filter with an address or a range whose prefix fits the address, an IPv4-mapped IPv6 range (`::ffff:192.0.2.0/120`) being the IPv4 range. Addresses are read as literals, never resolved as names. An invalid filter is not ignored: the response is `no-log` with `reason="invalid-filter"` (400), naming the parameter, so the page never shows unfiltered counts as filtered ones. The counts by address range give the CIDR of each range, so a range can be selected as a filter from the page.
 
@@ -163,10 +164,12 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 | Address ranges | IPv4 `/24`, IPv6 `/48` | The 10 largest, then Other |
 | Addresses | The address as logged, cut at 256 characters | The 20 largest, then Other |
 | User Agents | The full string, cut at 512 characters; none as `-`; only the lines in the extended format | The 10 largest, then Other |
+| User Agent groups | The group of the full string (below), with its `kind`; none as `-` | The 15 largest, then Other |
 | Hours | The local hour of the request in the time zone of the server (the JVM default), whatever the offset logged | The 24 hours of one day, from midnight: the date in the file name when the file has requests on that day, otherwise the day of the last request |
 
 - Leading values are ordered by count, then by value. Each grouping, and the hours, tracks at most 10,000 distinct values. A value first seen after that is counted only in Other, and the grouping is marked `overflow="true"`: its leading entries are then lower bounds. The page says so.
 - A client address that is not a valid IPv4 or IPv6 address, for example a host name when Jetty resolves names, is counted under its own text in Addresses and in `not-ip` of the ranges, outside the ranges and their Other. An IPv4-mapped IPv6 address is counted as the IPv4 address in its range.
+- User Agent groups come from `AgentGroup`, a set of rules on the tokens that browsers and robots commonly send, not a database of User Agents, so that the module keeps no dependency beyond Berlioz (Browscap and similar libraries ship large data files that need updates). In order: known robots by a token (`Googlebot`, `Bingbot`, `ClaudeBot`, `Facebook`, `UptimeRobot`…), kind `bot`; known tools and libraries (`curl`, `Wget`, `Python Requests`, `Java`, `Headless Chrome`…), kind `tool`; other robots, named by a product ending in `bot`, `spider` or `crawler` followed by `/`, or with a link (`+http`), kind `bot` (`Other bot` without a name); browsers by name, major version and system (`Chrome 120 on macOS`, `Safari 18 on iOS`, `Edge 131 on Windows`), kind `browser`; others by their first product (`MyApp`), `Other browser` for `Mozilla/…` alone, kind `other`. A string that claims to be a browser is grouped as that browser. Since Chrome's reduced User Agent, browser versions are major versions and systems carry no version. The groups of the strings met are cached, 4096 at most, for an analysis.
 - A request whose time does not parse is counted everywhere but in the hours, and its row has no time.
 - The requests on other days than the one shown, and those of hours not tracked, are counted together in `outside`.
 - Every time in the output (`first`, `last`, the time of each row, the hours) is in the server's zone, the same instant as logged, so that the period, the hours and the rows read one clock. The server's zone is used because log files are rotated and named at its midnight, while Jetty logs times in UTC by default. A date in the file name is a year, month and day separated by `-` or `_` (`2026_12_09.request.log`); a month alone is not a day. On a day when clocks change, the hour skipped has no request and the hour repeated counts both.
@@ -191,6 +194,8 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
   <ranges not-ip="0" overflow="false"><range count="1250" cidr="203.0.113.0/24"/></ranges>
   <addresses overflow="false"><address count="1100" ip="203.0.113.7"/><other count="150" values="31"/></addresses>
   <agents overflow="false"><agent count="900">Mozilla/5.0 …</agent><agent count="350">-</agent></agents>
+  <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/>
+    <agent-group count="350" kind="none" name="-"/></agent-groups>
   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
     <hour start="2026-12-09T00:00:00+11:00" count="41"/>…</hours>
   <rows requested="1000" kept="1000" dropped="0">
@@ -212,8 +217,8 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 - The Requests view of the Logs page, a tab after Files, at `/bzadmin/logs/requests?id=…` (service `bzadmin-logs-requests`, with `ListLogFiles` for the selector): the file selector, the filters form, the key metrics (requests matched of recognized, unrecognized lines, time span, coverage), then the counts and the rows.
 - Status has a `<pie-chart>` of the classes `2xx` to `5xx`, then the other classes together, beside a table of the codes with their class. Each class keeps its colour whatever the counts or filters, and the table names it, so the colour is never the only key. The colours are a categorical palette checked for colour-vision deficiency in light and dark mode.
 - Hours are a `<bar-chart unit="requests">`, which shows counts rather than sizes and an hour without requests at the baseline, with the hour under each bar (`ticks`), and the day and time zone (its ID and the offset at midnight) in the text above, and a table of the same hours in a `<details>`. The chart takes half the width beside the other counts.
-- Address ranges, addresses and User Agents are tables with their count and share, without charts: their leading values change with the filters, so colours by rank would not identify them. Addresses and address ranges share one Clients panel, with a switch (two radio buttons) that shows one table or the other, addresses first; it works without script, and its choice is not kept when the view is reloaded.
-- Values in the tables link to the same view with that value added as a filter (`status` with a code or class, `ip` with a range's CIDR or an address, `agent` with the string, its first 256 characters when longer), so filters can be added without typing them. `-` and addresses that are names are not links. "Show every request" removes the filters.
+- Address ranges, addresses and User Agents are tables with their count and share, without charts: their leading values change with the filters, so colours by rank would not identify them. Addresses and address ranges share one Clients panel, with a switch (two radio buttons) that shows one table or the other, addresses first; it works without script, and its choice is not kept when the view is reloaded. The User Agents panel has the same switch between groups, shown first, and strings; a group of kind `bot` or `tool` is tagged with its kind.
+- Values in the tables link to the same view with that value added as a filter (`status` with a code or class, `ip` with a range's CIDR or an address, `agent` with the string, its first 256 characters when longer, `agent-group` with a group), so filters can be added without typing them. `-` and addresses that are names are not links. "Show every request" removes the filters.
 - Rows are in a `<sortable-table>`, most recent first, with the time, client (and user), request, status and bytes as columns. The referrer and User Agent are in the row's tooltip, and a checkbox shows them as columns with CSS (`:has()`), without script.
 - The filters form works without script, as a `GET` form. With script, `bzadmin-logs.js` replaces `#request-log-view` in place, puts the file and filters in the address (`history.pushState`, without blank filters or the default number of rows) and shows the analysis again on Back and Forward. A response that is not OK (an invalid filter, a file gone, too many reads) is opened as a page, which explains it.
 
@@ -226,7 +231,8 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 ### Tests
 
 - `RequestLineTest`: both formats, the extra trailing fields of Jetty 9, escaped quotes, `-` fields, a request line that is not three parts, an offset other than GMT, times that do not parse, lines in neither format.
-- `RequestFilterTest`: IPv4, IPv6 and mapped addresses and their ranges, names that are not addresses; filters by code and class, address and range, User Agent, together; invalid filters.
+- `AgentGroupTest`: browsers, systems and versions, known and other robots, a phone model ending in `bot`, tools, other products, no User Agent, the cache.
+- `RequestFilterTest`: IPv4, IPv6 and mapped addresses and their ranges, names that are not addresses; filters by code and class, address and range, User Agent, group of User Agent, together; invalid filters.
 - `RequestScanTest`: counts and rows of a file, Other and the 10,000-value limit with `overflow`, the day of the file or of the last request in the server's zone, days when clocks change, dates in file names; reads: the last 128 MiB of a larger text file starting at a line boundary, `partial` and `from`, archives with `stopped`; the rows limits by number and by 4 MiB.
 - `AdminOperationsTest`: the XML, JSON and HTML, the filters and `rows`, an archive, an invalid filter, a file not found or outside the log directory, the view without a file. `AccessPolicyTest` and `DirectInvocationTest` (through the fixture JAR) check its authorization.
 - `bars.test.js`: the tooltips and largest value in requests.

@@ -65,6 +65,14 @@ final class RequestStats {
 
   final Counts agents = new Counts();
 
+  /** The requests by group of their User Agent, such as {@code Chrome 120 on macOS}. */
+  final Counts agentGroups = new Counts();
+
+  /** The kind of each group of User Agents counted. */
+  private final Map<String, AgentGroup.Kind> agentKinds = new HashMap<>();
+
+  private final AgentGroup.Cache groups = new AgentGroup.Cache();
+
   /** The requests whose address is not an IP address, which are not in a range. */
   private long notIp = 0;
 
@@ -141,7 +149,11 @@ final class RequestStats {
     if (ip != null) this.ranges.add(ip.range());
     else this.notIp++;
     this.addresses.add(cut(request.address, FIELD_LENGTH));
-    if (request.agent != null) this.agents.add(cut(request.agent, AGENT_LENGTH));
+    if (request.agent != null) {
+      this.agents.add(cut(request.agent, AGENT_LENGTH));
+      AgentGroup group = this.groups.of(request.agent);
+      if (this.agentGroups.add(group.label)) this.agentKinds.putIfAbsent(group.label, group.kind);
+    }
     @Nullable OffsetDateTime time = request.time;
     if (time != null) {
       Instant instant = time.toInstant();
@@ -194,6 +206,11 @@ final class RequestStats {
    */
   long[] statuses() {
     return this.statuses.clone();
+  }
+
+  /** @return the kind of a group of User Agents counted, {@code other} when not known. */
+  AgentGroup.Kind agentKind(String group) {
+    return this.agentKinds.getOrDefault(group, AgentGroup.Kind.OTHER);
   }
 
   long notIp() {
@@ -296,12 +313,17 @@ final class RequestStats {
     /** The requests whose value was not tracked. */
     private long untracked = 0;
 
-    void add(String value) {
+    /** @return whether the value is tracked. */
+    boolean add(String value) {
       this.total++;
       long[] count = this.counts.get(value);
       if (count != null) count[0]++;
       else if (this.counts.size() < MAX_VALUES) this.counts.put(value, new long[]{1});
-      else this.untracked++;
+      else {
+        this.untracked++;
+        return false;
+      }
+      return true;
     }
 
     /**

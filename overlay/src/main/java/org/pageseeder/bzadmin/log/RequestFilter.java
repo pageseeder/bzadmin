@@ -7,8 +7,8 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The filters of the requests of a request log: by status, client address and User Agent. A request
- * matches when it matches every filter given.
+ * The filters of the requests of a request log: by status, client address, User Agent and group of
+ * User Agent ({@link AgentGroup}). A request matches when it matches every filter given.
  */
 final class RequestFilter {
 
@@ -22,7 +22,7 @@ final class RequestFilter {
   private static final int MAX_IP = 64;
 
   /** A filter that every request matches. */
-  static final RequestFilter NONE = new RequestFilter(null, null, null);
+  static final RequestFilter NONE = new RequestFilter(null, null, null, null);
 
   /** The status filter as given, normalized, or {@code null}. */
   private final @Nullable String status;
@@ -41,7 +41,12 @@ final class RequestFilter {
   /** The User Agent filter in lower case. */
   private final @Nullable String agentLower;
 
-  private RequestFilter(@Nullable String status, @Nullable String ip, @Nullable String agent) {
+  /** The group of User Agent, as labelled by {@link AgentGroup}. */
+  private final @Nullable String group;
+
+  private final AgentGroup.Cache groups = new AgentGroup.Cache();
+
+  private RequestFilter(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group) {
     this.status = status;
     this.statuses = status != null ? statuses(status) : null;
     this.ip = ip;
@@ -62,6 +67,7 @@ final class RequestFilter {
     }
     this.agent = agent;
     this.agentLower = agent != null ? agent.toLowerCase(Locale.ROOT) : null;
+    this.group = group;
   }
 
   /**
@@ -72,12 +78,26 @@ final class RequestFilter {
    * @throws Invalid if a parameter is not valid.
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent) {
+    return of(status, ip, agent, null);
+  }
+
+  /**
+   * @param status Status codes or classes, comma-separated: {@code 404}, {@code 4xx,500}.
+   * @param ip     A client address, or a range in CIDR notation.
+   * @param agent  Text that the User Agent contains, ignoring case.
+   * @param group  The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
+   * @return the filter; a blank parameter is no filter.
+   * @throws Invalid if a parameter is not valid.
+   */
+  static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group) {
     String s = blank(status) ? null : status.trim().toLowerCase(Locale.ROOT).replace(" ", "");
     String i = blank(ip) ? null : ip.trim();
     if (i != null && i.length() > MAX_IP) throw new Invalid("ip");
     String a = blank(agent) ? null : agent.trim();
     if (a != null && a.length() > MAX_AGENT) throw new Invalid("agent");
-    return s == null && i == null && a == null ? NONE : new RequestFilter(s, i, a);
+    String g = blank(group) ? null : group.trim();
+    if (g != null && g.length() > MAX_AGENT) throw new Invalid("agent-group");
+    return s == null && i == null && a == null && g == null ? NONE : new RequestFilter(s, i, a, g);
   }
 
   private static boolean blank(@Nullable String value) {
@@ -91,7 +111,10 @@ final class RequestFilter {
       if (client == null || !client.samePrefix(this.address, this.prefix)) return false;
     }
     if (this.agentLower != null) {
-      return request.agent != null && request.agent.toLowerCase(Locale.ROOT).contains(this.agentLower);
+      if (request.agent == null || !request.agent.toLowerCase(Locale.ROOT).contains(this.agentLower)) return false;
+    }
+    if (this.group != null) {
+      return request.agent != null && this.groups.of(request.agent).label.equalsIgnoreCase(this.group);
     }
     return true;
   }
@@ -100,7 +123,7 @@ final class RequestFilter {
    * @return whether no filter is given.
    */
   boolean none() {
-    return this.statuses == null && this.address == null && this.agent == null;
+    return this.statuses == null && this.address == null && this.agent == null && this.group == null;
   }
 
   @Nullable String status() {
@@ -113,6 +136,10 @@ final class RequestFilter {
 
   @Nullable String agent() {
     return this.agent;
+  }
+
+  @Nullable String agentGroup() {
+    return this.group;
   }
 
   private static boolean[] statuses(String filter) {
@@ -157,6 +184,7 @@ final class RequestFilter {
     if (this.status != null) parameters.add(new String[]{"status", this.status});
     if (this.ip != null) parameters.add(new String[]{"ip", this.ip});
     if (this.agent != null) parameters.add(new String[]{"agent", this.agent});
+    if (this.group != null) parameters.add(new String[]{"agent-group", this.group});
     return parameters;
   }
 

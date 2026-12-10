@@ -65,6 +65,8 @@ final class RequestScanTest {
     assertEquals(1, stats.notIp());
     assertEquals(List.of(Map.entry("Mozilla/5.0", 2L), Map.entry("-", 1L)), stats.agents.top(2));
     assertEquals(4, stats.agents.total(), "Only the extended lines have a User Agent");
+    assertEquals(List.of(Map.entry("Other browser", 2L), Map.entry("-", 1L), Map.entry("Googlebot", 1L)), stats.agentGroups.top(10));
+    assertEquals(AgentGroup.Kind.BOT, stats.agentKind("Googlebot"));
     assertEquals(OffsetDateTime.parse("2026-12-09T00:10:00Z"), stats.first());
     assertEquals(OffsetDateTime.parse("2026-12-09T03:30:00Z"), stats.last());
     List<long[]> hours = stats.hours();

@@ -938,6 +938,10 @@
               <input type="text" id="request-agent" name="agent" maxlength="256" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent'][1]}"/>
             </div>
             <div>
+              <label for="request-agent-group">User Agent group</label>
+              <input type="text" id="request-agent-group" name="agent-group" maxlength="256" placeholder="Chrome 120 on macOS" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent-group'][1]}"/>
+            </div>
+            <div>
               <label for="request-rows">Requests shown</label>
               <select id="request-rows" name="rows">
                 <xsl:for-each select="('1000', '5000', '10000')">
@@ -972,6 +976,7 @@
       <xsl:when test="@reason = 'busy'">Too many log files are being read: try again in a moment.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'status'">The status filter is not valid: give status codes or classes separated by commas, such as <code>404</code> or <code>4xx,500</code>, at most <xsl:value-of select="16"/>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'ip'">The address filter is not valid: give an IPv4 or IPv6 address, such as <code>203.0.113.7</code>, or a range, such as <code>203.0.113.0/24</code> or <code>2001:db8::/48</code>.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter' and @parameter = 'agent-group'">The User Agent group filter is not valid: it has more than 256 characters.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter'">The User Agent filter is not valid: it has more than 256 characters.</xsl:when>
       <xsl:otherwise>No such log file: it may have been deleted or renamed.</xsl:otherwise>
     </xsl:choose></p>
@@ -981,7 +986,7 @@
 <!--
   A link to the Requests view of the same file with the same filters, one of them replaced
 
-  @param name  The filter to replace: 'status', 'ip' or 'agent'
+  @param name  The filter to replace: 'status', 'ip', 'agent' or 'agent-group'
   @param value Its value
 -->
 <xsl:function name="f:request-url" as="xs:string">
@@ -990,7 +995,7 @@
   <xsl:param name="value" as="xs:string"/>
   <xsl:variable name="parameters" as="xs:string*">
     <xsl:sequence select="concat('id=', $log/@id)"/>
-    <xsl:for-each select="('status', 'ip', 'agent')">
+    <xsl:for-each select="('status', 'ip', 'agent', 'agent-group')">
       <xsl:variable name="filter" select="."/>
       <xsl:variable name="v" select="if ($filter = $name) then $value else string($log/filter/@*[name() = $filter])"/>
       <xsl:if test="$v != ''"><xsl:sequence select="concat($filter, '=', encode-for-uri($v))"/></xsl:if>
@@ -1035,7 +1040,7 @@
     <xsl:if test="filter/@*">
       <p class="request-filters">Filtered by <xsl:for-each select="filter/@*">
           <xsl:if test="position() gt 1">, </xsl:if>
-          <xsl:value-of select="if (name() = 'ip') then 'client' else if (name() = 'agent') then 'User Agent' else 'status'"/><xsl:text> </xsl:text><code><xsl:value-of select="."/></code>
+          <xsl:value-of select="if (name() = 'ip') then 'client' else if (name() = 'agent') then 'User Agent' else if (name() = 'agent-group') then 'User Agent group' else 'status'"/><xsl:text> </xsl:text><code><xsl:value-of select="."/></code>
         </xsl:for-each>. <a href="{f:to-path('/bzadmin/logs/requests')}?id={@id}{if (rows/@requested != '1000') then concat('&amp;rows=', rows/@requested) else ''}">Show every request</a>
       </p>
     </xsl:if>
@@ -1185,14 +1190,32 @@
 </xsl:template>
 
 <!--
-  The requests by address range, address or User Agent: the leading values, each a link that adds it
-  as a filter, then the others together
+  The User Agents, by group or by string, in one panel: a switch shows one table or the other,
+  without script (radio buttons and :has in the CSS); groups first
 -->
 <xsl:template match="agents" mode="bzadmin-request-counts">
   <xsl:param name="log" as="element(request-log)"/>
+  <xsl:variable name="groups" select="../agent-groups"/>
   <section class="panel request-agents" aria-labelledby="request-agents-title">
-    <h3 id="request-agents-title">User Agents</h3>
-    <xsl:apply-templates select="." mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+    <div class="request-clients-header">
+      <h3 id="request-agents-title">User Agents</h3>
+      <xsl:if test="$groups">
+        <fieldset class="request-clients-switch">
+          <legend class="visually-hidden">Show the User Agents by</legend>
+          <label><input type="radio" name="request-agents" id="show-agent-groups" value="groups" checked="checked"/> Groups</label>
+          <label><input type="radio" name="request-agents" id="show-agent-strings" value="strings"/> Strings</label>
+        </fieldset>
+      </xsl:if>
+    </div>
+    <xsl:if test="$groups">
+      <div class="request-agent-groups">
+        <p class="muted">Browsers by name, major version and system, robots and tools by name, others by their first product.</p>
+        <xsl:apply-templates select="$groups" mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+      </div>
+    </xsl:if>
+    <div class="request-agent-strings">
+      <xsl:apply-templates select="." mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+    </div>
   </section>
 </xsl:template>
 
@@ -1228,27 +1251,28 @@
 </xsl:template>
 
 <!--
-  The table of the requests by address range, address or User Agent, with its notes
+  The table of the requests by address range, address, User Agent or group of User Agent, with its notes
 -->
-<xsl:template match="ranges|addresses|agents" mode="bzadmin-request-count-table">
+<xsl:template match="ranges|addresses|agents|agent-groups" mode="bzadmin-request-count-table">
   <xsl:param name="log" as="element(request-log)"/>
   <xsl:variable name="kind" select="local-name()"/>
-  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else 'User Agents'"/>
-  <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else 'User Agent'"/>
+  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else if ($kind = 'agent-groups') then 'User Agent groups' else 'User Agents'"/>
+  <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else if ($kind = 'agent-groups') then 'Group' else 'User Agent'"/>
     <div class="table-scroll" tabindex="0" role="group" aria-label="{$title}"><sortable-table>
     <table class="basic-table request-counts-table" aria-label="{concat('Requests by ', lower-case($column))}">
       <thead><tr><th><xsl:value-of select="$column"/></th><th class="number">Requests</th><th class="number">Share</th></tr></thead>
       <tbody>
-        <xsl:for-each select="range|address|agent">
-          <xsl:variable name="value" select="string((@cidr, @ip, text())[1])"/>
+        <xsl:for-each select="range|address|agent|agent-group">
+          <xsl:variable name="value" select="string((@cidr, @ip, @name, text())[1])"/>
           <!-- A User Agent cut at its limit is matched by its start, within the limit of the filter -->
           <xsl:variable name="filter" select="if ($kind = 'agents') then substring(replace($value, '…$', ''), 1, 256) else $value"/>
           <tr>
             <td class="request-value">
               <xsl:choose>
                 <xsl:when test="$value = '-' or ($kind = 'addresses' and not(matches($value, '^[0-9a-fA-F:.\[\]]+$')))"><xsl:value-of select="if ($value = '-') then '- (none)' else $value"/></xsl:when>
-                <xsl:otherwise><a href="{f:request-url($log, if ($kind = 'agents') then 'agent' else 'ip', $filter)}" title="Show only these requests"><xsl:value-of select="$value"/></a></xsl:otherwise>
+                <xsl:otherwise><a href="{f:request-url($log, if ($kind = 'agents') then 'agent' else if ($kind = 'agent-groups') then 'agent-group' else 'ip', $filter)}" title="Show only these requests"><xsl:value-of select="$value"/></a></xsl:otherwise>
               </xsl:choose>
+              <xsl:if test="@kind = ('bot', 'tool')"><xsl:text> </xsl:text><span class="tag"><xsl:value-of select="@kind"/></span></xsl:if>
             </td>
             <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
             <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
