@@ -39,8 +39,8 @@ public final class GetApplicationPackage implements Generator, Cacheable {
   @Override
   public @Nullable String getETag(Request req) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return null;
-    @Nullable String value = GlobalSettings.get(PROPERTY);
-    @Nullable String root = root(value);
+    String value = GlobalSettings.get(PROPERTY);
+    String root = root(value);
     if (root != null) return "root-" + root;
     return isSet(value) ? "invalid" : "none";
   }
@@ -48,9 +48,9 @@ public final class GetApplicationPackage implements Generator, Cacheable {
   @Override
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
-    @Nullable String value = GlobalSettings.get(PROPERTY);
+    String value = GlobalSettings.get(PROPERTY);
     out.startObject("application-package");
-    @Nullable String root = root(value);
+    String root = root(value);
     if (root != null) out.field("root", root);
     else if (isSet(value)) out.field("invalid", true);
     out.endObject();
