@@ -19,7 +19,22 @@ import org.jspecify.annotations.Nullable;
 final class SecurityChecks {
 
   /** The global property with the environment hint of the Security view. */
-  static final String ENVIRONMENT = "berlioz.admin.environment";
+  static final String ENVIRONMENT_PROPERTY = "berlioz.admin.environment";
+
+  /** The source of a hint set to a valid value. */
+  private static final String SOURCE_CONFIGURED = "configured";
+
+  /** The source of a hint set to an invalid value. */
+  private static final String SOURCE_INVALID = "invalid";
+
+  /** The fact with the value of a setting. */
+  private static final String FACT_VALUE = "value";
+
+  /** The fact with whether a setting is configured. */
+  private static final String FACT_CONFIGURED = "configured";
+
+  /** The fact with the servlet a check is about. */
+  private static final String FACT_SERVLET = "servlet";
 
   private SecurityChecks() {
   }
@@ -137,22 +152,22 @@ final class SecurityChecks {
   }
 
   /**
-   * @param value The value of {@value #ENVIRONMENT}, {@code null} when not set.
+   * @param value The value of {@value #ENVIRONMENT_PROPERTY}, {@code null} when not set.
    * @return the hint: an invalid value is {@link Environment#UNSET}.
    */
   static Hint hint(@Nullable String value) {
     if (value == null) return new Hint(Environment.UNSET, "default");
     switch (value.trim().toLowerCase(Locale.ROOT)) {
-      case "development": return new Hint(Environment.DEVELOPMENT, "configured");
-      case "production": return new Hint(Environment.PRODUCTION, "configured");
-      default: return new Hint(Environment.UNSET, "invalid");
+      case "development": return new Hint(Environment.DEVELOPMENT, SOURCE_CONFIGURED);
+      case "production": return new Hint(Environment.PRODUCTION, SOURCE_CONFIGURED);
+      default: return new Hint(Environment.UNSET, SOURCE_INVALID);
     }
   }
 
   static Check environment(Hint hint) {
-    Result result = "invalid".equals(hint.source) ? Result.ATTENTION : Result.OBSERVED;
+    Result result = SOURCE_INVALID.equals(hint.source) ? Result.ATTENTION : Result.OBSERVED;
     Check check = new Check("environment", Category.ADMIN, result);
-    if (hint.environment != Environment.UNSET) check.fact("value", hint.environment.value());
+    if (hint.environment != Environment.UNSET) check.fact(FACT_VALUE, hint.environment.value());
     return check.fact("source", hint.source);
   }
 
@@ -166,7 +181,7 @@ final class SecurityChecks {
    */
   static Check berliozMapping(String berlioz, boolean servletProblems) {
     Check check = new Check("berlioz-mapping", Category.ADMIN, servletProblems ? Result.ATTENTION : Result.OBSERVED)
-        .fact("value", berlioz);
+        .fact(FACT_VALUE, berlioz);
     if (servletProblems) check.fact("servlet-problem", true);
     return check;
   }
@@ -197,14 +212,14 @@ final class SecurityChecks {
   }
 
   /**
-   * @param password The status of the fallback login, as {@code GetAdminLogin}.
+   * @param status The status of the fallback login password, as {@code GetAdminLogin}.
    */
-  static Check fallbackLogin(String password, Environment env) {
+  static Check fallbackLogin(String status, Environment env) {
     Result result;
-    if ("incomplete".equals(password) || "invalid".equals(password)) result = Result.ATTENTION;
-    else if ("plain".equals(password)) result = env.developmentOnly(Result.ATTENTION);
+    if ("incomplete".equals(status) || "invalid".equals(status)) result = Result.ATTENTION;
+    else if ("plain".equals(status)) result = env.developmentOnly(Result.ATTENTION);
     else result = Result.OBSERVED;
-    return new Check("fallback-login", Category.ADMIN, result).fact("password", password);
+    return new Check("fallback-login", Category.ADMIN, result).fact("password", status);
   }
 
   /**
@@ -228,11 +243,11 @@ final class SecurityChecks {
     if ("loopback".equals(network)) result = env.developmentOnly(Result.ATTENTION);
     else if ("lan".equals(network)) result = env == Environment.DEVELOPMENT ? Result.OBSERVED : Result.ATTENTION;
     else result = Result.OBSERVED;
-    return new Check("control-network", Category.BERLIOZ, result).fact("value", network);
+    return new Check("control-network", Category.BERLIOZ, result).fact(FACT_VALUE, network);
   }
 
   static Check controlKey(boolean configured) {
-    return new Check("control-key", Category.BERLIOZ, Result.OBSERVED).fact("configured", configured);
+    return new Check("control-key", Category.BERLIOZ, Result.OBSERVED).fact(FACT_CONFIGURED, configured);
   }
 
   /**
@@ -240,7 +255,7 @@ final class SecurityChecks {
    */
   static Check errorDetail(String detail, Environment env) {
     Result result = "full".equals(detail) ? env.developmentOnly(Result.ATTENTION) : Result.OBSERVED;
-    return new Check("error-detail", Category.BERLIOZ, result).fact("value", detail);
+    return new Check("error-detail", Category.BERLIOZ, result).fact(FACT_VALUE, detail);
   }
 
   static Check profiling(boolean enabled, Environment env) {
@@ -262,14 +277,14 @@ final class SecurityChecks {
    *   value when nothing is configured, and the container can set it itself, so verify.
    */
   static Check sessionCookieSecure(boolean secure) {
-    return new Check("session-cookie-secure", Category.SESSION, secure ? Result.OBSERVED : Result.VERIFY).fact("configured", secure);
+    return new Check("session-cookie-secure", Category.SESSION, secure ? Result.OBSERVED : Result.VERIFY).fact(FACT_CONFIGURED, secure);
   }
 
   /**
    * @param httpOnly Whether the session cookie is configured {@code HttpOnly}: as {@link #sessionCookieSecure}.
    */
   static Check sessionCookieHttpOnly(boolean httpOnly) {
-    return new Check("session-cookie-http-only", Category.SESSION, httpOnly ? Result.OBSERVED : Result.VERIFY).fact("configured", httpOnly);
+    return new Check("session-cookie-http-only", Category.SESSION, httpOnly ? Result.OBSERVED : Result.VERIFY).fact(FACT_CONFIGURED, httpOnly);
   }
 
   /**
@@ -278,10 +293,17 @@ final class SecurityChecks {
    *   only with a standard prefix, which says something about the cookie: other names are the host's.
    */
   static Check sessionCookiePrefix(@Nullable String name) {
-    String prefix = name == null ? "none" : name.startsWith("__Host-") ? "host" : name.startsWith("__Secure-") ? "secure" : "none";
+    String prefix = cookiePrefix(name);
     Check check = new Check("session-cookie-prefix", Category.SESSION, Result.OBSERVED).fact("prefix", prefix);
     if (!"none".equals(prefix)) check.fact("name", name);
     return check;
+  }
+
+  private static String cookiePrefix(@Nullable String name) {
+    if (name == null) return "none";
+    if (name.startsWith("__Host-")) return "host";
+    if (name.startsWith("__Secure-")) return "secure";
+    return "none";
   }
 
   /**
@@ -298,7 +320,7 @@ final class SecurityChecks {
   static Check jspServlet(String servlet, boolean mapped) {
     boolean active = "active".equals(servlet);
     // Whether the host uses JSP cannot be established: in every environment
-    Check check = new Check("jsp-servlet", Category.CONTAINER, active && mapped ? Result.VERIFY : Result.OBSERVED).fact("servlet", servlet);
+    Check check = new Check("jsp-servlet", Category.CONTAINER, active && mapped ? Result.VERIFY : Result.OBSERVED).fact(FACT_SERVLET, servlet);
     if (active) check.fact("mapped", mapped);
     return check;
   }
@@ -310,7 +332,7 @@ final class SecurityChecks {
   static Check directoryListing(String servlet, @Nullable Boolean allowed) {
     // In web.xml or the container's defaults, which every mode shares: in every environment
     return new Check("directory-listing", Category.CONTAINER, containerResult(servlet, allowed))
-        .fact("servlet", servlet).fact("allowed", allowed);
+        .fact(FACT_SERVLET, servlet).fact("allowed", allowed);
   }
 
   /**
@@ -319,7 +341,7 @@ final class SecurityChecks {
    */
   static Check defaultServletWrites(String servlet, @Nullable Boolean writable) {
     return new Check("default-servlet-writes", Category.CONTAINER, containerResult(servlet, writable))
-        .fact("servlet", servlet).fact("writable", writable);
+        .fact(FACT_SERVLET, servlet).fact("writable", writable);
   }
 
   /**

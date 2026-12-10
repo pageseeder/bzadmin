@@ -57,7 +57,7 @@ public final class GetSecurityReview implements Generator {
   @Override
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
-    Hint hint = SecurityChecks.hint(GlobalSettings.get(SecurityChecks.ENVIRONMENT));
+    Hint hint = SecurityChecks.hint(GlobalSettings.get(SecurityChecks.ENVIRONMENT_PROPERTY));
     Environment env = hint.environment;
     List<Check> checks = new ArrayList<>();
     checks.add(SecurityChecks.environment(hint));
