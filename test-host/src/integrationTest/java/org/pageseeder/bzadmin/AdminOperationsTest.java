@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -208,12 +209,16 @@ final class AdminOperationsTest {
     assertEquals("4", xpath(xml, "//request-log/@recognized"));
     assertEquals("1", xpath(xml, "//request-log/@unrecognized"));
     assertEquals("false", xpath(xml, "//request-log/@partial"));
-    assertEquals("2026-12-09T00:10:00Z", xpath(xml, "//request-log/@first"));
+    // In the time zone of the server, the same instant as logged
+    assertEquals(OffsetDateTime.parse("2026-12-09T00:10:00Z").toInstant(), OffsetDateTime.parse(xpath(xml, "//request-log/@first")).toInstant());
     assertEquals("2", xpath(xml, "//statuses/status[@code='404']/@count"));
     assertEquals("2", xpath(xml, "//ranges/range[@cidr='203.0.113.0/24']/@count"));
     assertEquals("1", xpath(xml, "//ranges/range[@cidr='2001:db8::/48']/@count"));
     assertEquals("2", xpath(xml, "//agents/agent[.='Mozilla/5.0']/@count"));
-    assertEquals("3", xpath(xml, "count(//hours/hour)"));
+    assertEquals("Other browser", xpath(xml, "//agent-groups/agent-group[1]/@name"));
+    assertEquals("2", xpath(xml, "//agent-groups/agent-group[1]/@count"));
+    assertEquals("bot", xpath(xml, "//agent-groups/agent-group[@name='Googlebot']/@kind"));
+    assertEquals("24", xpath(xml, "count(//hours/hour)"), "Every hour of the day");
     assertEquals("4", xpath(xml, "count(//rows/row)"));
     assertEquals("alice", xpath(xml, "//rows/row[4]/@user"));
     assertEquals("", xpath(xml, "//rows/row[4]/@bytes"), "No bytes");
@@ -229,6 +234,9 @@ final class AdminOperationsTest {
     String json = host.get("/bzadmin/logs/requests.json?id=" + id + "&agent=bot").body();
     assertJson(json, "\"matched\":1");
     assertJson(json, "\"agent\":\"bot\"");
+    Document grouped = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&agent-group=googlebot").body());
+    assertEquals("1", xpath(grouped, "//request-log/@matched"));
+    assertEquals("googlebot", xpath(grouped, "//filter/@agent-group"));
     String html = host.get("/bzadmin/logs/requests.html?id=" + id).body();
     assertTrue(html.contains("<pie-chart values=\"1,0,2,1,0\""), html);
     assertTrue(html.contains("Analyse<span class=\"visually-hidden\"> requests</span>"), html);
