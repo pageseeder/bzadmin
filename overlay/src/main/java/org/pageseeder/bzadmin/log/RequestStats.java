@@ -146,30 +146,42 @@ final class RequestStats {
     if (!this.filter.matches(request)) return;
     this.matched++;
     this.statuses[request.status]++;
-    @Nullable IpAddress ip = IpAddress.parse(request.address);
+    countAddress(request.address);
+    if (request.agent != null) countAgent(request.agent);
+    if (request.time != null) countTime(request.time, request.status);
+    keep(new Row(n, request));
+  }
+
+  private void countAddress(String address) {
+    @Nullable IpAddress ip = IpAddress.parse(address);
     if (ip != null) this.ranges.add(ip.range());
     else this.notIp++;
-    this.addresses.add(cut(request.address, FIELD_LENGTH));
-    if (request.agent != null) {
-      this.agents.add(cut(request.agent, AGENT_LENGTH));
-      AgentGroup group = this.groups.of(request.agent);
-      if (this.agentGroups.add(group.label)) this.agentKinds.putIfAbsent(group.label, group.kind);
+    this.addresses.add(cut(address, FIELD_LENGTH));
+  }
+
+  private void countAgent(String agent) {
+    this.agents.add(cut(agent, AGENT_LENGTH));
+    AgentGroup group = this.groups.of(agent);
+    if (this.agentGroups.add(group.label)) this.agentKinds.putIfAbsent(group.label, group.kind);
+  }
+
+  private void countTime(OffsetDateTime time, int status) {
+    Instant instant = time.toInstant();
+    if (this.first == null || instant.isBefore(this.first.toInstant())) this.first = time;
+    if (this.last == null || !instant.isBefore(this.last.toInstant())) this.last = time;
+    long hour = localHour(LocalDateTime.ofInstant(instant, this.zone));
+    long[] count = this.hours.get(hour);
+    if (count == null && this.hours.size() < MAX_VALUES) {
+      count = new long[5];
+      this.hours.put(hour, count);
     }
-    @Nullable OffsetDateTime time = request.time;
-    if (time != null) {
-      Instant instant = time.toInstant();
-      if (this.first == null || instant.isBefore(this.first.toInstant())) this.first = time;
-      if (this.last == null || !instant.isBefore(this.last.toInstant())) this.last = time;
-      long hour = localHour(LocalDateTime.ofInstant(instant, this.zone));
-      long[] count = this.hours.get(hour);
-      if (count == null && this.hours.size() < MAX_VALUES) this.hours.put(hour, count = new long[5]);
-      if (count != null) {
-        count[0]++;
-        int type = request.status / 100;
-        if (type >= 2 && type <= 5) count[type - 1]++;
-      } else this.hoursDropped++;
+    if (count == null) {
+      this.hoursDropped++;
+      return;
     }
-    keep(new Row(n, request));
+    count[0]++;
+    int type = status / 100;
+    if (type >= 2 && type <= 5) count[type - 1]++;
   }
 
   private void keep(Row row) {
@@ -253,18 +265,18 @@ final class RequestStats {
    *   when they go back counts both.
    */
   List<long[]> hours() {
-    List<long[]> hours = new ArrayList<>();
+    List<long[]> shownHours = new ArrayList<>();
     @Nullable LocalDate shown = hoursDay();
-    if (shown == null) return hours;
-    long first = localHour(shown.atStartOfDay());
-    for (long hour = first; hour < first + MAX_HOURS; hour++) {
+    if (shown == null) return shownHours;
+    long start = localHour(shown.atStartOfDay());
+    for (long hour = start; hour < start + MAX_HOURS; hour++) {
       long[] count = this.hours.get(hour);
       long[] counts = new long[6];
       counts[0] = hour;
       if (count != null) System.arraycopy(count, 0, counts, 1, 5);
-      hours.add(counts);
+      shownHours.add(counts);
     }
-    return hours;
+    return shownHours;
   }
 
   /**
@@ -274,10 +286,10 @@ final class RequestStats {
   long hoursOutside() {
     @Nullable LocalDate shown = hoursDay();
     if (shown == null) return this.hoursDropped;
-    long first = localHour(shown.atStartOfDay());
+    long start = localHour(shown.atStartOfDay());
     long outside = this.hoursDropped;
-    for (long[] count : this.hours.headMap(first).values()) outside += count[0];
-    for (long[] count : this.hours.tailMap(first + MAX_HOURS).values()) outside += count[0];
+    for (long[] count : this.hours.headMap(start).values()) outside += count[0];
+    for (long[] count : this.hours.tailMap(start + MAX_HOURS).values()) outside += count[0];
     return outside;
   }
 
@@ -313,7 +325,7 @@ final class RequestStats {
    */
   static final class Counts {
 
-    private final Map<String, long[]> counts = new HashMap<>();
+    private final Map<String, long[]> values = new HashMap<>();
 
     private long total = 0;
 
@@ -323,9 +335,9 @@ final class RequestStats {
     /** @return whether the value is tracked. */
     boolean add(String value) {
       this.total++;
-      long[] count = this.counts.get(value);
+      long[] count = this.values.get(value);
       if (count != null) count[0]++;
-      else if (this.counts.size() < MAX_VALUES) this.counts.put(value, new long[]{1});
+      else if (this.values.size() < MAX_VALUES) this.values.put(value, new long[]{1});
       else {
         this.untracked++;
         return false;
@@ -348,8 +360,8 @@ final class RequestStats {
      * @return the values with the largest counts, largest first, then by value.
      */
     List<Map.Entry<String, Long>> top(int count) {
-      List<Map.Entry<String, Long>> all = new ArrayList<>(this.counts.size());
-      for (Map.Entry<String, long[]> e : this.counts.entrySet()) all.add(Map.entry(e.getKey(), e.getValue()[0]));
+      List<Map.Entry<String, Long>> all = new ArrayList<>(this.values.size());
+      for (Map.Entry<String, long[]> e : this.values.entrySet()) all.add(Map.entry(e.getKey(), e.getValue()[0]));
       all.sort((a, b) -> a.getValue().equals(b.getValue()) ? a.getKey().compareTo(b.getKey()) : Long.compare(b.getValue(), a.getValue()));
       return all.subList(0, Math.min(count, all.size()));
     }
@@ -358,7 +370,7 @@ final class RequestStats {
      * @return the number of distinct values tracked.
      */
     int distinct() {
-      return this.counts.size();
+      return this.values.size();
     }
   }
 
@@ -423,12 +435,12 @@ final class RequestStats {
       this.referer = request.referer != null ? cut("referer", request.referer, REFERER_LENGTH) : null;
       this.agent = request.agent != null ? cut("agent", request.agent, AGENT_LENGTH) : null;
       // The fixed fields (time, status, bytes) and the markup around the values
-      long chars = 64 + this.address.length() + this.user.length() + this.target.length();
-      if (this.method != null) chars += this.method.length();
-      if (this.protocol != null) chars += this.protocol.length();
-      if (this.referer != null) chars += this.referer.length();
-      if (this.agent != null) chars += this.agent.length();
-      this.chars = chars;
+      long total = 64L + this.address.length() + this.user.length() + this.target.length();
+      if (this.method != null) total += this.method.length();
+      if (this.protocol != null) total += this.protocol.length();
+      if (this.referer != null) total += this.referer.length();
+      if (this.agent != null) total += this.agent.length();
+      this.chars = total;
     }
 
     private String cut(String field, String value, int length) {
