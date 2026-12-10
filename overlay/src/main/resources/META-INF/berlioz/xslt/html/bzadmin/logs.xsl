@@ -1075,7 +1075,7 @@
       <xsl:with-param name="label" select="'Unrecognized lines'"/>
       <xsl:with-param name="value" select="f:count(@unrecognized)"/>
       <xsl:with-param name="detail" select="'In neither request format'"/>
-      <xsl:with-param name="warning" select="@recognized = '0' and @lines != '0'"/>
+      <xsl:with-param name="warning" select="number(@unrecognized) gt 0"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Period'"/>

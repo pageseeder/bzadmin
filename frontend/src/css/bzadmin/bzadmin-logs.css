@@ -227,12 +227,20 @@
       color: var(--text-muted);
     }
   }
+  /* The analysis apart from the form above it */
+  #request-log > h2:first-child {
+    margin-top: var(--space-8);
+  }
   .request-counts {
     display: grid;
     /* At most two columns: the hours, like each count, take half the width */
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(28rem, (100% - var(--space-5)) / 2)), 1fr));
-    gap: 0 var(--space-5);
-    align-items: start;
+    gap: var(--space-7) var(--space-5);
+    margin-block-end: var(--space-7);
+    /* The panels side by side start at the same position and have the same height: the grid spaces them */
+    > .panel {
+      margin: 0;
+    }
   }
   .request-counts-table,
   .request-rows-table {

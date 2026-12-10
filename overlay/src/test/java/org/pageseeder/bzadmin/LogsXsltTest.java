@@ -623,6 +623,9 @@ final class LogsXsltTest {
     String html = requests("<parameter name='id'>0123456789abcdef</parameter>", content("logs-requests", "ok", REQUESTS));
     assertTrue(html.contains("<option value=\"0123456789abcdef\" selected>2026_12_09.request.log"), "The file analysed is selected: " + html);
     assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">10</dd><dd class=\"key-metric-detail\">Of 12 lines read</dd>"), html);
+    assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Unrecognized lines</dt><dd class=\"key-metric-value\">2</dd>"), "Any line not recognized calls for attention: " + html);
+    String clean = requests("", content("logs-requests", "ok", REQUESTS.replace("unrecognized='2'", "unrecognized='0'")));
+    assertTrue(clean.contains("<div class=\"key-metric\"><dt>Unrecognized lines</dt><dd class=\"key-metric-value muted\">0</dd>"), clean);
     assertTrue(html.contains("<dt>Period</dt><dd class=\"key-metric-value\">00:00 – 23:59</dd><dd class=\"key-metric-detail\">2026-12-09</dd>"), html);
     assertTrue(html.contains("<dt>Read</dt><dd class=\"key-metric-value\">73.4 MB</dd><dd class=\"key-metric-detail\">The whole file</dd>"), html);
     assertTrue(html.contains("<span data-n=\"1\">2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</span>"), html);
