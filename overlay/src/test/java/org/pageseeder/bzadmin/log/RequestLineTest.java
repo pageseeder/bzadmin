@@ -86,9 +86,9 @@ final class RequestLineTest {
     RequestLine r = parse("192.0.2.1 - - [2026-12-10 07:56:24] \"GET / HTTP/1.1\" 200 1");
     assertNull(r.time);
     assertEquals(200, r.status);
-    assertNull(RequestLine.time("31/Feb/2026:07:56:24 +0000"));
-    assertNull(RequestLine.time("10/Dex/2026:07:56:24 +0000"));
-    assertNull(RequestLine.time("10/Dec/2026:07:56:24 0000"));
+    assertNull(RequestLine.parseTime("31/Feb/2026:07:56:24 +0000"));
+    assertNull(RequestLine.parseTime("10/Dex/2026:07:56:24 +0000"));
+    assertNull(RequestLine.parseTime("10/Dec/2026:07:56:24 0000"));
   }
 
   @ParameterizedTest

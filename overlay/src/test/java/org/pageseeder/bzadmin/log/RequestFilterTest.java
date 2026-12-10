@@ -111,7 +111,7 @@ final class RequestFilterTest {
     assertTrue(filter.matches(line("192.0.2.1", 200, "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")));
     assertFalse(filter.matches(line("192.0.2.1", 200, "curl/8.4.0")));
     assertEquals("agent-group", filter.parameters().get(0)[0]);
-    assertFalse(filter.none());
+    assertFalse(filter.isEmpty());
     RequestFilter both = RequestFilter.of(null, null, "2.1", "Googlebot");
     assertFalse(both.matches(line("192.0.2.1", 200, "Mozilla/5.0 (compatible; Googlebot/2.0; +http://www.google.com/bot.html)")));
     assertEquals("agent-group", assertThrows(RequestFilter.Invalid.class, () -> RequestFilter.of(null, null, null, "x".repeat(257))).parameter());
@@ -120,7 +120,7 @@ final class RequestFilterTest {
   @Test
   void ignoresBlankParameters() {
     assertSame(RequestFilter.NONE, RequestFilter.of("", " ", null));
-    assertTrue(RequestFilter.NONE.none());
+    assertTrue(RequestFilter.NONE.isEmpty());
   }
 
   @ParameterizedTest

@@ -1,6 +1,7 @@
 package org.pageseeder.bzadmin.log;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -54,13 +55,8 @@ final class RequestFilter {
       int slash = ip.indexOf('/');
       IpAddress parsed = IpAddress.parse(slash < 0 ? ip : ip.substring(0, slash));
       if (parsed == null) throw new Invalid("ip");
-      int bits = parsed.bits();
-      int prefix = slash < 0 ? bits : prefix(ip.substring(slash + 1));
-      // An IPv4-mapped IPv6 range is an IPv4 range
-      if (slash >= 0 && parsed.isIpv4() && ip.indexOf(':') >= 0) prefix -= 96;
-      if (prefix < 0 || prefix > bits) throw new Invalid("ip");
       this.address = parsed;
-      this.prefix = prefix;
+      this.prefix = slash < 0 ? parsed.bits() : rangePrefix(ip, slash, parsed);
     } else {
       this.address = null;
       this.prefix = 0;
@@ -110,9 +106,8 @@ final class RequestFilter {
       IpAddress client = IpAddress.parse(request.address);
       if (client == null || !client.samePrefix(this.address, this.prefix)) return false;
     }
-    if (this.agentLower != null) {
-      if (request.agent == null || !request.agent.toLowerCase(Locale.ROOT).contains(this.agentLower)) return false;
-    }
+    if (this.agentLower != null
+        && (request.agent == null || !request.agent.toLowerCase(Locale.ROOT).contains(this.agentLower))) return false;
     if (this.group != null) {
       return request.agent != null && this.groups.of(request.agent).label.equalsIgnoreCase(this.group);
     }
@@ -122,7 +117,7 @@ final class RequestFilter {
   /**
    * @return whether no filter is given.
    */
-  boolean none() {
+  boolean isEmpty() {
     return this.statuses == null && this.address == null && this.agent == null && this.group == null;
   }
 
@@ -149,27 +144,59 @@ final class RequestFilter {
     for (String value : values) {
       if (value.length() != 3) throw new Invalid("status");
       if (value.endsWith("xx")) {
-        int c = value.charAt(0) - '0';
-        if (c < 1 || c > 9) throw new Invalid("status");
-        for (int s = c * 100; s < c * 100 + 100; s++) statuses[s] = true;
+        int c = statusClass(value);
+        Arrays.fill(statuses, c * 100, c * 100 + 100, true);
       } else {
-        int s = 0;
-        for (int i = 0; i < 3; i++) {
-          char c = value.charAt(i);
-          if (c < '0' || c > '9') throw new Invalid("status");
-          s = s * 10 + (c - '0');
-        }
-        statuses[s] = true;
+        statuses[statusCode(value)] = true;
       }
     }
     return statuses;
   }
 
-  private static int prefix(String prefix) {
-    if (prefix.isEmpty() || prefix.length() > 3) return -1;
+  /**
+   * @param value A class of status: {@code 4xx}.
+   * @return the class, from 1 to 9.
+   */
+  private static int statusClass(String value) {
+    int c = value.charAt(0) - '0';
+    if (c < 1 || c > 9) throw new Invalid("status");
+    return c;
+  }
+
+  /**
+   * @param value Three digits.
+   * @return the status.
+   */
+  private static int statusCode(String value) {
+    int s = 0;
+    for (int i = 0; i < 3; i++) {
+      char c = value.charAt(i);
+      if (c < '0' || c > '9') throw new Invalid("status");
+      s = s * 10 + (c - '0');
+    }
+    return s;
+  }
+
+  /**
+   * @param ip      A range in CIDR notation.
+   * @param slash   The index of the slash.
+   * @param address The address before the slash.
+   * @return the length of the prefix of the range.
+   * @throws Invalid if it is not a length for the address.
+   */
+  private static int rangePrefix(String ip, int slash, IpAddress address) {
+    int length = parsePrefix(ip.substring(slash + 1));
+    // An IPv4-mapped IPv6 range is an IPv4 range
+    if (address.isIpv4() && ip.indexOf(':') >= 0) length -= 96;
+    if (length < 0 || length > address.bits()) throw new Invalid("ip");
+    return length;
+  }
+
+  private static int parsePrefix(String text) {
+    if (text.isEmpty() || text.length() > 3) return -1;
     int value = 0;
-    for (int i = 0; i < prefix.length(); i++) {
-      char c = prefix.charAt(i);
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
       if (c < '0' || c > '9') return -1;
       value = value * 10 + (c - '0');
     }

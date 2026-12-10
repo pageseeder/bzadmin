@@ -41,20 +41,22 @@ final class RequestScanTest {
   @TempDir
   Path dir;
 
+  /** Lines of each format, a line that is not a request and an empty line. */
+  private static final String REQUESTS = String.join("\n",
+      "2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started",
+      line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /a HTTP/1.1", 200, "Mozilla/5.0"),
+      line("192.0.2.2", "09/Dec/2026:00:20:00 +0000", "GET /b HTTP/1.1", 404, "Googlebot/2.1"),
+      line("2001:db8::1", "09/Dec/2026:01:05:00 +0000", "GET /a HTTP/1.1", 404, "Mozilla/5.0"),
+      line("proxy", "09/Dec/2026:03:00:00 +0000", "GET /c HTTP/1.1", 500, "-"),
+      "192.0.2.9 - - [09/Dec/2026:03:30:00 +0000] \"GET /d HTTP/1.1\" 301 -",
+      "") + "\n";
+
   @Test
   void countsTheRequestsOfAFile() throws Exception {
-    String text = String.join("\n",
-        "2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started",
-        line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /a HTTP/1.1", 200, "Mozilla/5.0"),
-        line("192.0.2.2", "09/Dec/2026:00:20:00 +0000", "GET /b HTTP/1.1", 404, "Googlebot/2.1"),
-        line("2001:db8::1", "09/Dec/2026:01:05:00 +0000", "GET /a HTTP/1.1", 404, "Mozilla/5.0"),
-        line("proxy", "09/Dec/2026:03:00:00 +0000", "GET /c HTTP/1.1", 500, "-"),
-        "192.0.2.9 - - [09/Dec/2026:03:30:00 +0000] \"GET /d HTTP/1.1\" 301 -",
-        "") + "\n";
     RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
-    RequestScan scan = text(write(text), stats, Long.MAX_VALUE);
+    RequestScan scan = text(write(REQUESTS), stats, Long.MAX_VALUE);
     assertFalse(scan.partial());
-    assertEquals(text.length(), scan.read);
+    assertEquals(REQUESTS.length(), scan.read);
     assertEquals(7, stats.lines(), "The empty line too");
     assertEquals(5, stats.recognized());
     assertEquals(5, stats.matched());
@@ -68,6 +70,12 @@ final class RequestScanTest {
     assertEquals(4, stats.agents.total(), "Only the extended lines have a User Agent");
     assertEquals(List.of(Map.entry("Other browser", 2L), Map.entry("-", 1L), Map.entry("Googlebot", 1L)), stats.agentGroups.top(10));
     assertEquals(AgentGroup.Kind.BOT, stats.agentKind("Googlebot"));
+  }
+
+  @Test
+  void countsTheRequestsOfAFileByHour() throws Exception {
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    text(write(REQUESTS), stats, Long.MAX_VALUE);
     assertEquals(OffsetDateTime.parse("2026-12-09T00:10:00Z"), stats.first());
     assertEquals(OffsetDateTime.parse("2026-12-09T03:30:00Z"), stats.last());
     List<long[]> hours = stats.hours();
@@ -76,6 +84,12 @@ final class RequestScanTest {
     assertTrue(hours.subList(4, 24).stream().allMatch(h -> h[1] == 0));
     assertArrayEquals(new long[]{2, 1, 0, 1, 0}, java.util.Arrays.copyOfRange(hours.get(0), 1, 6), "By class of status: 200, 404");
     assertArrayEquals(new long[]{2, 0, 1, 0, 1}, java.util.Arrays.copyOfRange(hours.get(3), 1, 6), "By class of status: 500, 301");
+  }
+
+  @Test
+  void keepsTheRowsOfAFile() throws Exception {
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    text(write(REQUESTS), stats, Long.MAX_VALUE);
     List<Row> rows = stats.rows();
     assertEquals(5, rows.size());
     assertEquals(2, rows.get(0).n, "Line numbers from the start of the file");
