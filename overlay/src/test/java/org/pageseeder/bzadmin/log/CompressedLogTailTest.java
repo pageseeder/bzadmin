@@ -120,6 +120,12 @@ final class CompressedLogTailTest {
     assertEquals(List.of("one"), tail.lines());
     assertNull(tail.archive().stopped());
     assertEquals(4, tail.archive().uncompressedSize());
+    // A single byte, even the first of a gzip header, is not a member cut short
+    for (byte b : new byte[] {0, '\n', 0x1F}) {
+      LogTail one = read(write(concat(gzip("one\n"), new byte[] {b})), null, 100);
+      assertNull(one.archive().stopped(), "Byte " + b);
+      assertEquals(4, one.archive().uncompressedSize());
+    }
   }
 
   @Test
@@ -153,6 +159,11 @@ final class CompressedLogTailTest {
     assertEquals(1_000_000, archive.reportedSize(), "From the trailer");
     assertEquals(10, tail.lines().size());
     assertEquals(19_991, tail.first(), "The lines before the limit");
+    // A line cut by the limit is not shown as a whole line
+    LogTail cut = read(file, null, 10, 4 * MB, 100, 100_002, 16 * MB);
+    assertEquals(Stop.OUTPUT_LIMIT, cut.archive().stopped());
+    assertEquals(List.of("line"), List.copyOf(new java.util.HashSet<>(cut.lines())));
+    assertEquals(19_991, cut.first());
     // Exactly the limit: read to the end
     LogTail exact = read(file, null, 10, 4 * MB, 100, 1_000_000, 16 * MB);
     assertNull(exact.archive().stopped());

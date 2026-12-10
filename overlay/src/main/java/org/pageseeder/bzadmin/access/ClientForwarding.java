@@ -23,6 +23,12 @@ import org.pageseeder.bzadmin.log.IpAddress;
  *     those they list.</li>
  * </ul>
  *
+ * <p>The headers are sent by the client unless a proxy replaces them, so they are evidence only: a
+ * client that connects directly can send its own, and a client can list the address of its proxy
+ * to make a forwarding that was not applied look applied. A header that does not list the address
+ * only shows that the forwarding was not applied when the address is internal, as a proxy's
+ * usually is; otherwise it is unknown.
+ *
  * <p>The addresses that the headers list are compared, never kept.
  *
  * @author Christophe Lauret
@@ -64,7 +70,8 @@ public final class ClientForwarding {
    * @param forwarded    The values of {@code Forwarded}.
    * @param marked       Whether Tomcat marked the request as forwarded.
    * @return the forwarding of the request: applied when marked, or when the address is one of those
-   *   listed; not applied when a header lists others only; unknown without a header.
+   *   listed; not applied when a header lists others only and the address is internal (a likely
+   *   proxy); unknown otherwise, such as a client connecting directly with a header of its own.
    */
   static ClientForwarding of(@Nullable String address, List<String> forwardedFor, List<String> forwarded, boolean marked) {
     String remote = address != null ? address : "";
@@ -76,7 +83,9 @@ public final class ClientForwarding {
       List<String> listed = new ArrayList<>();
       addForwardedFor(forwardedFor, listed);
       addForwarded(forwarded, listed);
-      applied = listed(remote, listed);
+      if (listed(remote, listed)) applied = Boolean.TRUE;
+      // Not listed: the proxy's address, unless the client is direct and sent the header itself
+      else if (isInternal(remote)) applied = Boolean.FALSE;
     }
     return new ClientForwarding(remote, header, applied);
   }
@@ -157,7 +166,11 @@ public final class ClientForwarding {
    * @return whether the address is loopback, private or link-local, as a proxy's usually is.
    */
   public boolean internal() {
-    @Nullable IpAddress ip = IpAddress.parse(this.address);
+    return isInternal(this.address);
+  }
+
+  private static boolean isInternal(String address) {
+    @Nullable IpAddress ip = IpAddress.parse(address);
     return ip != null && ip.isInternal();
   }
 

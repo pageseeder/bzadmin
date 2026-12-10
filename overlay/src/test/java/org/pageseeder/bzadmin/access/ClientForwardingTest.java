@@ -53,8 +53,11 @@ final class ClientForwardingTest {
       "2001:db8::1 | | for=\"[2001:db8::1]:4711\" | true",
       "203.0.113.5 | | proto=http;for=192.0.2.1, for=203.0.113.5 | true",
       "127.0.0.1 | | for=unknown | false",
-      "127.0.0.1 | | by=127.0.0.1 | false"})
-  void comparesTheAddressWithThoseListed(String address, String forwardedFor, String forwarded, boolean applied) {
+      "127.0.0.1 | | by=127.0.0.1 | false",
+      // Unknown: a public address may be a direct client that sent the header itself
+      "198.51.100.5 | 10.0.0.2 | |",
+      "198.51.100.5 | | for=203.0.113.5 |"})
+  void comparesTheAddressWithThoseListed(String address, String forwardedFor, String forwarded, Boolean applied) {
     ClientForwarding forwarding = ClientForwarding.of(address, forwardedFor != null ? List.of(forwardedFor) : List.of(),
         forwarded != null ? List.of(forwarded) : List.of(), false);
     assertEquals(applied, forwarding.applied(), address);

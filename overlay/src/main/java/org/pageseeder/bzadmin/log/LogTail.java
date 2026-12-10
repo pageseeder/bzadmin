@@ -176,10 +176,10 @@ final class LogTail {
     long position = decompression.position;
     @Nullable Stop stopped = decompression.stopped;
     boolean reset = mismatch || decompression.reset();
-    // The last line of an archive is complete, even without a line feed
-    splitter.finish(position);
+    // The last line of an archive is complete, even without a line feed; a line cut by a stop is dropped
+    boolean incomplete = decompression.end && splitter.finish(position);
     long first = 1 + kept.total() - kept.size();
-    long complete = kept.total() - (splitter.current.size() > 0 ? 1 : 0);
+    long complete = kept.total() - (incomplete ? 1 : 0);
     LogCursor cursor = new LogCursor(identity, splitter.end, 1 + complete);
     long reported = stopped == Stop.OUTPUT_LIMIT || stopped == Stop.INPUT_LIMIT ? reportedSize(channel) : -1;
     // At the end, the whole archive was read: its size is known

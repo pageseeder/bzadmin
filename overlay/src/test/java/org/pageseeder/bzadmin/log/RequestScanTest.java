@@ -330,6 +330,23 @@ final class RequestScanTest {
   }
 
   @Test
+  void doesNotCountALineCutByAStop() throws Exception {
+    String first = line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /a HTTP/1.1", 200, "a") + "\n";
+    String second = line("192.0.2.2", "09/Dec/2026:00:10:00 +0000", "GET /b HTTP/1.1", 200, "a");
+    Path file = dir.resolve("cut.log.gz");
+    Files.write(file, gzip(first + second));
+    // The limit cuts the second line in its bytes field: "1234" would be read as "12"
+    int limit = first.length() + second.indexOf(" 1234 ") + 3;
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    RequestScan scan;
+    try (SeekableByteChannel channel = Files.newByteChannel(file)) {
+      scan = RequestScan.compressed(channel, stats, LINE_LENGTH, limit, 1_000_000);
+    }
+    assertEquals(Stop.OUTPUT_LIMIT, scan.stopped);
+    assertEquals(1, stats.recognized());
+  }
+
+  @Test
   void readsAFileThatIsNotGzip() throws Exception {
     Path file = write(line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /a HTTP/1.1", 200, "a") + "\n");
     RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);

@@ -2,6 +2,11 @@
 
 Version `0.14.0` is the first public release. Earlier versions were internal or development candidates.
 
+## Upcoming 0.14.2
+
+The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release
+has not been published; qualification evidence is recorded separately.
+
 ## 0.14.1
 
 See the [release notes](0.14.1.md). Released 18 November 2026, requiring Berlioz 0.14.6: a Redirects tab for

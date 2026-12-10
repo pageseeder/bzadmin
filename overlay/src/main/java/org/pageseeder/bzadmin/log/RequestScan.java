@@ -110,7 +110,8 @@ final class RequestScan {
     } catch (Stopped ex) {
       stopped = ex.reason();
     }
-    splitter.finish();
+    // A line cut by a stop is not a whole request
+    if (end) splitter.finish();
     long reported = stopped == Stop.OUTPUT_LIMIT || stopped == Stop.INPUT_LIMIT ? LogTail.reportedSize(channel) : -1;
     return new RequestScan(size, 0, position, stopped, end ? position : -1, reported > position ? reported : -1);
   }

@@ -157,6 +157,8 @@ final class GzipReader implements AutoCloseable {
   private boolean startMember() throws IOException {
     if (this.started && !hasMore()) return false;
     int id1 = next();
+    // A single byte after the last member is trailing data, not a member cut short
+    if (this.started && !hasMore()) return false;
     int id2 = next();
     if (id1 != 0x1F || id2 != 0x8B) {
       if (this.started) return false;
