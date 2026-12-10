@@ -1283,7 +1283,9 @@
         <xsl:apply-templates select="$ranges" mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
       </div>
     </xsl:if>
-    <p class="muted">Behind a proxy, the address is the proxy's unless Jetty uses a <code>ForwardedRequestCustomizer</code>.</p>
+    <xsl:if test="@proxy">
+      <p class="muted">Most requests come from <code><xsl:value-of select="@proxy"/></code>, an internal address. If it is a proxy's, the container must apply the forwarded headers before it logs requests: Jetty's <code>ForwardedRequestCustomizer</code> (the <code>http-forwarded</code> module), or Tomcat's <code>RemoteIpValve</code> with <code>requestAttributesEnabled="true"</code> on the <code>AccessLogValve</code>.</p>
+    </xsl:if>
   </section>
 </xsl:template>
 

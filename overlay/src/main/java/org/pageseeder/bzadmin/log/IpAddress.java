@@ -55,6 +55,26 @@ final class IpAddress {
   }
 
   /**
+   * @return whether this is a loopback, private or link-local address, as a proxy on the same machine
+   *   or network connects from: {@code 127.0.0.0/8}, {@code 10.0.0.0/8}, {@code 172.16.0.0/12},
+   *   {@code 192.168.0.0/16}, {@code 169.254.0.0/16}, {@code 100.64.0.0/10} (shared), {@code ::1},
+   *   {@code fc00::/7} or {@code fe80::/10}.
+   */
+  boolean isInternal() {
+    int a = this.bytes[0] & 0xFF;
+    int b = this.bytes[1] & 0xFF;
+    if (isIpv4()) {
+      return a == 127 || a == 10 || a == 172 && (b & 0xF0) == 16 || a == 192 && b == 168 || a == 169 && b == 254
+          || a == 100 && (b & 0xC0) == 64;
+    }
+    if ((a & 0xFE) == 0xFC || a == 0xFE && (b & 0xC0) == 0x80) return true;
+    for (int i = 0; i < 15; i++) {
+      if (this.bytes[i] != 0) return false;
+    }
+    return this.bytes[15] == 1;
+  }
+
+  /**
    * @return whether the first bits of the two addresses are the same; never for addresses of different kinds.
    */
   boolean samePrefix(IpAddress other, int prefix) {

@@ -668,6 +668,10 @@ final class LogsXsltTest {
     assertTrue(html.contains("<td class=\"request-value\">proxy.example.org</td>"), html);
     assertTrue(html.contains("1 requests from clients logged by name"), html);
     assertTrue(html.contains("Other (2 values)"), html);
+    assertFalse(html.contains("forwarded headers"), "No proxy, no note: " + html);
+    String proxied = requests("", content("logs-requests", "ok", REQUESTS.replace("<addresses overflow='false'>", "<addresses overflow='false' proxy='127.0.0.1'>")));
+    assertTrue(proxied.contains("<p class=\"muted\">Most requests come from <code>127.0.0.1</code>, an internal address."), proxied);
+    assertTrue(proxied.contains("<code>requestAttributesEnabled=\"true\"</code> on the <code>AccessLogValve</code>"), proxied);
     // User Agents, escaped; '-' is not a filter; the others after an overflow
     assertTrue(html.contains("agent=Mozilla%2F5.0%20%26%20co\" title=\"Show only these requests\">Mozilla/5.0 &amp; co</a>"), html);
     assertTrue(html.contains("<td class=\"request-value\">- (none)</td>"), html);

@@ -97,6 +97,24 @@ final class RequestScanTest {
   }
 
   @Test
+  void namesTheInternalAddressOfMostRequestsAsAProxy() {
+    RequestStats.Counts proxied = new RequestStats.Counts();
+    for (int i = 0; i < 3; i++) proxied.add("127.0.0.1");
+    proxied.add("203.0.113.7");
+    assertEquals("127.0.0.1", GetRequestLog.proxy(proxied));
+    proxied.add("203.0.113.8");
+    proxied.add("203.0.113.9");
+    assertNull(GetRequestLog.proxy(proxied), "Half of the requests, not more");
+    RequestStats.Counts direct = new RequestStats.Counts();
+    for (int i = 0; i < 3; i++) direct.add("203.0.113.7");
+    assertNull(GetRequestLog.proxy(direct), "A public address");
+    RequestStats.Counts named = new RequestStats.Counts();
+    named.add("localhost");
+    assertNull(GetRequestLog.proxy(named), "Names are not resolved");
+    assertNull(GetRequestLog.proxy(new RequestStats.Counts()));
+  }
+
+  @Test
   void readsTheLastBytesOfALargeFileFromALine() throws Exception {
     StringBuilder text = new StringBuilder();
     for (int i = 0; i < 100; i++) text.append(line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /" + i + " HTTP/1.1", 200, "a")).append('\n');

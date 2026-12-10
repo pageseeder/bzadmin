@@ -122,7 +122,12 @@ A line is recognized in one of two formats, tried on every line, so a file may m
 - A line that matches neither format is counted as unrecognized and is not otherwise used. The first five unrecognized lines are returned, cut at 256 characters, so that a format can be identified.
 - Custom patterns, and `berlioz.admin` properties to declare them, are outside this version.
 
-`%O` counts the bytes of the whole response, headers included, not the body alone. `%{client}a` is the address of the peer, which behind a proxy is the proxy's, unless the host's Jetty uses a `ForwardedRequestCustomizer`. The page says both where it shows bytes and addresses.
+`%O` counts the bytes of the whole response, headers included, not the body alone; the page says so where it shows bytes. Behind a proxy, the address logged is the proxy's unless the container applies the forwarded headers before it logs the request:
+
+- **Jetty:** a `ForwardedRequestCustomizer` on the connector's `HttpConfiguration`, which the `http-forwarded` module adds. `%{client}a` is then the forwarded client.
+- **Tomcat:** a `RemoteIpValve`, and `requestAttributesEnabled="true"` on the `AccessLogValve`: the valve restores the proxy's address once the request is processed, before the access log is written, so the access log uses the forwarded one only from the request attributes the valve sets.
+
+A webapp cannot read the container's configuration, so the page only infers it from the log. Without an `ip` filter, when more than half of the requests come from one loopback, private or link-local address (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10`, `::1`, `fc00::/7`, `fe80::/10`), `GetRequestLog` writes it as `proxy` on `addresses`, and the Clients panel names it with both settings. Otherwise it says nothing: a log of many public addresses needs no note. The address may also be that of an internal client, so the note says "if it is a proxy's".
 
 ### Files
 

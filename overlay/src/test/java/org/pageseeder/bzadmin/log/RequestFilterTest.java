@@ -42,6 +42,19 @@ final class RequestFilterTest {
     assertNull(IpAddress.parse(text), text);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+      "127.0.0.1, true", "127.255.0.9, true", "10.1.2.3, true", "172.16.0.1, true", "172.31.255.255, true",
+      "172.32.0.1, false", "172.15.0.1, false", "192.168.1.1, true", "192.169.1.1, false", "169.254.0.1, true",
+      "100.64.0.1, true", "100.128.0.1, false", "203.0.113.7, false", "::ffff:127.0.0.1, true", "::1, true",
+      "::2, false", "::, false", "fc00::1, true", "fd12:3456::1, true", "fe80::1, true", "febf::1, true",
+      "fec0::1, false", "2001:db8::1, false"})
+  void tellsInternalAddresses(String address, boolean internal) {
+    IpAddress ip = IpAddress.parse(address);
+    assertNotNull(ip, address);
+    assertEquals(internal, ip.isInternal(), address);
+  }
+
   @Test
   void filtersByStatusCodeAndClass() {
     RequestFilter filter = RequestFilter.of(" 4XX, 500 ", null, null);

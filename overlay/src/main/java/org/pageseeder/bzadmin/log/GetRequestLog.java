@@ -71,7 +71,7 @@ import org.jspecify.annotations.Nullable;
  *   <unrecognized-line n="1">...</unrecognized-line>
  *   <statuses><status code="404" class="4xx" count="1203"/></statuses>
  *   <ranges overflow="false" not-ip="0"><range cidr="203.0.113.0/24" count="1250"/><other count="0" values="0"/></ranges>
- *   <addresses overflow="false"><address ip="203.0.113.7" count="1100"/><other count="150" values="31"/></addresses>
+ *   <addresses overflow="false" proxy="127.0.0.1"><address ip="203.0.113.7" count="1100"/><other count="150" values="31"/></addresses>
  *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
  *   <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/></agent-groups>
  *   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
@@ -80,6 +80,10 @@ import org.jspecify.annotations.Nullable;
  *         protocol="HTTP/1.1" status="404" bytes="312" referer="-" agent="..."/></rows>
  * </request-log>
  * }</pre>
+ *
+ * <p>Without an {@code ip} filter, {@code proxy} on {@code addresses} is the address of more than half of
+ * the requests when it is loopback, private or link-local: the address of a proxy, when the container
+ * does not apply the forwarded headers before it logs the request.
  *
  * <p>Errors: {@code <no-log id="..."/>} with a 404 for an unknown file, {@code <no-log reason="busy"/>}
  * with a 503 when too many log files are read, {@code <no-log reason="invalid-filter" parameter="ip"/>}
@@ -208,6 +212,8 @@ public final class GetRequestLog implements Generator {
     out.endObject();
 
     out.startObject("addresses");
+    @Nullable String proxy = filter.ip() == null ? proxy(stats.addresses) : null;
+    if (proxy != null) out.field("proxy", proxy);
     counts(stats.addresses, TOP_ADDRESSES, "address", "ip", false, out);
     out.endObject();
 
@@ -250,6 +256,18 @@ public final class GetRequestLog implements Generator {
     out.endObject();
 
     out.endObject();
+  }
+
+  /**
+   * @return the address of more than half of the requests when it is internal, as a proxy's is when the
+   *   container does not apply the forwarded headers before logging; otherwise {@code null}.
+   */
+  static @Nullable String proxy(Counts addresses) {
+    List<Map.Entry<String, Long>> top = addresses.top(1);
+    if (top.isEmpty() || top.get(0).getValue() * 2 <= addresses.total()) return null;
+    String address = top.get(0).getKey();
+    IpAddress ip = IpAddress.parse(address);
+    return ip != null && ip.isInternal() ? address : null;
   }
 
   /**
