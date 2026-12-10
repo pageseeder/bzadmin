@@ -49,11 +49,22 @@ The generator decides the result of each check and writes its category and facts
 | `container` | `server-header` | `container` (`jetty`, `tomcat` or `other`, from the server information that Berlioz reports) | Always `verify`: the `Server` header is set in `jetty.xml` or `server.xml`, which the application cannot read |
 | `container` | `error-pages` | `container` (as `server-header`) | Always `verify`: the container's error pages (the version, server information or stack traces they show) are set in its own configuration |
 | `transport` | `request-https` | `secure` (whether this admin request has the `https` scheme as the container sees it, after any forwarded headers it applies) | `observed` when `true`. Otherwise `verify`: a proxy that terminates HTTPS may not forward the scheme |
+| `transport` | `client-address` | `address` (`getRemoteAddr()`), `internal` (loopback, private or link-local, as `IpAddress.isInternal`), `header` (`x-forwarded-for` or `forwarded`, the header on the request; absent for none), `applied` (whether the container applied the forwarded address; absent when it cannot be told). Recorded by `AdminFilter` in the verdict (`ClientForwarding`, read with `AdminGuard.forwarding`), since Berlioz generators cannot see headers or the connection; absent outside a request that the filter processed | `applied`: `observed`. Not applied, a header listing other addresses only: `attention` in every environment. No header: `observed` for a public address; an internal one is `observed` in dev., otherwise `verify` (a proxy that sends no header, or a local client). See [client address](#client-address) |
 | `transport` | `https-everywhere` | None | Always `verify`: HTTPS for every user and HSTS cannot be established from settings |
 | `transport` | `proxy-restrictions` | None | Always `verify`: the proxy's restrictions on `/bzadmin` and on Berlioz control parameters |
 | `transport` | `direct-access` | None | Always `verify`: whether the container is reachable without the proxy |
 
 A check whose source is unavailable is left out, and the page shows "Not available" in its row, rather than guessing: for example the servlet context outside a request that the filter processed, a container that does not implement a Servlet 4.0 method, or one that does not report its servlet registrations. Absent is not `observed`.
+
+### Client address
+
+`ClientForwarding` compares the address that the container reports with what the request shows of a proxy:
+
+- **Tomcat:** `RemoteIpValve` and `RemoteIpFilter` set the request attribute `org.apache.tomcat.request.forwarded` to `true` when they applied the forwarded headers, and remove `X-Forwarded-For` once they have used every address in it. The attribute means `applied`, with or without a header left. Checked on Tomcat 8.5 and 9.
+- **Jetty:** `ForwardedRequestCustomizer` keeps the headers and sets no attribute: the forwarded address is `applied` when it is one of the addresses that `X-Forwarded-For` (comma-separated, every value of the header) or the `for` parameters of `Forwarded` (RFC 7239: quoted, bracketed IPv6, with or without a port) list. Addresses are compared as addresses when both parse (`::ffff:192.0.2.1` is `192.0.2.1`), otherwise as text, ignoring case. Neither header is written.
+- **Not applied:** a header lists only other addresses. On Tomcat, the valve ignores `Forwarded` and requests from a proxy outside `internalProxies` (by default loopback and private ranges) or `trustedProxies`.
+
+A client that connects directly and sends `X-Forwarded-For` with its own address reads as applied: the check reads the request, not the container's configuration. Whether Tomcat's `AccessLogValve` logs the forwarded address (`requestAttributesEnabled`) is not visible to the application; the fix says so. The Requests view of the Logs page infers the same from the request log ([request logs](logs.md#request-logs)).
 
 ### Container servlets
 

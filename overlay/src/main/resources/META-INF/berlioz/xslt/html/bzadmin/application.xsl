@@ -1224,6 +1224,10 @@
       <why>Whether this admin request reached the container over HTTPS, as the container sees it, after any forwarded headers it applies. Behind a proxy that terminates HTTPS and does not forward the scheme, it reads as plain HTTP.</why>
       <location>Proxy or connector</location>
     </check>
+    <check id="client-address" label="Client address">
+      <why>Whether the container applies the client address that a proxy forwards (<code>X-Forwarded-For</code> or <code>Forwarded</code>), as seen on this admin request. Otherwise every request comes from the proxy: the fallback login limits all clients together, and the audit log and the request log show the proxy's address.</why>
+      <location>Connector or valve</location>
+    </check>
     <check id="https-everywhere" label="HTTPS and HSTS">
       <why>Over plain HTTP, passwords, session cookies and pages can be read and changed on the network. HSTS tells browsers to never use plain HTTP for the site. The application cannot see what is in front of it.</why>
       <location>Proxy</location>
@@ -1403,6 +1407,16 @@
   <xsl:value-of select="if (@secure = 'true') then 'Reached the container over HTTPS' else 'Reached the container over plain HTTP'"/>
 </xsl:template>
 
+<xsl:template match="check[@id = 'client-address']" mode="bzadmin-security">
+  <xsl:variable name="header" select="if (@header = 'forwarded') then 'Forwarded' else 'X-Forwarded-For'"/>
+  <xsl:choose>
+    <xsl:when test="@applied = 'true'">From <code><xsl:value-of select="@address"/></code>: the forwarded address, applied by the container</xsl:when>
+    <xsl:when test="@applied = 'false'">From <code><xsl:value-of select="@address"/></code>, which <code><xsl:value-of select="$header"/></code> does not list: the container does not apply it</xsl:when>
+    <xsl:when test="@internal = 'true'">From <code><xsl:value-of select="@address"/></code>, an internal address, without forwarded header</xsl:when>
+    <xsl:otherwise>From <code><xsl:value-of select="@address"/></code>, without forwarded header</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
 <!-- The name of a container, from the facts of a check -->
 <xsl:function name="f:container-name" as="xs:string">
   <xsl:param name="container" as="xs:string?"/>
@@ -1543,6 +1557,21 @@
 <xsl:template match="check[@id = 'request-https']" mode="bzadmin-security-fix">
   <p>If a proxy terminates HTTPS, check that it forwards the scheme (<code>X-Forwarded-Proto</code> or <code>Forwarded</code>) and that the container applies it.
     Otherwise, serve the application over HTTPS.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'client-address']" mode="bzadmin-security-fix">
+  <xsl:choose>
+    <xsl:when test="@result = 'attention'">
+      <p>Have the container apply the forwarded headers from the proxy: on Jetty, a <code>ForwardedRequestCustomizer</code> (the <code>http-forwarded</code> module);
+        on Tomcat, a <code>RemoteIpValve</code> whose <code>internalProxies</code> or <code>trustedProxies</code> include the proxy (it reads <code>X-Forwarded-For</code>, not <code>Forwarded</code>).
+        If no proxy is in front, a client sent the header itself: nothing to change.</p>
+    </xsl:when>
+    <xsl:otherwise>
+      <p><xsl:call-template name="bzadmin-security-unless-development"/>if a proxy is in front, check that it sends <code>X-Forwarded-For</code> and that the container applies it.
+        Otherwise, this is a client on the same machine or network.</p>
+    </xsl:otherwise>
+  </xsl:choose>
+  <p>For the request log, Tomcat's <code>AccessLogValve</code> also needs <code>requestAttributesEnabled="true"</code>, which the application cannot see.</p>
 </xsl:template>
 
 <xsl:template match="check[@id = 'https-everywhere']" mode="bzadmin-security-fix">

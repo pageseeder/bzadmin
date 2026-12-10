@@ -120,6 +120,26 @@ final class SecurityChecksTest {
   }
 
   @Test
+  void judgesTheClientAddressFromItsForwarding() {
+    // Applied, by Jetty (the header lists the address) or Tomcat (which marks the request)
+    Check applied = SecurityChecks.clientAddress("198.18.0.1", false, "x-forwarded-for", true, PRODUCTION);
+    assertEquals(OBSERVED, applied.result);
+    assertEquals(Category.TRANSPORT, applied.category);
+    assertEquals(List.of("address", "internal", "header", "applied"), List.copyOf(applied.facts.keySet()));
+    assertEquals(OBSERVED, SecurityChecks.clientAddress("198.18.0.1", false, null, true, UNSET).result);
+    // A header not applied: the proxy's address, in every environment
+    for (Environment env : Environment.values()) {
+      assertEquals(ATTENTION, SecurityChecks.clientAddress("127.0.0.1", true, "forwarded", false, env).result, env.name());
+    }
+    // No header: a public address is the client's; an internal one may be a proxy's
+    assertEquals(OBSERVED, SecurityChecks.clientAddress("203.0.113.7", false, null, null, PRODUCTION).result);
+    assertEquals(VERIFY, SecurityChecks.clientAddress("127.0.0.1", true, null, null, PRODUCTION).result);
+    assertEquals(VERIFY, SecurityChecks.clientAddress("10.0.0.7", true, null, null, UNSET).result);
+    assertEquals(OBSERVED, SecurityChecks.clientAddress("127.0.0.1", true, null, null, DEVELOPMENT).result);
+    assertEquals(List.of("address", "internal"), List.copyOf(SecurityChecks.clientAddress("127.0.0.1", true, null, null, UNSET).facts.keySet()));
+  }
+
+  @Test
   void reportsFactsWithoutJudgement() {
     assertEquals(OBSERVED, SecurityChecks.controlKey(true).result);
     assertEquals(OBSERVED, SecurityChecks.controlKey(false).result);

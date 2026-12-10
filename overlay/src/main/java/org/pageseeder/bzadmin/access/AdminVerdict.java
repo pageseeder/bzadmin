@@ -10,7 +10,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Only the filter creates it, so its presence means that the filter processed the request.
  * It also holds the servlet context of the request, which Berlioz generators cannot reach, for
- * the generators that report the deployment ({@link AdminGuard#context}).
+ * the generators that report the deployment ({@link AdminGuard#context}), and what the request
+ * shows of its forwarding ({@link AdminGuard#forwarding}).
  *
  * @author Christophe Lauret
  * @version 0.14.2
@@ -26,8 +27,14 @@ public final class AdminVerdict {
 
   private final @Nullable ServletContext context;
 
+  private final @Nullable ClientForwarding forwarding;
+
   AdminVerdict(AdminAccess access) {
     this(access, null, null);
+  }
+
+  AdminVerdict(AdminAccess granted, @Nullable AccessCeiling ceiling, @Nullable ServletContext context) {
+    this(granted, ceiling, context, null);
   }
 
   /**
@@ -35,11 +42,14 @@ public final class AdminVerdict {
    * @param ceiling The ceiling of {@link AccessCeiling#PROPERTY}, {@code null} when it could not be
    *                read (the guard applies it when the generator runs).
    * @param context The servlet context of the request.
+   * @param forwarding What the request shows of its forwarding.
    */
-  AdminVerdict(AdminAccess granted, @Nullable AccessCeiling ceiling, @Nullable ServletContext context) {
+  AdminVerdict(AdminAccess granted, @Nullable AccessCeiling ceiling, @Nullable ServletContext context,
+      @Nullable ClientForwarding forwarding) {
     this.granted = granted;
     this.access = ceiling != null ? ceiling.cap(granted) : granted;
     this.context = context;
+    this.forwarding = forwarding;
   }
 
   /**
@@ -47,6 +57,13 @@ public final class AdminVerdict {
    */
   @Nullable ServletContext context() {
     return this.context;
+  }
+
+  /**
+   * @return what the request shows of its forwarding, if the filter provided it.
+   */
+  @Nullable ClientForwarding forwarding() {
+    return this.forwarding;
   }
 
   /**

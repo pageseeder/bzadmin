@@ -33,12 +33,12 @@ final class SecurityReviewTest {
       "admin-filter-coverage", "admin-filter-order", "fallback-login", "local-proxy", "configuration-load", "control-network",
       "control-key", "error-detail", "profiling", "session-tracking", "session-cookie-secure", "session-cookie-http-only",
       "session-cookie-prefix", "session-timeout", "jsp-servlet", "directory-listing", "default-servlet-writes",
-      "server-header", "error-pages", "request-https", "https-everywhere", "proxy-restrictions", "direct-access");
+      "server-header", "error-pages", "request-https", "client-address", "https-everywhere", "proxy-restrictions", "direct-access");
 
   /** The categories of the checks, in the same order. */
   private static final List<String> CATEGORIES = List.of("admin", "admin", "admin", "admin", "admin", "admin", "admin", "admin",
       "berlioz", "berlioz", "berlioz", "berlioz", "berlioz", "session", "session", "session", "session", "session",
-      "container", "container", "container", "container", "container", "transport", "transport", "transport", "transport");
+      "container", "container", "container", "container", "container", "transport", "transport", "transport", "transport", "transport");
 
   @ParameterizedTest
   @EnumSource(HostExample.class)
@@ -124,6 +124,28 @@ final class SecurityReviewTest {
       boolean https = example != HostExample.FILTER;
       assertEquals(String.valueOf(https), check(review, "request-https", "secure"), example.name());
       assertEquals(https ? "observed" : "verify", check(review, "request-https", "result"));
+      // The client address: forwarded through the proxy, applied by Jetty's ForwardedRequestCustomizer
+      // (which keeps the header) or Tomcat's RemoteIpValve (which removes it and marks the request);
+      // otherwise from this machine without header, which may be a proxy's
+      if (example.proxied()) {
+        assertTrue(check(review, "client-address", "address").startsWith("198.1"), check(review, "client-address", "address"));
+        assertEquals("false", check(review, "client-address", "internal"));
+        assertEquals("true", check(review, "client-address", "applied"));
+        assertEquals(Container.tomcat() ? "" : "x-forwarded-for", check(review, "client-address", "header"));
+        assertEquals("observed", check(review, "client-address", "result"));
+      } else {
+        assertTrue(List.of("127.0.0.1", "0:0:0:0:0:0:0:1").contains(check(review, "client-address", "address")), example.name());
+        assertEquals("true", check(review, "client-address", "internal"));
+        assertEquals("", check(review, "client-address", "applied"));
+        assertEquals("verify", check(review, "client-address", "result"));
+        // A forwarded header that the container does not apply: the address is the proxy's
+        Document forwarded = parse(admin.get(VIEW, "X-Forwarded-For", "203.0.113.5").body());
+        assertEquals("x-forwarded-for", check(forwarded, "client-address", "header"));
+        assertEquals("false", check(forwarded, "client-address", "applied"));
+        assertEquals("attention", check(forwarded, "client-address", "result"));
+        assertTrue(admin.get("/bzadmin/application.html?view=security", "Forwarded", "for=203.0.113.5").body()
+            .contains("id=\"security-client-address\" data-result=\"attention\""), example.name());
+      }
       for (String id : List.of("https-everywhere", "proxy-restrictions", "direct-access")) {
         assertEquals("verify", check(review, id, "result"), id);
       }

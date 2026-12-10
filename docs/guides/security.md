@@ -177,7 +177,22 @@ that the container's error pages do not show its version, server information or 
 
 The application cannot see what is in front of it. The view reports whether the admin request reached the
 container over HTTPS, as the container sees it: plain HTTP is marked Verify, since a proxy that terminates
-HTTPS may not forward the scheme (`X-Forwarded-Proto` or `Forwarded`). The other checks are always Verify:
+HTTPS may not forward the scheme (`X-Forwarded-Proto` or `Forwarded`).
+
+It also reports the client address of the admin request, and whether the container applied the address that a
+proxy forwards. Without it, every request comes from the proxy: the fallback login limits all clients
+together, and the audit log and request logs show the proxy's address.
+
+- **Applied (Observed):** Jetty's `ForwardedRequestCustomizer` (the `http-forwarded` module) keeps the headers,
+  and the address is one of those they list; Tomcat's `RemoteIpValve` marks the request it applied them to.
+- **Not applied (Attention):** `X-Forwarded-For` or `Forwarded` lists other addresses only. Tomcat's
+  `RemoteIpValve` reads `X-Forwarded-For`, not `Forwarded`, and only from its `internalProxies` or
+  `trustedProxies`. With no proxy in front, a client sent the header itself.
+- **No header:** a public address is Observed. An internal one (loopback, private or link-local) is Verify,
+  Observed in development: it may be a proxy that sends no header, or a local client.
+
+For request logs, Tomcat's `AccessLogValve` also needs `requestAttributesEnabled="true"`, which the
+application cannot see. The other checks are always Verify:
 
 - **HTTPS and HSTS:** every user reaches the application over HTTPS, and responses have a
   `Strict-Transport-Security` header.

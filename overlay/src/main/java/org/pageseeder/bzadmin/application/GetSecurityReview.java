@@ -24,6 +24,7 @@ import org.pageseeder.bzadmin.access.AccessCeiling;
 import org.pageseeder.bzadmin.access.AdminFilter;
 import org.pageseeder.bzadmin.access.AdminGuard;
 import org.pageseeder.bzadmin.access.AdminPermission;
+import org.pageseeder.bzadmin.access.ClientForwarding;
 import org.pageseeder.bzadmin.access.GetAdminLogin;
 import org.pageseeder.bzadmin.access.InstallationCheck;
 import org.pageseeder.bzadmin.berlioz.BerliozMappings;
@@ -36,7 +37,8 @@ import org.pageseeder.bzadmin.application.SecurityChecks.Hint;
  * the application can observe of its own deployment, each with its category and the result
  * {@code attention}, {@code observed} or {@code verify}.
  *
- * <p>It only reads settings and the servlet context: it changes nothing, sends no request, opens no
+ * <p>It only reads settings, the servlet context and what {@code AdminFilter} recorded of the request's
+ * forwarding: it changes nothing, sends no request, opens no
  * file and does not create a session. It never writes a password, hash, key or user name. A check
  * whose source is not available is left out.
  *
@@ -78,6 +80,10 @@ public final class GetSecurityReview implements Generator {
     checks.add(SecurityChecks.serverHeader(container));
     checks.add(SecurityChecks.errorPages(container));
     checks.add(SecurityChecks.requestHttps("https".equalsIgnoreCase(req.getLocation().scheme())));
+    @Nullable ClientForwarding forwarding = AdminGuard.forwarding(req);
+    if (forwarding != null) {
+      checks.add(SecurityChecks.clientAddress(forwarding.address(), forwarding.internal(), forwarding.header(), forwarding.applied(), env));
+    }
     checks.addAll(SecurityChecks.network());
     write(hint, checks, out);
     return Response.ok();

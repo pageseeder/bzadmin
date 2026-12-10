@@ -1284,7 +1284,8 @@
       </div>
     </xsl:if>
     <xsl:if test="@proxy">
-      <p class="muted">Most requests come from <code><xsl:value-of select="@proxy"/></code>, an internal address. If it is a proxy's, the container must apply the forwarded headers before it logs requests: Jetty's <code>ForwardedRequestCustomizer</code> (the <code>http-forwarded</code> module), or Tomcat's <code>RemoteIpValve</code> with <code>requestAttributesEnabled="true"</code> on the <code>AccessLogValve</code>.</p>
+      <p class="muted">Most requests come from <code><xsl:value-of select="@proxy"/></code>, an internal address. If it is a proxy's, the container must apply the forwarded headers before it logs requests: Jetty's <code>ForwardedRequestCustomizer</code> (the <code>http-forwarded</code> module), or Tomcat's <code>RemoteIpValve</code> with <code>requestAttributesEnabled="true"</code> on the <code>AccessLogValve</code>.
+        The <a href="{f:to-path('/bzadmin/application')}?view=security">Security view</a> checks this for admin requests.</p>
     </xsl:if>
   </section>
 </xsl:template>

@@ -355,6 +355,23 @@ final class SecurityChecks {
   }
 
   /**
+   * @param address  The address of the client as the container reports it.
+   * @param internal Whether it is loopback, private or link-local.
+   * @param header   {@code x-forwarded-for} or {@code forwarded}, the header seen, {@code null} for none.
+   * @param applied  Whether the container applied the forwarded address, {@code null} when unknown.
+   * @return observed when applied, attention when a header was not applied (the address is the
+   *   proxy's); without a header, observed for a public address, otherwise verify (a proxy that sends
+   *   no header, or a local client), observed in development.
+   */
+  static Check clientAddress(String address, boolean internal, @Nullable String header, @Nullable Boolean applied, Environment env) {
+    Result result;
+    if (applied != null) result = applied ? Result.OBSERVED : Result.ATTENTION;
+    else result = internal ? env.developmentOnly(Result.VERIFY) : Result.OBSERVED;
+    return new Check("client-address", Category.TRANSPORT, result).fact("address", address).fact("internal", internal)
+        .fact("header", header).fact("applied", applied);
+  }
+
+  /**
    * @return the checks of what is in front of the application, which it cannot see: always verify.
    */
   static List<Check> network() {

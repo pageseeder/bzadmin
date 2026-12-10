@@ -10,8 +10,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>An IPv4-mapped IPv6 address ({@code ::ffff:192.0.2.1}) is the IPv4 address, so that a client
  * logged either way is counted and filtered as one.
+ *
+ * <p>Public for {@code ClientForwarding}, which tells internal addresses apart; not an API of the overlay.
  */
-final class IpAddress {
+public final class IpAddress {
 
   /** The prefix of the ranges of IPv4 addresses counted together. */
   static final int IPV4_RANGE = 24;
@@ -30,7 +32,7 @@ final class IpAddress {
    * @param text An IPv4 address in dotted decimal, or an IPv6 address, optionally in brackets.
    * @return the address, or {@code null} if the text is not one.
    */
-  static @Nullable IpAddress parse(String text) {
+  public static @Nullable IpAddress parse(String text) {
     String s = text;
     if (s.length() > 2 && s.charAt(0) == '[' && s.charAt(s.length() - 1) == ']') s = s.substring(1, s.length() - 1);
     if (s.isEmpty() || s.length() > 45) return null;
@@ -60,7 +62,7 @@ final class IpAddress {
    *   {@code 192.168.0.0/16}, {@code 169.254.0.0/16}, {@code 100.64.0.0/10} (shared), {@code ::1},
    *   {@code fc00::/7} or {@code fe80::/10}.
    */
-  boolean isInternal() {
+  public boolean isInternal() {
     int a = this.bytes[0] & 0xFF;
     int b = this.bytes[1] & 0xFF;
     if (isIpv4()) {

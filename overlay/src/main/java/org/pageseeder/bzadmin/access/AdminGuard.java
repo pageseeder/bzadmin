@@ -74,6 +74,18 @@ public final class AdminGuard {
   }
 
   /**
+   * Whether the container applied the forwarded client address of a request that the filter
+   * allowed, for the Security view. Check {@link #allows} first.
+   *
+   * @param req The request.
+   * @return what the request shows of its forwarding, or {@code null} without a verdict of the filter.
+   */
+  public static @Nullable ClientForwarding forwarding(Request req) {
+    Object verdict = req.getAttribute(AdminVerdict.ATTRIBUTE);
+    return verdict instanceof AdminVerdict ? ((AdminVerdict) verdict).forwarding() : null;
+  }
+
+  /**
    * @return the response of a denied XML generator, which writes nothing: 403.
    */
   public static Response denied() {

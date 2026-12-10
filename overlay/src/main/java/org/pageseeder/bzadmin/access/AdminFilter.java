@@ -267,7 +267,7 @@ public final class AdminFilter implements Filter {
     AdminAccess access = authenticate(req, res, operation);
     if (access == null || !isAccepted(req, res, access, ceiling, operation)) return;
     if (!operation && redirectsHome(req, res)) return;
-    req.setAttribute(AdminVerdict.ATTRIBUTE, new AdminVerdict(access, ceiling, req.getServletContext()));
+    req.setAttribute(AdminVerdict.ATTRIBUTE, new AdminVerdict(access, ceiling, req.getServletContext(), ClientForwarding.of(req)));
     if (!operation) {
       chain.doFilter(req, res);
       return;
