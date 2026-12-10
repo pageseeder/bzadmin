@@ -25,15 +25,24 @@ import org.pageseeder.berlioz.output.OutputWriter;
  * <p>The {@code username} is the configured user name, when there is one.
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.2
  */
 public final class GetAdminLogin implements Generator {
 
+  /**
+   * Writes how the fallback login is configured, from the global settings of {@link AdminFilter}:
+   * {@code none} when Berlioz is not set up.
+   *
+   * @param req The request, which needs the {@link AdminPermission#VIEW} permission.
+   * @param out The output of the generator.
+   * @return 200 with the {@code admin-login} object, or the response of
+   *   {@link AdminGuard#denied(Request, OutputWriter)} without the permission.
+   */
   @Override
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
-    @Nullable String username;
-    @Nullable String password;
+    String username;
+    String password;
     try {
       username = GlobalSettings.get(AdminFilter.USERNAME);
       password = GlobalSettings.get(AdminFilter.PASSWORD);
@@ -50,7 +59,13 @@ public final class GetAdminLogin implements Generator {
   }
 
   /**
-   * @return the status of the password of the fallback login, as documented by this class.
+   * Returns the status of the fallback login from its settings, without checking the password
+   * against its hash.
+   *
+   * @param username The configured user name, {@code null} or empty when there is none.
+   * @param password The configured password or hash, {@code null} or empty when there is none.
+   * @return the status of the password of the fallback login, as documented by this class:
+   *   {@code none}, {@code incomplete}, {@code invalid}, {@code plain} or {@code hash}.
    */
   public static String status(@Nullable String username, @Nullable String password) {
     boolean noUser = username == null || username.isEmpty();
