@@ -7,8 +7,10 @@
  * An empty value is a slot without data: it gets a short mark at the baseline and the tooltip
  * "No file", not a zero-height bar, so that the gap is visible. Bars are scaled to the largest
  * value, the label above them; the first and last labels are shown under the axis. The bars whose label is in `marked` get a second fill,
- * named in a legend by `marked-label`. Each slot has an SVG `<title>` with its label, size and
- * number of files (`counts`).
+ * named in a legend by `marked-label`. Pointing at a slot, or tapping or clicking it, shows a tooltip
+ * above the chart, over the slot, with its label, after the day of the week when it is a date, its size and number of
+ * files (`counts`); a tap or click elsewhere, or Escape, hides it. The tooltip is for the eyes only:
+ * the element's description gives the data to assistive technology.
  *
  * With `unit="requests"`, the values are numbers of requests: the tooltips and the largest value
  * are counts, and `counts` is not used.
@@ -79,6 +81,20 @@ function legendItem(swatchClass, label) {
 }
 
 class BarChart extends HTMLElement {
+  /** The tooltip of each slot */
+  #tips = [];
+  #svg = null;
+  #tip = null;
+  #active = -1;
+
+  #onDocumentPointer = (event) => {
+    if (!this.contains(event.target)) this.#hide();
+  };
+
+  #onKey = (event) => {
+    if (event.key === 'Escape') this.#hide();
+  };
+
   static observedAttributes = [
     'values',
     'labels',
@@ -94,6 +110,50 @@ class BarChart extends HTMLElement {
 
   connectedCallback() {
     this.#render();
+    document.addEventListener('pointerdown', this.#onDocumentPointer);
+    document.addEventListener('keydown', this.#onKey);
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener('pointerdown', this.#onDocumentPointer);
+    document.removeEventListener('keydown', this.#onKey);
+  }
+
+  /** @returns {number} the slot under the pointer, from its horizontal position */
+  #slotAt(event) {
+    const rect = this.#svg.getBoundingClientRect();
+    if (rect.width <= 0 || this.#tips.length === 0) return -1;
+    const i = Math.floor(((event.clientX - rect.left) / rect.width) * this.#tips.length);
+    return Math.min(Math.max(i, 0), this.#tips.length - 1);
+  }
+
+  /** Shows the tooltip of a slot above the chart, kept inside the element at the edges. */
+  #show(i) {
+    if (i < 0 || !this.#tip) return;
+    if (i !== this.#active) {
+      this.#svg.children[i + 1]?.classList.add('is-active');
+      if (this.#active >= 0) this.#svg.children[this.#active + 1]?.classList.remove('is-active');
+      this.#active = i;
+    }
+    const n = this.#tips.length;
+    const tip = this.#tip;
+    tip.textContent = this.#tips[i];
+    // Over the middle of the slot, or from its outer edge near the ends of the chart
+    const middle = (i + 0.5) / n;
+    const start = middle < 0.15;
+    const end = middle > 0.85;
+    tip.classList.toggle('is-start', start);
+    tip.classList.toggle('is-end', end);
+    tip.style.left = `${(start ? i / n : end ? (i + 1) / n : middle) * 100}%`;
+    // Just above the drawing, clear of the pointer; SVG elements have no offsetTop
+    tip.style.top = `${this.#svg.getBoundingClientRect().top - this.getBoundingClientRect().top}px`;
+    tip.hidden = false;
+  }
+
+  #hide() {
+    if (this.#tip) this.#tip.hidden = true;
+    if (this.#active >= 0) this.#svg?.children[this.#active + 1]?.classList.remove('is-active');
+    this.#active = -1;
   }
 
   attributeChangedCallback() {
@@ -122,17 +182,14 @@ class BarChart extends HTMLElement {
       focusable: 'false'
     });
     svg.append(element('line', { class: 'bar-chart-grid', x1: 0, x2: WIDTH, y1: 0.5, y2: 0.5 }));
+    const tips = [];
     const slot = labels.length > 0 ? WIDTH / labels.length : WIDTH;
     const width = Math.max(Math.min(slot - GAP, MAX_BAR), 1);
     labels.forEach((label, i) => {
       const value = values[i];
       const x = i * slot + (slot - width) / 2;
       const group = element('g', { class: 'bar-chart-slot' });
-      const title = element('title');
-      title.textContent = stacks
-        ? describeStack(label, stacks[i], series)
-        : describeSlot(label, value, counts[i] ?? 0, unit);
-      group.append(title);
+      tips.push(stacks ? describeStack(label, stacks[i], series) : describeSlot(label, value, counts[i] ?? 0, unit));
       // The whole height of the slot shows the tooltip, however short the bar
       group.append(element('rect', { class: 'bar-chart-hit', x: i * slot, y: 0, width: slot, height: HEIGHT }));
       // An hour without requests is a mark at the baseline too: a sliver would read as a few requests
@@ -203,6 +260,23 @@ class BarChart extends HTMLElement {
       legend.append(legendItem('bar-chart-marked', legendLabel));
       parts.push(legend);
     }
+    // The tooltip, on pointing (mouse, pen) or on a tap or click (touch too)
+    const tip = document.createElement('div');
+    tip.className = 'bar-chart-tip';
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true');
+    parts.push(tip);
+    svg.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'touch') this.#show(this.#slotAt(event));
+    });
+    svg.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'touch') this.#hide();
+    });
+    svg.addEventListener('click', (event) => this.#show(this.#slotAt(event)));
+    this.#svg = svg;
+    this.#tip = tip;
+    this.#tips = tips;
+    this.#active = -1;
     this.replaceChildren(...parts);
   }
 }

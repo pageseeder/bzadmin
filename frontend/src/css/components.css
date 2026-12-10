@@ -578,6 +578,7 @@ line-chart {
 /* Bars from the baseline, scaled to the largest (labelled above them), with the first and last dates under the axis */
 bar-chart {
   display: block;
+  position: relative;
   margin-block-end: var(--space-4);
   svg {
     display: block;
@@ -661,8 +662,34 @@ bar-chart {
   .bar-chart-empty {
     fill: var(--border-strong);
   }
-  .bar-chart-slot:hover .bar-chart-hit {
+  .bar-chart-slot:hover .bar-chart-hit,
+  .bar-chart-slot.is-active .bar-chart-hit {
     fill: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  /* Above the drawing, over the slot pointed at (left and top set by the script), inside the chart at the edges */
+  .bar-chart-tip {
+    position: absolute;
+    z-index: 1;
+    transform: translate(-50%, calc(-100% - 6px));
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-floating);
+    box-shadow: var(--shadow-popover);
+    color: var(--text);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+    &.is-start {
+      transform: translate(0, calc(-100% - 6px));
+    }
+    &.is-end {
+      transform: translate(-100%, calc(-100% - 6px));
+    }
+    &[hidden] {
+      display: none;
+    }
   }
   .bar-chart-legend {
     display: flex;

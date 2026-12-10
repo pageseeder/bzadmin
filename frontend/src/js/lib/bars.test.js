@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeMax, describeSlot, describeStack, scaled, slotValues, stackValues, toList } from './bars.js';
+import {
+  describeMax,
+  describeSlot,
+  describeStack,
+  scaled,
+  slotValues,
+  stackValues,
+  toList,
+  withWeekday
+} from './bars.js';
 
 test('reads the slots, empty ones without data', () => {
   const labels = toList('2026-12-01, 2026-12-02,2026-12-03,2026-12-04');
@@ -11,15 +20,15 @@ test('reads the slots, empty ones without data', () => {
 });
 
 test('describes a slot with its size and number of files', () => {
-  assert.equal(describeSlot('2026-12-01', 2048, 2), '2026-12-01: 2 KB, 2 files');
-  assert.equal(describeSlot('2026-12-01', 52428800, 1), '2026-12-01: 52.4 MB, 1 file');
-  assert.equal(describeSlot('2026-12-02', null, 0), '2026-12-02: No file');
+  assert.equal(describeSlot('2026-12-01', 2048, 2), 'Tue 2026-12-01: 2 KB, 2 files');
+  assert.equal(describeSlot('2026-12-01', 52428800, 1), 'Tue 2026-12-01: 52.4 MB, 1 file');
+  assert.equal(describeSlot('2026-12-02', null, 0), 'Wed 2026-12-02: No file');
 });
 
 test('describes a slot and the largest value as requests', () => {
-  assert.equal(describeSlot('2026-12-09 14:00', 1203, 0, 'requests'), '2026-12-09 14:00: 1,203 requests');
-  assert.equal(describeSlot('2026-12-09 15:00', 1, 0, 'requests'), '2026-12-09 15:00: 1 request');
-  assert.equal(describeSlot('2026-12-09 16:00', 0, 0, 'requests'), '2026-12-09 16:00: 0 requests');
+  assert.equal(describeSlot('2026-12-09 14:00', 1203, 0, 'requests'), 'Wed 2026-12-09 14:00: 1,203 requests');
+  assert.equal(describeSlot('2026-12-09 15:00', 1, 0, 'requests'), 'Wed 2026-12-09 15:00: 1 request');
+  assert.equal(describeSlot('2026-12-09 16:00', 0, 0, 'requests'), 'Wed 2026-12-09 16:00: 0 requests');
   assert.equal(describeMax(1203, 'requests'), '1,203 requests');
   assert.equal(describeMax(2048), '2 KB');
 });
@@ -45,8 +54,16 @@ test('describes a stacked slot with its series, from the top', () => {
   const series = ['5xx', '4xx', '3xx', '2xx'];
   assert.equal(
     describeStack('2026-12-09 14:00', [2, 10, 0, 1191], series),
-    '2026-12-09 14:00: 1,203 requests (2xx 1,191, 4xx 10, 5xx 2)'
+    'Wed 2026-12-09 14:00: 1,203 requests (2xx 1,191, 4xx 10, 5xx 2)'
   );
-  assert.equal(describeStack('2026-12-09 15:00', [0, 0, 0, 3], series), '2026-12-09 15:00: 3 requests (2xx)');
-  assert.equal(describeStack('2026-12-09 16:00', [0, 0, 0, 0], series), '2026-12-09 16:00: 0 requests');
+  assert.equal(describeStack('2026-12-09 15:00', [0, 0, 0, 3], series), 'Wed 2026-12-09 15:00: 3 requests (2xx)');
+  assert.equal(describeStack('2026-12-09 16:00', [0, 0, 0, 0], series), 'Wed 2026-12-09 16:00: 0 requests');
+});
+
+test('puts the day of the week before a date', () => {
+  assert.equal(withWeekday('2026-12-01'), 'Tue 2026-12-01');
+  assert.equal(withWeekday('2026-12-13 08:00'), 'Sun 2026-12-13 08:00');
+  assert.equal(withWeekday('2026-02-30'), '2026-02-30', 'Not a valid date');
+  assert.equal(withWeekday('2026-12-011'), '2026-12-011');
+  assert.equal(withWeekday('14:00'), '14:00');
 });

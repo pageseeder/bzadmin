@@ -24,16 +24,33 @@ export function slotValues(labels, values) {
   });
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 /**
  * @param {string} label
+ * @returns {string} the label with the day of the week before it when it starts with a valid date:
+ *   `Tue 2026-12-01`, `Wed 2026-12-09 14:00`; otherwise the label
+ */
+export function withWeekday(label) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(label);
+  if (!match) return label;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const valid = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return valid ? `${WEEKDAYS[date.getUTCDay()]} ${label}` : label;
+}
+
+/**
+ * @param {string} slot its label
  * @param {number|null} value the size in bytes, or the number of requests with `unit` 'requests';
  *   `null` without data
  * @param {number} count the number of files
  * @param {string} [unit] 'size' (default) or 'requests'
- * @returns {string} the tooltip of a slot: `2026-12-01: 2 KB, 2 files`, `2026-12-02: No file`, or
- *   `2026-12-09 14:00: 1,203 requests`
+ * @returns {string} the tooltip of a slot, with the day of the week: `Tue 2026-12-01: 2 KB, 2 files`,
+ *   `Wed 2026-12-02: No file`, or `Wed 2026-12-09 14:00: 1,203 requests`
  */
-export function describeSlot(label, value, count, unit = 'size') {
+export function describeSlot(slot, value, count, unit = 'size') {
+  const label = withWeekday(slot);
   if (unit === 'requests') return `${label}: ${formatCount(value ?? 0)} ${value === 1 ? 'request' : 'requests'}`;
   if (value === null) return `${label}: No file`;
   return `${label}: ${formatSize(value)}, ${formatCount(count)} ${count === 1 ? 'file' : 'files'}`;
@@ -84,7 +101,7 @@ export function scaled(value, max, scale = 'linear') {
  * @param {number[]} values the requests of each series
  * @param {string[]} series the names of the series, bottom to top
  * @returns {string} the tooltip of a stacked slot, with the series that have requests from the top:
- *   `2026-12-09 14:00: 1,203 requests (2xx 1,191, 4xx 10, 5xx 2)`
+ *   `Wed 2026-12-09 14:00: 1,203 requests (2xx 1,191, 4xx 10, 5xx 2)`
  */
 export function describeStack(label, values, series) {
   const total = values.reduce((sum, v) => sum + v, 0);
