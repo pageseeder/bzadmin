@@ -107,10 +107,10 @@ public final class CacheRegistry {
    */
   public Lookup<CacheAdminManager> manager(@Nullable String provider, @Nullable String manager) {
     if (provider == null || provider.isEmpty() || manager == null || manager.isEmpty()) return Lookup.problem(CacheProblem.MISSING_PARAMETER);
-    @Nullable CacheAdminProvider found = find(provider);
+    CacheAdminProvider found = find(provider);
     if (found == null) return Lookup.problem(CacheProblem.UNKNOWN_PROVIDER);
     if (!isValidManagerId(manager)) return Lookup.problem(CacheProblem.UNKNOWN_MANAGER);
-    @Nullable CacheAdminManager match = null;
+    CacheAdminManager match = null;
     for (CacheAdminManager candidate : found.managers()) {
       if (!manager.equals(candidate.id())) continue;
       if (match != null) return Lookup.problem(CacheProblem.AMBIGUOUS_MANAGER);
@@ -130,11 +130,11 @@ public final class CacheRegistry {
   public Lookup<CacheAdminCache> cache(@Nullable String provider, @Nullable String manager, @Nullable String cache) {
     if (cache == null || cache.isEmpty()) return Lookup.problem(CacheProblem.MISSING_PARAMETER);
     Lookup<CacheAdminManager> found = manager(provider, manager);
-    @Nullable CacheProblem problem = found.problem();
+    CacheProblem problem = found.problem();
     if (problem != null) return Lookup.problem(problem);
     CacheAdminManager resolved = found.requireValue();
     if (resolved.isClosed()) return Lookup.problem(CacheProblem.CLOSED);
-    @Nullable CacheAdminCache named = resolved.cache(cache);
+    CacheAdminCache named = resolved.cache(cache);
     return named != null ? Lookup.of(named) : Lookup.problem(CacheProblem.UNKNOWN_CACHE);
   }
 
@@ -217,7 +217,7 @@ public final class CacheRegistry {
      * @throws IllegalStateException when there is a problem instead of a value.
      */
     T requireValue() {
-      @Nullable T result = this.value;
+      T result = this.value;
       if (result == null) throw new IllegalStateException("Lookup failed: " + this.problem);
       return result;
     }

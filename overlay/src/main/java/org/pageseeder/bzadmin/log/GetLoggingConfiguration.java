@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.content.Generator;
 import org.pageseeder.berlioz.content.Request;
 import org.pageseeder.berlioz.content.Response;
@@ -68,7 +67,7 @@ public final class GetLoggingConfiguration implements Generator {
    * @return the configuration of the logging framework, {@code unsupported} when it has none.
    */
   static LoggingConfiguration configuration(LoggingBackend backend) {
-    @Nullable LoggingConfiguration configuration = backend.configuration();
+    LoggingConfiguration configuration = backend.configuration();
     return configuration != null ? configuration
         : LoggingConfiguration.without(backend.name(), backend.version(), Verdict.UNSUPPORTED);
   }

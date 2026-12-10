@@ -10,7 +10,6 @@ import javax.servlet.ServletContext;
 import javax.servlet.SessionCookieConfig;
 import javax.servlet.SessionTrackingMode;
 
-import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.BerliozOption;
 import org.pageseeder.berlioz.GlobalSettings;
 import org.pageseeder.berlioz.content.Generator;
@@ -63,7 +62,7 @@ public final class GetSecurityReview implements Generator {
     checks.add(SecurityChecks.environment(hint));
     AccessCeiling.Setting ceiling = AccessCeiling.current();
     if (ceiling != null) checks.add(SecurityChecks.accessCeiling(ceiling.ceiling().value(), ceiling.source().value()));
-    @Nullable ServletContext context = AdminGuard.context(req);
+    ServletContext context = AdminGuard.context(req);
     if (context != null) adminMappings(context, checks);
     checks.add(SecurityChecks.adminFilterOrder());
     fallbackLogin(env, checks);
@@ -80,7 +79,7 @@ public final class GetSecurityReview implements Generator {
     checks.add(SecurityChecks.serverHeader(container));
     checks.add(SecurityChecks.errorPages(container));
     checks.add(SecurityChecks.requestHttps("https".equalsIgnoreCase(req.getLocation().scheme())));
-    @Nullable ClientForwarding forwarding = AdminGuard.forwarding(req);
+    ClientForwarding forwarding = AdminGuard.forwarding(req);
     if (forwarding != null) {
       checks.add(SecurityChecks.clientAddress(forwarding.address(), forwarding.internal(), forwarding.header(), forwarding.applied(), env));
     }

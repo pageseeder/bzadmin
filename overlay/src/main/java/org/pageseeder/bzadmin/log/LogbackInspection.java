@@ -323,7 +323,7 @@ final class LogbackInspection {
    * watch list holds files only when {@code scan} is on.
    */
   private void watch(LoggingConfiguration.Builder b) {
-    @Nullable ConfigurationWatchList list = ConfigurationWatchListUtil.getConfigurationWatchList(this.context);
+    ConfigurationWatchList list = ConfigurationWatchListUtil.getConfigurationWatchList(this.context);
     if (list == null || list.emptyWatchLists()) return;
     b.scan = true;
     for (File file : list.getCopyOfFileWatchList()) b.watched.add(file.getName());

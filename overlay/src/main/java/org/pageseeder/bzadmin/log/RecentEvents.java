@@ -86,7 +86,7 @@ final class RecentEvents {
     this.ring.set(resized);
     long end = this.next.get();
     for (long sequence = Math.max(0, end - capacity); sequence < end; sequence++) {
-      @Nullable Slot slot = previous.get(sequence);
+      Slot slot = previous.get(sequence);
       if (slot != null) resized.put(slot);
     }
   }
@@ -138,7 +138,7 @@ final class RecentEvents {
     int capacity = current.length();
     List<RecentEvent> events = new ArrayList<>(capacity);
     for (long sequence = Math.max(0, end - capacity); sequence < end; sequence++) {
-      @Nullable Slot slot = current.get(sequence);
+      Slot slot = current.get(sequence);
       if (slot != null) events.add(slot.event);
     }
     return new Snapshot(events, end);
@@ -188,7 +188,7 @@ final class RecentEvents {
      * @return the slot of this sequence number, or {@code null} when it holds another one.
      */
     @Nullable Slot get(long sequence) {
-      @Nullable Slot slot = this.slots.get(index(sequence));
+      Slot slot = this.slots.get(index(sequence));
       return slot != null && slot.sequence == sequence ? slot : null;
     }
 
@@ -197,7 +197,7 @@ final class RecentEvents {
      */
     void put(Slot slot) {
       int index = index(slot.sequence);
-      @Nullable Slot current;
+      Slot current;
       do {
         current = this.slots.get(index);
         if (current != null && current.sequence >= slot.sequence) return;

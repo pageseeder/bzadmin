@@ -185,7 +185,7 @@ final class ContainerServlets {
    * @return the URL patterns of the servlet: some containers return {@code null} rather than none.
    */
   private static Collection<String> mappings(ServletRegistration servlet) {
-    @Nullable Collection<String> patterns = servlet.getMappings();
+    Collection<String> patterns = servlet.getMappings();
     return patterns != null ? patterns : List.of();
   }
 

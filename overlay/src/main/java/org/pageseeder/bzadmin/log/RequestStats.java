@@ -137,7 +137,7 @@ final class RequestStats {
    */
   void add(String line, boolean cut, long n) {
     this.lines++;
-    @Nullable RequestLine request = cut ? null : RequestLine.parse(line);
+    RequestLine request = cut ? null : RequestLine.parse(line);
     if (request == null) {
       if (this.unrecognized.size() < MAX_UNRECOGNIZED) this.unrecognized.add(new Unrecognized(n, cut(line, UNRECOGNIZED_LENGTH)));
       return;
@@ -153,7 +153,7 @@ final class RequestStats {
   }
 
   private void countAddress(String address) {
-    @Nullable IpAddress ip = IpAddress.parse(address);
+    IpAddress ip = IpAddress.parse(address);
     if (ip != null) this.ranges.add(ip.range());
     else this.notIp++;
     this.addresses.add(cut(address, FIELD_LENGTH));
@@ -266,7 +266,7 @@ final class RequestStats {
    */
   List<long[]> hours() {
     List<long[]> shownHours = new ArrayList<>();
-    @Nullable LocalDate shown = hoursDay();
+    LocalDate shown = hoursDay();
     if (shown == null) return shownHours;
     long start = localHour(shown.atStartOfDay());
     for (long hour = start; hour < start + MAX_HOURS; hour++) {
@@ -284,7 +284,7 @@ final class RequestStats {
    *   not counted because too many hours are tracked.
    */
   long hoursOutside() {
-    @Nullable LocalDate shown = hoursDay();
+    LocalDate shown = hoursDay();
     if (shown == null) return this.hoursDropped;
     long start = localHour(shown.atStartOfDay());
     long outside = this.hoursDropped;

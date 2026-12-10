@@ -1,6 +1,5 @@
 package org.pageseeder.bzadmin.cache;
 
-import org.jspecify.annotations.Nullable;
 
 import org.pageseeder.berlioz.content.Generator;
 import org.pageseeder.berlioz.content.Request;
@@ -35,7 +34,7 @@ public final class ResetCacheStatistics implements Generator {
     if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     CacheRequest request = CacheRequest.of(req);
     Lookup<CacheAdminCache> found = request.lookup(CacheCapability.STATISTICS_RESET);
-    @Nullable CacheProblem problem = found.problem();
+    CacheProblem problem = found.problem();
     if (problem != null) return request.problem(problem, out);
     CacheAdminCache cache = found.requireValue();
     try {

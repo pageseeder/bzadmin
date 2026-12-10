@@ -174,7 +174,7 @@ final class LogTail {
       decompression.stopped = ex.reason();
     }
     long position = decompression.position;
-    @Nullable Stop stopped = decompression.stopped;
+    Stop stopped = decompression.stopped;
     boolean reset = mismatch || decompression.reset();
     // The last line of an archive is complete, even without a line feed; a line cut by a stop is dropped
     boolean incomplete = decompression.end && splitter.finish(position);

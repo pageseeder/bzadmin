@@ -207,7 +207,7 @@ final class LogbackBackend implements LoggingBackend {
     }
     String className = budget.takeNonNull(proxy.getClassName());
     String message = budget.take(proxy.getMessage());
-    StackTraceElementProxy @Nullable [] elements = proxy.getStackTraceElementProxyArray();
+    StackTraceElementProxy[] elements = proxy.getStackTraceElementProxyArray();
     if (elements == null) elements = new StackTraceElementProxy[0];
     int length = elements.length;
     // The frames in common with the enclosing throwable are left out, as Java prints "... n more"
@@ -238,7 +238,7 @@ final class LogbackBackend implements LoggingBackend {
 
     @Override
     protected void append(ILoggingEvent event) {
-      @Nullable EventLevel level = level(event.getLevel());
+      EventLevel level = level(event.getLevel());
       if (level == null || !this.events.accepts(level)) return;
       this.events.add(event(event, level));
     }

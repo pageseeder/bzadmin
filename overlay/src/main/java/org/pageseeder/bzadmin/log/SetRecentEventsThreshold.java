@@ -1,6 +1,5 @@
 package org.pageseeder.bzadmin.log;
 
-import org.jspecify.annotations.Nullable;
 
 import org.pageseeder.berlioz.content.ContentStatus;
 import org.pageseeder.berlioz.content.Generator;
@@ -44,7 +43,7 @@ public final class SetRecentEventsThreshold implements Generator {
    * Sets the capture threshold of this logging framework.
    */
   static Response set(LoggingBackend backend, EventLevel threshold, OutputWriter out) {
-    @Nullable RecentEvents events = backend.recentEvents();
+    RecentEvents events = backend.recentEvents();
     if (events == null) {
       GetRecentEvents.noRecentLogs(backend, out);
       return Response.status(ContentStatus.NOT_IMPLEMENTED);

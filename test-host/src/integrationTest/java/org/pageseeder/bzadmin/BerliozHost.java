@@ -185,7 +185,7 @@ final class BerliozHost implements AutoCloseable {
     String path = contextPath.equals("/") ? "" : contextPath;
     URI plain = URI.create("http://127.0.0.1:" + container.port() + path);
     HttpClient.Builder client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER);
-    @Nullable SSLContext tls = null;
+    SSLContext tls = null;
     URI base = plain;
     if (container.securePort() > 0) {
       tls = trust();

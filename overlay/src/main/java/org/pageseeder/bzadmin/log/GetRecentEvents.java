@@ -56,7 +56,7 @@ public final class GetRecentEvents implements Generator {
    * Writes the recent events of this logging framework.
    */
   static void write(LoggingBackend backend, OutputWriter out) {
-    @Nullable RecentEvents events = backend.recentEvents();
+    RecentEvents events = backend.recentEvents();
     if (events == null) {
       noRecentLogs(backend, out);
       return;

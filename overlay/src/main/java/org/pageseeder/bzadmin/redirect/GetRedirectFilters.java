@@ -78,7 +78,7 @@ public final class GetRedirectFilters implements Generator {
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     out.startObject("redirect-filters");
-    @Nullable ServletContext context = AdminGuard.context(req);
+    ServletContext context = AdminGuard.context(req);
     if (context == null) {
       out.field("context", "unavailable");
       out.endObject();
@@ -178,7 +178,7 @@ public final class GetRedirectFilters implements Generator {
     List<Map<String, Object>> rules = objects(entry, RULES);
     List<Map<String, Object>> ignored = objects(entry, "ignored-rules");
     long[] positions = positions(rules.size(), ignored, number(entry, "ignored-count", 0));
-    @Nullable Chains chains = type == FilterType.REDIRECT ? chains(rules, registration, contextPath) : null;
+    Chains chains = type == FilterType.REDIRECT ? chains(rules, registration, contextPath) : null;
     LoadedRules loaded = new LoadedRules(out, type, positions, chains, adminPaths);
     out.startArray(RULES, ContextOption.JSON_ONLY);
     int next = 0;
@@ -304,7 +304,7 @@ public final class GetRedirectFilters implements Generator {
         warning(this.out, "forwards-to-admin", 0, null);
       }
       // When the target of the rule is redirected again
-      @Nullable Chains links = this.chains;
+      Chains links = this.chains;
       int next = links != null ? links.next(index) : Chains.NONE;
       if (links != null && next != Chains.NONE) {
         warning(this.out, links.loops(index) ? "redirect-loop" : "redirect-chain", this.positions[next], null);

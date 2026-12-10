@@ -44,7 +44,7 @@ public final class ClearCache implements Generator {
     CacheRequest request = CacheRequest.of(req);
     if (request.isEmpty()) return clearAll(out);
     Lookup<CacheAdminCache> found = request.lookup(CacheCapability.CLEAR);
-    @Nullable CacheProblem problem = found.problem();
+    CacheProblem problem = found.problem();
     if (problem != null) return request.problem(problem, out);
     CacheAdminCache cache = found.requireValue();
     try {

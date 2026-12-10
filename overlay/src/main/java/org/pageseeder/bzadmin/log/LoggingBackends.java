@@ -69,7 +69,7 @@ public final class LoggingBackends {
    * again.
    */
   public static synchronized void stop() {
-    @Nullable LoggingBackend backend = current;
+    LoggingBackend backend = current;
     current = null;
     if (backend != null) backend.stop();
   }
@@ -101,7 +101,7 @@ public final class LoggingBackends {
    * @return the logging framework, detected and started on first use.
    */
   static LoggingBackend current() {
-    @Nullable LoggingBackend backend = current;
+    LoggingBackend backend = current;
     if (backend != null) return backend;
     synchronized (LoggingBackends.class) {
       backend = current;

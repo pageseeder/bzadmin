@@ -54,7 +54,7 @@ final class LoggingStartup {
    * @return the startup of these fields.
    */
   static LoggingStartup of(Map<String, Object> fields, @Nullable Instant lastReset) {
-    @Nullable Instant time = time(text(fields, "time"));
+    Instant time = time(text(fields, "time"));
     boolean current = lastReset == null || time == null || !lastReset.isAfter(time);
     return new LoggingStartup(fields, current);
   }

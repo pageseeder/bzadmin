@@ -1,6 +1,5 @@
 package org.pageseeder.bzadmin.cache;
 
-import org.jspecify.annotations.Nullable;
 
 import org.pageseeder.berlioz.content.Generator;
 import org.pageseeder.berlioz.content.Request;
@@ -50,7 +49,7 @@ public final class ListCacheEntries implements Generator {
     int offset = req.parameter("offset").asInt().clamp(0, CacheEntries.MAX_SCAN).defaultValue(0);
     int limit = req.parameter("limit").asInt().clamp(1, CacheEntries.MAX_LIMIT).defaultValue(DEFAULT_LIMIT);
     Lookup<CacheAdminCache> found = request.lookup(CacheCapability.ENTRIES);
-    @Nullable CacheProblem problem = found.problem();
+    CacheProblem problem = found.problem();
     if (problem != null) return request.problem(problem, out);
     CacheAdminCache cache = found.requireValue();
     CacheOutput.Snapshot snapshot;

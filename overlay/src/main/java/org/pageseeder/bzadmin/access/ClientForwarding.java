@@ -140,10 +140,10 @@ public final class ClientForwarding {
    * @return whether the address is one of those listed, as addresses when both parse.
    */
   private static boolean listed(String address, List<String> listed) {
-    @Nullable IpAddress ip = IpAddress.parse(address);
+    IpAddress ip = IpAddress.parse(address);
     for (String item : listed) {
       if (item.equalsIgnoreCase(address)) return true;
-      @Nullable IpAddress other = IpAddress.parse(item);
+      IpAddress other = IpAddress.parse(item);
       if (ip != null && ip.equals(other)) return true;
     }
     return false;
@@ -169,7 +169,7 @@ public final class ClientForwarding {
   }
 
   private static boolean isInternal(String address) {
-    @Nullable IpAddress ip = IpAddress.parse(address);
+    IpAddress ip = IpAddress.parse(address);
     return ip != null && ip.isInternal();
   }
 

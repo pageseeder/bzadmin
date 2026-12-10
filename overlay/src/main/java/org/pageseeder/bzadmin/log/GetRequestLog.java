@@ -141,7 +141,7 @@ public final class GetRequestLog implements Generator {
     }
     int rows = req.parameter("rows").asInt().clamp(1, MAX_ROWS).defaultValue(DEFAULT_ROWS);
     LogFiles logs = LogFiles.fromSettings();
-    @Nullable LogFile file = id != null ? logs.find(id) : logs.findByName(name);
+    LogFile file = id != null ? logs.find(id) : logs.findByName(name);
     if (file == null) return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
     if (!LogReads.acquire()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
     RequestStats stats = new RequestStats(filter, rows, MAX_ROW_CHARS, ZoneId.systemDefault(), dateInName(file.name()));
@@ -171,8 +171,8 @@ public final class GetRequestLog implements Generator {
     out.field("matched", stats.matched());
     // Every time in the zone of the hours, the server's, so that the page reads one clock
     ZoneId zone = stats.zone();
-    @Nullable OffsetDateTime first = stats.first();
-    @Nullable OffsetDateTime last = stats.last();
+    OffsetDateTime first = stats.first();
+    OffsetDateTime last = stats.last();
     if (first != null) out.field("first", time(first, zone));
     if (last != null) out.field("last", time(last, zone));
 
@@ -252,7 +252,7 @@ public final class GetRequestLog implements Generator {
   }
 
   private static void hours(RequestStats stats, ZoneId zone, OutputWriter out) {
-    @Nullable LocalDate day = stats.hoursDay();
+    LocalDate day = stats.hoursDay();
     out.startObject("hours");
     out.field("zone", zone.getId());
     if (day != null) {
