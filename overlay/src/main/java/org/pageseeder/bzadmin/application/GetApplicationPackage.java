@@ -1,7 +1,5 @@
 package org.pageseeder.bzadmin.application;
 
-import java.util.regex.Pattern;
-
 import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.GlobalSettings;
 import org.pageseeder.berlioz.content.Cacheable;
@@ -38,16 +36,13 @@ public final class GetApplicationPackage implements Generator, Cacheable {
   /** The global property naming the host's main package root. */
   static final String PROPERTY = "berlioz.admin.app-package";
 
-  /** A Java package name: identifiers separated by dots. */
-  private static final Pattern PACKAGE = Pattern.compile("\\p{javaJavaIdentifierStart}\\p{javaJavaIdentifierPart}*"
-      + "(\\.\\p{javaJavaIdentifierStart}\\p{javaJavaIdentifierPart}*)*");
-
   @Override
   public @Nullable String getETag(Request req) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return null;
     @Nullable String value = GlobalSettings.get(PROPERTY);
     @Nullable String root = root(value);
-    return root != null ? "root-" + root : isSet(value) ? "invalid" : "none";
+    if (root != null) return "root-" + root;
+    return isSet(value) ? "invalid" : "none";
   }
 
   @Override
@@ -73,7 +68,28 @@ public final class GetApplicationPackage implements Generator, Cacheable {
   static @Nullable String root(@Nullable String value) {
     if (value == null) return null;
     String root = value.trim();
-    return PACKAGE.matcher(root).matches() ? root : null;
+    return isPackageName(root) ? root : null;
+  }
+
+  /**
+   * @param name the name to check
+   * @return {@code true} if the name is Java identifiers separated by dots.
+   */
+  private static boolean isPackageName(String name) {
+    boolean start = true;
+    for (int i = 0; i < name.length(); ) {
+      int cp = name.codePointAt(i);
+      if (cp == '.') {
+        if (start) return false;
+        start = true;
+      } else if (start ? Character.isJavaIdentifierStart(cp) : Character.isJavaIdentifierPart(cp)) {
+        start = false;
+      } else {
+        return false;
+      }
+      i += Character.charCount(cp);
+    }
+    return !start;
   }
 
 }
