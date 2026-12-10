@@ -2,7 +2,7 @@
  * Renders an SVG bar chart of sizes from comma-separated values, one bar per label.
  *
  * <bar-chart values="2048,,4096" labels="2026-12-01,2026-12-02,2026-12-03" counts="2,0,1"
- *            marked="2026-12-03" marked-label="Includes compressed files (size on disk)"></bar-chart>
+ *            marked="2026-12-03" marked-label="Includes archives at their size on disk"></bar-chart>
  *
  * An empty value is a slot without data: it gets a short mark at the baseline and the tooltip
  * "No file", not a zero-height bar, so that the gap is visible. Bars are scaled to the largest
@@ -26,8 +26,8 @@
  * the bottom get the most room.
  *
  * Colours come from classes (`--chart-bar`, `--chart-bar-marked` in the CSS), not `style`, to fit
- * the CSP. The element itself carries `role="img"`, its label and `aria-details` to the table of
- * the same data.
+ * the CSP. The element itself carries `role="img"`, its label and a description of the same data
+ * (`aria-describedby` or `aria-details`).
  */
 
 import { describeMax, describeSlot, describeStack, scaled, slotValues, stackValues, toList } from '../lib/bars.js';

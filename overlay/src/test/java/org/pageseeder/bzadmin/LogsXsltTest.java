@@ -92,53 +92,90 @@ final class LogsXsltTest {
   @Test
   void showsTheSizeOfFilesByDay() throws Exception {
     String html = page("bzadmin-logs", "files", "logs-files", "ok",
-        "<log-files origin='configured'>"
-        + "<log-directory name='app' path='/var/log/app' total='4' truncated='false'>"
+        "<log-files origin='configured' today='2026-12-04'>"
+        + "<log-directory name='app' path='/var/log/app' total='5' truncated='false'>"
         + sized("e1", "app.2026-12-01.0.log", 1000) + sized("e2", "app.2026-12-01.1.log", 500)
-        + sized("e3", "app.log", 300) + "<log-file id='e4' name='app.2026-12-04.0.log.gz' size='200' datetime='2026-12-05T00:00:00Z' compressed='true'/>"
+        + sized("e3", "app.log", 300)
+        + "<log-file id='e4' name='app.2026-12-04.0.log.gz' size='200' reported-size='1200' datetime='2026-12-05T00:00:00Z' compressed='true'/>"
+        + "<log-file id='e6' name='app.2026-12-03.0.log.gz' size='50' datetime='2026-12-04T00:00:00Z' compressed='true'/>"
         + "</log-directory>"
         + "<log-directory name='web' path='/var/log/web' total='1' truncated='false'>" + sized("e5", "web_2026_12_01.log", 2000) + "</log-directory>"
         + "</log-files>");
     String chart = html.substring(html.indexOf("<bar-chart"), html.indexOf("</bar-chart>"));
-    assertTrue(chart.contains("values=\"3500,,,200\""), "Summed across indexed names and directories, empty slots without a file: " + chart);
-    assertTrue(chart.contains("labels=\"2026-12-01,2026-12-02,2026-12-03,2026-12-04\""), chart);
-    assertTrue(chart.contains("counts=\"3,0,0,1\""), chart);
-    assertTrue(chart.contains("marked=\"2026-12-04\""), "Days with archives: " + chart);
-    assertTrue(chart.contains("marked-label=\"Includes compressed files (size on disk)\""), chart);
-    assertTrue(chart.contains("role=\"img\"") && chart.contains("aria-details=\"log-days-table\""), chart);
-    assertTrue(html.contains("<h3 id=\"log-days-title\">Size of files by date in their name</h3>"), html);
-    assertTrue(html.contains("not the amount logged on that day"), html);
+    assertEquals(",".repeat(26) + "3500,,50,1200", attribute(chart, "values"),
+        "Summed across indexed names and directories, archives at their reported size, empty slots without a file");
+    String labels = attribute(chart, "labels");
+    assertEquals(30, labels.split(",").length, "The last 30 days: " + labels);
+    assertTrue(labels.startsWith("2026-11-05,") && labels.endsWith(",2026-12-04"), "To today: " + labels);
+    assertTrue(attribute(chart, "counts").endsWith(",3,0,1,1"), chart);
+    assertEquals("2026-12-03", attribute(chart, "marked"), "Days with archives at their size on disk: " + chart);
+    assertEquals("Includes archives at their size on disk", attribute(chart, "marked-label"), chart);
+    assertTrue(chart.contains("role=\"img\"") && chart.contains("aria-describedby=\"log-days-description\""), chart);
+    assertFalse(html.contains("log-days-table"), "No table: the files are listed under the chart");
+    assertTrue(compact(html).contains("<dl id=\"log-days-description\" class=\"log-days-description\"><div><dt>Range</dt><dd>2026-11-05 to 2026-12-04</dd></div><div><dt>Average</dt><dd>1.6 KB a day</dd></div><div><dt>Largest</dt><dd>3.5 KB on 2026-12-01</dd></div><div><dt>No file</dt><dd>2026-11-05 to 2026-11-30, 2026-12-02</dd></div></dl>"), html);
+    assertTrue(html.contains("<h3 id=\"log-days-title\">Size of files by date in their name <button type=\"button\" class=\"info-button link-button\" "
+        + "popovertarget=\"log-days-about\" aria-label=\"About the size by date\">"), html);
+    String about = html.substring(html.indexOf("<div id=\"log-days-about\" class=\"info-popover\" popover=\"\">"));
+    assertTrue(about.indexOf("not the amount logged on that day") < about.indexOf("</div>"), "The explanation in a popover: " + about);
     assertTrue(html.contains("<section id=\"log-days\" class=\"panel log-days\" aria-labelledby=\"log-days-title\">"), "A panel of its own: " + html);
     assertTrue(html.indexOf("id=\"switch-logs\"") < html.indexOf("log-days-title")
         && html.indexOf("log-days-title") < html.indexOf("<section id=\"log-content\""), "Between the selector and the table of files: " + html);
-    String table = html.substring(html.indexOf("<details id=\"log-days-table\""), html.indexOf("</details>")).replaceAll(">\\s+<", "><");
-    assertTrue(table.contains("<tr><td>2026-12-04</td><td data-sort=\"1\">1</td><td data-sort=\"200\">200 bytes</td><td>Yes</td></tr>"
-        + "<tr><td>2026-12-01</td><td data-sort=\"3\">3</td><td data-sort=\"3500\">3.5 KB</td><td>No</td></tr>"), "Newest first, days with files: " + table);
-    assertTrue(table.contains("The 2 days between 2026-12-01 and 2026-12-04 without a file are not listed."), table);
     assertTrue(html.contains("Without a day in their name: 1 current file, app.log (300 bytes)."), html);
     assertFalse(html.contains("dated before"), html);
   }
 
   @Test
-  void limitsTheSizeByDayTo90Days() throws Exception {
+  void limitsTheSizeByDayTo30Days() throws Exception {
     String html = page("bzadmin-logs", "files", "logs-files", "ok",
-        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='4' truncated='false'>"
-        + sized("f1", "app.2026-12-31.log", 100) + sized("f2", "app.2026-10-03.log", 200)
-        + sized("f3", "app.2026-10-02.log", 400) + sized("f4", "app.2026-01-15.log", 800)
+        "<log-files origin='detected' today='2026-12-31'><log-directory name='logs' path='/var/log' total='4' truncated='false'>"
+        + sized("f1", "app.2026-12-31.log", 100) + sized("f2", "app.2026-12-02.log", 200)
+        + sized("f3", "app.2026-12-01.log", 400) + sized("f4", "app.2026-01-15.log", 800)
         + "</log-directory></log-files>");
     String chart = html.substring(html.indexOf("<bar-chart"), html.indexOf("</bar-chart>"));
-    String labels = chart.substring(chart.indexOf("labels=\"") + 8);
-    labels = labels.substring(0, labels.indexOf('"'));
-    assertEquals(90, labels.split(",").length, labels);
-    assertTrue(labels.startsWith("2026-10-03,") && labels.endsWith(",2026-12-31"), labels);
-    assertTrue(chart.contains("values=\"200,"), chart);
-    assertTrue(html.contains("2 files dated before 2026-10-03, from 2026-01-15: 1.2 KB."), html);
+    String labels = attribute(chart, "labels");
+    assertEquals(30, labels.split(",").length, labels);
+    assertTrue(labels.startsWith("2026-12-02,") && labels.endsWith(",2026-12-31"), labels);
+    assertTrue(attribute(chart, "values").startsWith("200,"), chart);
+    assertTrue(html.contains("2 files dated before 2026-12-02, from 2026-01-15: 1.2 KB."), html);
+  }
+
+  @Test
+  void endsTheSizeByDayOnTheLatestDayWithoutToday() throws Exception {
+    String html = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='1' truncated='false'>"
+        + sized("f1", "app.2026-10-03.log", 100) + "</log-directory></log-files>");
+    String labels = attribute(html.substring(html.indexOf("<bar-chart")), "labels");
+    assertTrue(labels.startsWith("2026-09-04,") && labels.endsWith(",2026-10-03"), labels);
+    assertTrue(compact(html).contains("<dl id=\"log-days-description\" class=\"log-days-description\"><div><dt>Range</dt><dd>2026-09-04 to 2026-10-03</dd></div><div><dt>Average</dt><dd>100 bytes a day</dd></div><div><dt>Largest</dt><dd>100 bytes on 2026-10-03</dd></div><div><dt>No file</dt><dd>2026-09-04 to 2026-10-02</dd></div></dl>"), "Shown for one day: " + html);
+  }
+
+  @Test
+  void describesTheEssentials() throws Exception {
+    StringBuilder files = new StringBuilder();
+    for (int d = 1; d <= 9; d++) {
+      long size = d == 3 ? 10_000 : d == 4 ? 5000 : d == 5 ? 100 : 1000;
+      files.append(sized("u" + d, "app.2026-12-0" + d + ".log", size));
+    }
+    String html = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected' today='2026-12-10'><log-directory name='logs' path='/var/log' total='9' truncated='false'>"
+        + files + "</log-directory></log-files>");
+    assertTrue(compact(html).contains("<dl id=\"log-days-description\" class=\"log-days-description\"><div><dt>Range</dt><dd>2026-11-11 to 2026-12-10</dd></div><div><dt>Average</dt><dd>2.3 KB a day</dd></div><div><dt>Largest</dt><dd>10 KB on 2026-12-03</dd></div><div><dt>No file</dt><dd>2026-11-11 to 2026-11-30, 2026-12-10</dd></div></dl>"), html);
+  }
+
+  @Test
+  void describesAtMostFourRunsOfDaysWithoutAFile() throws Exception {
+    StringBuilder files = new StringBuilder();
+    for (int d = 2; d <= 12; d += 2) files.append(sized("r" + d, String.format("app.2026-12-%02d.log", d), 100));
+    String html = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected' today='2026-12-12'><log-directory name='logs' path='/var/log' total='6' truncated='false'>"
+        + files + "</log-directory></log-files>");
+    assertTrue(compact(html).contains("<dt>No file</dt><dd>2026-11-13 to 2026-12-01, 2026-12-03, 2026-12-05, 2026-12-07, and 2 other days</dd>"), html);
   }
 
   @Test
   void summarizesTheFilesWithoutADay() throws Exception {
     String html = page("bzadmin-logs", "files", "logs-files", "ok",
-        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='8' truncated='true'>"
+        "<log-files origin='detected' today='2026-12-02'><log-directory name='logs' path='/var/log' total='8' truncated='true'>"
         + sized("g1", "app.2026-12-01.log", 100) + sized("g2", "app.2026-12-02.log", 100)
         + sized("g3", "app.log", 1000) + sized("g4", "error.log", 1000)
         + sized("g5", "audit-2026-11.log", 5000) + sized("g6", "audit-2026-10.log", 5000)
@@ -146,23 +183,35 @@ final class LogsXsltTest {
         + sized("g8", "app.2026-02-30.log", 50)
         + "</log-directory></log-files>");
     String chart = html.substring(html.indexOf("<bar-chart"), html.indexOf("</bar-chart>"));
-    assertTrue(chart.contains("values=\"100,100\""), "Only the days in the bars: " + chart);
-    assertTrue(chart.contains("marked=\"\""), chart);
+    assertEquals(",".repeat(28) + "100,100", attribute(chart, "values"), "Only the days in the bars: " + chart);
+    assertEquals("", attribute(chart, "marked"), chart);
     assertTrue(html.contains("Without a day in their name: 2 current files, app.log, error.log (2 KB); 2 monthly files (10 KB); "
         + "1 undated archive (700 bytes on disk); 1 file with another date (50 bytes)."), html);
     assertTrue(html.contains("Not all log files are listed, so only the days of the files listed are shown."), html);
   }
 
   @Test
-  void showsNoSizeByDayWithFewerThanTwoDays() throws Exception {
-    String one = page("bzadmin-logs", "files", "logs-files", "ok",
-        "<log-files origin='detected'><log-directory name='logs' path='/var/log' total='3' truncated='false'>"
-        + sized("h1", "app.2026-12-01.0.log", 100) + sized("h2", "app.2026-12-01.1.log", 100) + sized("h3", "app.log", 100)
+  void showsNoSizeByDayWithoutADailyDate() throws Exception {
+    String monthly = page("bzadmin-logs", "files", "logs-files", "ok",
+        "<log-files origin='detected' today='2026-12-02'><log-directory name='logs' path='/var/log' total='2' truncated='false'>"
+        + sized("h1", "audit-2026-11.log", 100) + sized("h2", "app.log", 100)
         + "</log-directory></log-files>");
-    assertFalse(one.contains("<bar-chart"), one);
-    assertFalse(one.contains("log-days"), one);
+    assertFalse(monthly.contains("<bar-chart"), monthly);
+    assertFalse(monthly.contains("log-days"), monthly);
     String none = page("bzadmin-logs", "files", "logs-files", "ok", FILES);
     assertFalse(none.contains("<bar-chart"), none);
+  }
+
+  /** The HTML without the white space between tags. */
+  private static String compact(String html) {
+    return html.replaceAll(">\\s+<", "><");
+  }
+
+  /** The value of an attribute in the first start tag of an HTML fragment. */
+  private static String attribute(String html, String name) {
+    String start = " " + name + "=\"";
+    int from = html.indexOf(start) + start.length();
+    return html.substring(from, html.indexOf('"', from));
   }
 
   private static String sized(String id, String name, long size) {
@@ -601,7 +650,7 @@ final class LogsXsltTest {
   @Test
   void linksRequestLogsFromTheFilesView() throws Exception {
     String html = page("bzadmin-logs", "files", "logs-files", "ok", REQUEST_FILES);
-    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef\" class=\"request-log-link\">Analyse requests</a>"), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef\" class=\"button small hollow request-log-link\">Analyse requests</a>"), html);
     assertFalse(html.contains("requests.html?id=fedcba9876543210"), "Not app.log: " + html);
     String nav = logsPage("bzadmin-logs", "files", RECENT, REQUEST_FILES);
     assertTrue(nav.contains("<a href=\"/ctx/bzadmin/logs/requests.html\" class=\"choice\">Requests</a>"), nav);

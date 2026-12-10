@@ -423,6 +423,11 @@ public final class LogFiles {
       return this.name;
     }
 
+    /** @return the path of the file. */
+    Path path() {
+      return this.path;
+    }
+
     /** @return the size when it was listed. */
     long size() {
       return this.size;
