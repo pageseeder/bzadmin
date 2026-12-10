@@ -57,6 +57,9 @@ final class AgentGroup {
     this.kind = kind;
   }
 
+  /** The group of the HTTP libraries for Node.js. */
+  private static final String NODE_JS = "Node.js";
+
   /** Robots by a token of their User Agent, the first that matches, ignoring case. */
   private static final String[][] BOTS = {
       {"googlebot", "Googlebot"},
@@ -151,10 +154,10 @@ final class AgentGroup {
       {"java-http-client", "Java"},
       {"java/", "Java"},
       {"jetty/", "Jetty"},
-      {"node-fetch", "Node.js"},
-      {"undici", "Node.js"},
+      {"node-fetch", NODE_JS},
+      {"undici", NODE_JS},
       {"axios/", "Axios"},
-      {"got (", "Node.js"},
+      {"got (", NODE_JS},
       {"guzzlehttp", "PHP Guzzle"},
       {"php/", "PHP"},
       {"libwww-perl", "Perl"},
@@ -181,13 +184,13 @@ final class AgentGroup {
       {Pattern.compile("\\bUCBrowser/(\\d+)"), "UC Browser"},
       {Pattern.compile("\\b(?:Firefox|FxiOS)/(\\d+)"), "Firefox"},
       {Pattern.compile("\\b(?:CriOS|Chrome)/(\\d+)"), "Chrome"},
-      {Pattern.compile("\\bVersion/(\\d+)(?:[.\\d]*)(?: Mobile/\\w+)? Safari/"), "Safari"},
+      {Pattern.compile("\\bVersion/(\\d++)[.\\d]*+(?: Mobile/\\w++)? Safari/"), "Safari"},
       {Pattern.compile("\\bMSIE (\\d+)"), "Internet Explorer"},
       {Pattern.compile("\\bTrident/7\\.0;.*\\brv:(\\d+)"), "Internet Explorer"},
   };
 
   /** A name in the string that says it is a robot, such as {@code SeekportBot}. */
-  private static final Pattern BOT_NAME = Pattern.compile("([A-Za-z][\\w.-]*?(?:bot|spider|crawler))(?![\\w.-])", Pattern.CASE_INSENSITIVE);
+  private static final Pattern BOT_NAME = Pattern.compile("([a-z][\\w.-]*?(?:bot|spider|crawler))(?![\\w.-])", Pattern.CASE_INSENSITIVE);
 
   /** The first product of the string: {@code MyApp/1.2}. */
   private static final Pattern PRODUCT = Pattern.compile("^\\s*([A-Za-z][\\w.+-]*)");
@@ -201,21 +204,39 @@ final class AgentGroup {
     String ua = agent.trim();
     if (ua.isEmpty() || "-".equals(ua)) return NONE;
     String lower = ua.toLowerCase(Locale.ROOT);
-    for (String[] bot : BOTS) {
-      if (lower.contains(bot[0])) return new AgentGroup(bot[1], Kind.BOT);
+    AgentGroup group = known(lower, BOTS, Kind.BOT);
+    if (group == null) group = known(lower, TOOLS, Kind.TOOL);
+    if (group == null) group = robot(ua, lower);
+    if (group == null) group = browser(ua);
+    return group != null ? group : product(ua);
+  }
+
+  /** @return the group of the first token of the list in the lower-case string, or {@code null}. */
+  private static @Nullable AgentGroup known(String lower, String[][] tokens, Kind kind) {
+    for (String[] token : tokens) {
+      if (lower.contains(token[0])) return new AgentGroup(token[1], kind);
     }
-    for (String[] tool : TOOLS) {
-      if (lower.contains(tool[0])) return new AgentGroup(tool[1], Kind.TOOL);
-    }
-    // A robot names itself with a product (SeekportBot/1.0) or with a link to its page (+https://...);
-    // a word ending in "bot" alone, such as a phone model, is not enough
+    return null;
+  }
+
+  /**
+   * A robot names itself with a product, such as {@code SeekportBot/1.0}, or with a link to its page
+   * after a plus sign; a word ending in "bot" alone, such as a phone model, is not enough.
+   *
+   * @return the group of a robot not in the list, or {@code null}.
+   */
+  private static @Nullable AgentGroup robot(String ua, String lower) {
     Matcher bot = BOT_NAME.matcher(ua);
     boolean named = bot.find();
-    boolean link = lower.contains("+http") || lower.contains("compatible;") && named;
+    boolean link = lower.contains("+http") || (named && lower.contains("compatible;"));
     if (named && (link || bot.end() < ua.length() && ua.charAt(bot.end()) == '/')) {
       return new AgentGroup(RequestStats.cut(bot.group(1), NAME_LENGTH), Kind.BOT);
     }
-    if (link) return new AgentGroup("Other bot", Kind.BOT);
+    return link ? new AgentGroup("Other bot", Kind.BOT) : null;
+  }
+
+  /** @return the group of a browser by its name, major version and system, or {@code null}. */
+  private static @Nullable AgentGroup browser(String ua) {
     for (Object[] browser : BROWSERS) {
       Matcher m = ((Pattern) browser[0]).matcher(ua);
       if (m.find()) {
@@ -223,13 +244,16 @@ final class AgentGroup {
         return new AgentGroup(browser[1] + " " + m.group(1) + (system != null ? " on " + system : ""), Kind.BROWSER);
       }
     }
+    return null;
+  }
+
+  /** @return the group of the first product of the string. */
+  private static AgentGroup product(String ua) {
     Matcher m = PRODUCT.matcher(ua);
-    if (m.find()) {
-      String product = m.group(1);
-      if ("mozilla".equalsIgnoreCase(product)) return new AgentGroup("Other browser", Kind.OTHER);
-      return new AgentGroup(RequestStats.cut(product, NAME_LENGTH), Kind.OTHER);
-    }
-    return new AgentGroup("Other", Kind.OTHER);
+    if (!m.find()) return new AgentGroup("Other", Kind.OTHER);
+    String product = m.group(1);
+    if ("mozilla".equalsIgnoreCase(product)) return new AgentGroup("Other browser", Kind.OTHER);
+    return new AgentGroup(RequestStats.cut(product, NAME_LENGTH), Kind.OTHER);
   }
 
   /** @return the operating system of a browser, or {@code null} when not known. */
