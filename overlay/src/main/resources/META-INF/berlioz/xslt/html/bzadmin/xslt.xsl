@@ -182,7 +182,7 @@
         <p><svg-icon name="warning"/> Only the start of this stylesheet is shown.</p>
       </div>
     </xsl:if>
-    <xml-source><pre><code><xsl:value-of select="."/></code></pre></xml-source>
+    <xml-source stylesheet="{@path}" link="{f:to-path('/bzadmin/xslt/source')}"><pre><code><xsl:value-of select="."/></code></pre></xml-source>
   </xsl:for-each>
 </section>
 </xsl:template>

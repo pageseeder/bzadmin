@@ -150,7 +150,8 @@ final class XsltDocXsltTest {
     String html = page("bzadmin-xslt-source", "xslt-source", "org.pageseeder.bzadmin.xslt.GetXsltSource",
         "<xslt-source path='xslt/html/a b.xsl' name='a b.xsl' location='classpath' size='2000000' truncated='true'>"
         + "&lt;script&gt;alert(1)&lt;/script&gt;</xslt-source>");
-    assertTrue(html.contains("<xml-source><pre><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre></xml-source>"), html);
+    assertTrue(html.contains("<xml-source stylesheet=\"xslt/html/a b.xsl\" link=\"/ctx/bzadmin/xslt/source.html\">"
+        + "<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre></xml-source>"), "Imports and includes link to the source view: " + html);
     assertFalse(html.contains("<script>alert"), html);
     assertTrue(html.contains("Only the start of this stylesheet is shown"), html);
     assertTrue(html.indexOf("Stylesheet: a b.xsl") < html.indexOf("<section class=\"panel\">"), html);

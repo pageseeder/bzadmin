@@ -536,6 +536,10 @@ xml-source {
   .xml-value {
     color: var(--code-value);
   }
+  a.xml-value {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .xml-entity {
     color: var(--code-entity);
   }
