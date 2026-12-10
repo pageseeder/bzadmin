@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.GZIPOutputStream;
@@ -162,7 +163,7 @@ final class CompressedLogTailTest {
     // A line cut by the limit is not shown as a whole line
     LogTail cut = read(file, null, 10, 4 * MB, 100, 100_002, 16 * MB);
     assertEquals(Stop.OUTPUT_LIMIT, cut.archive().stopped());
-    assertEquals(List.of("line"), List.copyOf(new java.util.HashSet<>(cut.lines())));
+    assertEquals(Set.of("line"), Set.copyOf(cut.lines()));
     assertEquals(19_991, cut.first());
     // Exactly the limit: read to the end
     LogTail exact = read(file, null, 10, 4 * MB, 100, 1_000_000, 16 * MB);
