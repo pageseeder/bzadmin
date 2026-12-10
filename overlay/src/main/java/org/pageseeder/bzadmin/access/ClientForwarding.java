@@ -68,11 +68,42 @@ public final class ClientForwarding {
    */
   static ClientForwarding of(@Nullable String address, List<String> forwardedFor, List<String> forwarded, boolean marked) {
     String remote = address != null ? address : "";
-    List<String> listed = new ArrayList<>();
-    for (String value : forwardedFor) {
+    @Nullable String header = header(forwardedFor, forwarded);
+    @Nullable Boolean applied = null;
+    if (marked) {
+      applied = Boolean.TRUE;
+    } else if (header != null) {
+      List<String> listed = new ArrayList<>();
+      addForwardedFor(forwardedFor, listed);
+      addForwarded(forwarded, listed);
+      applied = listed(remote, listed);
+    }
+    return new ClientForwarding(remote, header, applied);
+  }
+
+  /**
+   * @return {@code x-forwarded-for} or {@code forwarded}, the first header with values, {@code null} for none.
+   */
+  private static @Nullable String header(List<String> forwardedFor, List<String> forwarded) {
+    if (!forwardedFor.isEmpty()) return "x-forwarded-for";
+    if (!forwarded.isEmpty()) return "forwarded";
+    return null;
+  }
+
+  /**
+   * Adds the addresses that the values of {@code X-Forwarded-For} list.
+   */
+  private static void addForwardedFor(List<String> values, List<String> listed) {
+    for (String value : values) {
       for (String item : value.split(",")) listed.add(item.trim());
     }
-    for (String value : forwarded) {
+  }
+
+  /**
+   * Adds the addresses that the {@code for} parameters of the values of {@code Forwarded} list.
+   */
+  private static void addForwarded(List<String> values, List<String> listed) {
+    for (String value : values) {
       for (String element : value.split(",")) {
         for (String pair : element.split(";")) {
           int equals = pair.indexOf('=');
@@ -82,9 +113,6 @@ public final class ClientForwarding {
         }
       }
     }
-    @Nullable String header = !forwardedFor.isEmpty() ? "x-forwarded-for" : !forwarded.isEmpty() ? "forwarded" : null;
-    @Nullable Boolean applied = marked ? Boolean.TRUE : header != null ? Boolean.valueOf(listed(remote, listed)) : null;
-    return new ClientForwarding(remote, header, applied);
   }
 
   /**
