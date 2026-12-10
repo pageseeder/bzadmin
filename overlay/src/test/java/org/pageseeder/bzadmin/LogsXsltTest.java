@@ -691,8 +691,8 @@ final class LogsXsltTest {
   }
 
   @Test
-  void showsTheCountsAndRequestsOfARequestLog() throws Exception {
-    String html = requests("<parameter name='id'>0123456789abcdef</parameter>", content("logs-requests", "ok", REQUESTS));
+  void showsTheCountsOfARequestLog() throws Exception {
+    String html = requestLog();
     assertTrue(html.contains("<option value=\"0123456789abcdef\" selected>2026_12_09.request.log"), "The file analysed is selected: " + html);
     assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">10</dd><dd class=\"key-metric-detail\">Of 12 lines read</dd>"), html);
     assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Unrecognized lines</dt><dd class=\"key-metric-value\">2</dd>"), "Any line not recognized calls for attention: " + html);
@@ -701,6 +701,11 @@ final class LogsXsltTest {
     assertTrue(html.contains("<dt>Period</dt><dd class=\"key-metric-value\">00:00 – 23:59</dd><dd class=\"key-metric-detail\">2026-12-09</dd>"), html);
     assertTrue(html.contains("<dt>Read</dt><dd class=\"key-metric-value\">73.4 MB</dd><dd class=\"key-metric-detail\">The whole file</dd>"), html);
     assertTrue(html.contains("<span data-n=\"1\">2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</span>"), html);
+  }
+
+  @Test
+  void showsTheStatusesAndHoursOfARequestLog() throws Exception {
+    String html = requestLog();
     // Status: one colour per class, other classes together
     assertTrue(html.contains("<pie-chart values=\"6,0,3,1,0\" labels=\"2xx,3xx,4xx,5xx,Other\" aria-hidden=\"true\">"), html);
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=404\" title=\"Show only the requests with this status\">404</a>"), html);
@@ -712,6 +717,11 @@ final class LogsXsltTest {
     assertTrue(html.contains("scale=\"log\""), html);
     assertTrue(html.contains("id=\"show-hours-linear\" value=\"linear\" checked>"), html);
     assertTrue(html.contains("<p class=\"muted\">2026-12-09 · Australia/Sydney (UTC+11:00)</p>"), html);
+  }
+
+  @Test
+  void showsTheClientsOfARequestLog() throws Exception {
+    String html = requestLog();
     // Ranges and addresses, filters as links; names are not links
     // One Clients panel, addresses shown first, ranges by the switch
     assertEquals(1, html.split("<section class=\"panel request-clients\"", -1).length - 1, html);
@@ -726,6 +736,11 @@ final class LogsXsltTest {
     String proxied = requests("", content("logs-requests", "ok", REQUESTS.replace("<addresses overflow='false'>", "<addresses overflow='false' proxy='127.0.0.1'>")));
     assertTrue(proxied.contains("<p class=\"muted\">Most requests come from <code>127.0.0.1</code>, an internal address."), proxied);
     assertTrue(proxied.contains("<code>requestAttributesEnabled=\"true\"</code> on the <code>AccessLogValve</code>"), proxied);
+  }
+
+  @Test
+  void showsTheUserAgentsOfARequestLog() throws Exception {
+    String html = requestLog();
     // User Agents, escaped; '-' is not a filter; the others after an overflow
     assertTrue(html.contains("agent=Mozilla%2F5.0%20%26%20co\" title=\"Show only these requests\">Mozilla/5.0 &amp; co</a>"), html);
     assertTrue(html.contains("<td class=\"request-value\">- (none)</td>"), html);
@@ -735,6 +750,11 @@ final class LogsXsltTest {
     assertTrue(html.indexOf("class=\"request-agent-groups\"") < html.indexOf("class=\"request-agent-strings\""), html);
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;agent-group=Chrome%20120%20on%20macOS\" title=\"Show only these requests\">Chrome 120 on macOS</a></td>"), html);
     assertTrue(html.contains("title=\"Show only these requests\">Googlebot</a> <span class=\"tag\">bot</span></td>"), html);
+  }
+
+  @Test
+  void showsTheRequestsOfARequestLog() throws Exception {
+    String html = requestLog();
     // Rows, most recent first
     assertTrue(html.indexOf("23:59:58") < html.indexOf("23:59:41"), html);
     assertTrue(html.contains("<td class=\"request-value\"><b>GET</b> /a?b=&lt;c&gt;</td>"), html);
@@ -795,6 +815,11 @@ final class LogsXsltTest {
     assertTrue(busy.contains("Too many log files are being read"), busy);
     String missing = requests("", content("logs-requests", "not-found", "<no-log id='0123456789abcdef'/>"));
     assertTrue(missing.contains("No such log file"), missing);
+  }
+
+  /** The Requests view of the analysis of {@link #REQUESTS}, selected. */
+  private static String requestLog() throws Exception {
+    return requests("<parameter name='id'>0123456789abcdef</parameter>", content("logs-requests", "ok", REQUESTS));
   }
 
   /** The Requests view with the listing and the analysis, and these HTTP parameters. */

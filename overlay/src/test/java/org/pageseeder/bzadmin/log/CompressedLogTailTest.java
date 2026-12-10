@@ -289,7 +289,7 @@ final class CompressedLogTailTest {
   private static LogTail read(Path file, LogCursor before, int lines, long bytes, int length, long maxOutput, long maxInput)
       throws IOException {
     try (SeekableByteChannel channel = Files.newByteChannel(file)) {
-      return LogTail.readCompressed(channel, ID, before, lines, bytes, length, maxOutput, maxInput);
+      return LogTail.readCompressed(channel, ID, before, lines, bytes, length, new LogTail.ArchiveLimits(maxOutput, maxInput));
     }
   }
 

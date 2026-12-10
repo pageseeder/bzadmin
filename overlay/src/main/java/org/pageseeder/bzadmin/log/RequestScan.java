@@ -96,23 +96,17 @@ final class RequestScan {
     byte[] bytes = new byte[BUFFER_SIZE];
     long position = 0;
     boolean end = false;
-    @Nullable Stop stopped = null;
+    Stop stopped = null;
     try (GzipReader gzip = new GzipReader(channel, maxInput)) {
-      while (!end && stopped == null) {
-        if (position >= maxOutput) {
-          // Stopped only if there is more
-          if (gzip.read(new byte[1], 0, 1) < 0) end = true;
-          else stopped = Stop.OUTPUT_LIMIT;
-        } else {
-          int n = gzip.read(bytes, 0, (int) Math.min(BUFFER_SIZE, maxOutput - position));
-          if (n < 0) {
-            end = true;
-          } else {
-            splitter.split(bytes, n);
-            position += n;
-          }
-        }
+      while (position < maxOutput) {
+        int n = gzip.read(bytes, 0, (int) Math.min(BUFFER_SIZE, maxOutput - position));
+        if (n < 0) break;
+        splitter.split(bytes, n);
+        position += n;
       }
+      // Ended before the output limit, or stopped at it only if there is more
+      if (position < maxOutput || gzip.read(new byte[1], 0, 1) < 0) end = true;
+      else stopped = Stop.OUTPUT_LIMIT;
     } catch (Stopped ex) {
       stopped = ex.reason();
     }

@@ -75,11 +75,6 @@ final class LogTail {
   private final @Nullable Archive archive;
 
   private LogTail(Lines kept, long first, boolean truncated, boolean incomplete, boolean reset, LogCursor cursor, long read) {
-    this(kept, first, truncated, incomplete, reset, cursor, read, null);
-  }
-
-  private LogTail(Lines kept, long first, boolean truncated, boolean incomplete, boolean reset, LogCursor cursor, long read,
-      @Nullable Archive archive) {
     this.lines = kept.list();
     this.positions = kept.positions();
     this.first = first;
@@ -89,6 +84,22 @@ final class LogTail {
     this.cursor = cursor;
     this.before = this.positions.length > 0 && this.positions[0] > 0 ? new LogCursor(cursor.identity(), this.positions[0], first) : null;
     this.read = read;
+    this.archive = null;
+  }
+
+  /**
+   * The same lines, as read from a compressed file.
+   */
+  private LogTail(LogTail tail, Archive archive) {
+    this.lines = tail.lines;
+    this.positions = tail.positions;
+    this.first = tail.first;
+    this.truncated = tail.truncated;
+    this.incomplete = tail.incomplete;
+    this.reset = tail.reset;
+    this.cursor = tail.cursor;
+    this.before = tail.before;
+    this.read = tail.read;
     this.archive = archive;
   }
 
@@ -147,48 +158,24 @@ final class LogTail {
    * @param maxLines      The maximum number of lines to keep: the last ones read.
    * @param maxBytes      The maximum number of bytes of the lines kept.
    * @param maxLineLength The maximum number of characters kept for each line; the rest is dropped.
-   * @param maxOutput     The maximum number of uncompressed bytes to read.
-   * @param maxInput      The maximum number of compressed bytes to read.
+   * @param limits        The maximum numbers of uncompressed and compressed bytes to read.
    */
   static LogTail readCompressed(SeekableByteChannel channel, String identity, @Nullable LogCursor before, int maxLines, long maxBytes,
-      int maxLineLength, long maxOutput, long maxInput) throws IOException {
-    boolean reset = before != null && !before.identity().equals(identity);
+      int maxLineLength, ArchiveLimits limits) throws IOException {
+    boolean mismatch = before != null && !before.identity().equals(identity);
     // Where to stop for the lines before a position, or -1 for the end of the archive
-    long target = before != null && !reset ? before.position() : -1;
+    long target = before != null && !mismatch ? before.position() : -1;
     Lines kept = new Lines(maxLines, maxLineLength, maxBytes);
     Splitter splitter = new Splitter(kept, 0, false);
-    byte[] bytes = new byte[BUFFER_SIZE];
-    long position = 0;
-    boolean end = false;
-    @Nullable Stop stopped = null;
-    try (GzipReader gzip = new GzipReader(channel, maxInput)) {
-      while (true) {
-        if (position == target) {
-          if (splitter.end == target) break;
-          // Not the start of a line: as a cursor that does not apply
-          target = -1;
-          reset = true;
-        }
-        if (position >= maxOutput) {
-          // Stopped only if there is more
-          if (gzip.read(new byte[1], 0, 1) < 0) end = true;
-          else stopped = Stop.OUTPUT_LIMIT;
-          break;
-        }
-        long limit = target >= 0 ? Math.min(target, maxOutput) : maxOutput;
-        int n = gzip.read(bytes, 0, (int) Math.min(BUFFER_SIZE, limit - position));
-        if (n < 0) {
-          end = true;
-          break;
-        }
-        splitter.split(bytes, n, position);
-        position += n;
-      }
+    Decompression decompression = new Decompression(splitter, target, limits.maxOutput);
+    try (GzipReader gzip = new GzipReader(channel, limits.maxInput)) {
+      decompression.run(gzip);
     } catch (Stopped ex) {
-      stopped = ex.reason();
+      decompression.stopped = ex.reason();
     }
-    // The archive ends before the position: as a cursor that does not apply
-    if (end && target >= 0) reset = true;
+    long position = decompression.position;
+    @Nullable Stop stopped = decompression.stopped;
+    boolean reset = mismatch || decompression.reset();
     // The last line of an archive is complete, even without a line feed
     splitter.finish(position);
     long first = 1 + kept.total() - kept.size();
@@ -196,8 +183,8 @@ final class LogTail {
     LogCursor cursor = new LogCursor(identity, splitter.end, 1 + complete);
     long reported = stopped == Stop.OUTPUT_LIMIT || stopped == Stop.INPUT_LIMIT ? reportedSize(channel) : -1;
     // At the end, the whole archive was read: its size is known
-    Archive archive = new Archive(stopped, end ? position : -1, reported > position ? reported : -1);
-    return new LogTail(kept, first, kept.total() > kept.size(), false, reset, cursor, position, archive);
+    Archive archive = new Archive(stopped, decompression.end ? position : -1, reported > position ? reported : -1);
+    return new LogTail(new LogTail(kept, first, kept.total() > kept.size(), false, reset, cursor, position), archive);
   }
 
   /**
@@ -344,6 +331,99 @@ final class LogTail {
    */
   @Nullable Archive archive() {
     return this.archive;
+  }
+
+  /**
+   * The bounds of the read of a gzip archive.
+   */
+  static final class ArchiveLimits {
+
+    /** The maximum number of uncompressed bytes to read. */
+    private final long maxOutput;
+
+    /** The maximum number of compressed bytes to read. */
+    private final long maxInput;
+
+    /**
+     * @param maxOutput The maximum number of uncompressed bytes to read.
+     * @param maxInput  The maximum number of compressed bytes to read.
+     */
+    ArchiveLimits(long maxOutput, long maxInput) {
+      this.maxOutput = maxOutput;
+      this.maxInput = maxInput;
+    }
+  }
+
+  /**
+   * Decompresses an archive into a splitter, from its start up to the end, a limit, or the position
+   * to read the lines before.
+   */
+  private static final class Decompression {
+
+    private final Splitter splitter;
+
+    private final long maxOutput;
+
+    /** Where to stop for the lines before a position, or -1 for the end of the archive. */
+    private long target;
+
+    /** The number of uncompressed bytes read. */
+    private long position = 0;
+
+    /** Whether the end of the archive was reached. */
+    private boolean end = false;
+
+    /** Whether the position to stop at is not the start of a line. */
+    private boolean misplaced = false;
+
+    /** Why reading stopped before the end, or {@code null}. */
+    private @Nullable Stop stopped = null;
+
+    Decompression(Splitter splitter, long target, long maxOutput) {
+      this.splitter = splitter;
+      this.target = target;
+      this.maxOutput = maxOutput;
+    }
+
+    void run(GzipReader gzip) throws IOException {
+      byte[] bytes = new byte[BUFFER_SIZE];
+      while (!atTarget()) {
+        if (this.position >= this.maxOutput) {
+          // Stopped only if there is more
+          if (gzip.read(new byte[1], 0, 1) < 0) this.end = true;
+          else this.stopped = Stop.OUTPUT_LIMIT;
+          return;
+        }
+        long limit = this.target >= 0 ? Math.min(this.target, this.maxOutput) : this.maxOutput;
+        int n = gzip.read(bytes, 0, (int) Math.min(BUFFER_SIZE, limit - this.position));
+        if (n < 0) {
+          this.end = true;
+          return;
+        }
+        this.splitter.split(bytes, n, this.position);
+        this.position += n;
+      }
+    }
+
+    /**
+     * @return whether reading reached the position to stop at, at the start of a line.
+     */
+    private boolean atTarget() {
+      if (this.position != this.target) return false;
+      if (this.splitter.end == this.target) return true;
+      // Not the start of a line: as a cursor that does not apply, read to the end
+      this.target = -1;
+      this.misplaced = true;
+      return false;
+    }
+
+    /**
+     * @return whether the position to stop at does not apply: not the start of a line, or after the
+     *   end of the archive.
+     */
+    boolean reset() {
+      return this.misplaced || this.end && this.target >= 0;
+    }
   }
 
   /**

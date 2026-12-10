@@ -130,13 +130,7 @@ public final class GetLogEntries implements Generator {
       String identity = file.identity();
       try (SeekableByteChannel channel = file.open()) {
         size = channel.size();
-        if (file.compressed()) {
-          tail = LogTail.readCompressed(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH, MAX_UNCOMPRESSED, MAX_COMPRESSED);
-        } else {
-          tail = before != null
-              ? LogTail.readBefore(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH)
-              : LogTail.read(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH);
-        }
+        tail = tail(channel, file.compressed(), identity, cursor, before != null, lines);
       }
     } catch (NoSuchFileException ex) {
       // Deleted or replaced by a link since it was listed
@@ -151,6 +145,23 @@ public final class GetLogEntries implements Generator {
     return Response.ok();
   }
 
+  /**
+   * Reads the lines of an open log file: an archive from its start, else the lines before the cursor
+   * or added since.
+   *
+   * @param readBefore Whether the cursor is where to read the lines before.
+   */
+  private static LogTail tail(SeekableByteChannel channel, boolean compressed, String identity, @Nullable LogCursor cursor,
+      boolean readBefore, int lines) throws IOException {
+    if (compressed) {
+      return LogTail.readCompressed(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH,
+          new LogTail.ArchiveLimits(MAX_UNCOMPRESSED, MAX_COMPRESSED));
+    }
+    return readBefore
+        ? LogTail.readBefore(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH)
+        : LogTail.read(channel, identity, cursor, lines, MAX_BYTES, MAX_LINE_LENGTH);
+  }
+
   private static void log(LogFile file, long size, LogTail tail, boolean invalidCursor, OutputWriter out) {
     out.startObject("log");
     out.field("id", file.id());
@@ -161,16 +172,26 @@ public final class GetLogEntries implements Generator {
     out.field("truncated", tail.truncated());
     out.field("reset", tail.reset() || invalidCursor);
     if (archive != null) {
-      out.field("read", tail.bytesRead());
-      if (archive.uncompressedSize() >= 0) out.field("uncompressed-size", archive.uncompressedSize());
-      if (archive.reportedSize() >= 0) out.field("reported-size", archive.reportedSize());
-      GzipReader.@Nullable Stop stopped = archive.stopped();
-      if (stopped != null) out.field("stopped", stopped.toString());
+      archive(tail, archive, out);
     } else {
       out.field("cursor", tail.cursor().toString());
     }
     @Nullable LogCursor before = tail.before();
     if (before != null) out.field("before", before.toString());
+    lines(tail, out);
+    out.endObject();
+  }
+
+  /** The fields of the read of an archive: it has no cursor to continue from. */
+  private static void archive(LogTail tail, Archive archive, OutputWriter out) {
+    out.field("read", tail.bytesRead());
+    if (archive.uncompressedSize() >= 0) out.field("uncompressed-size", archive.uncompressedSize());
+    if (archive.reportedSize() >= 0) out.field("reported-size", archive.reportedSize());
+    GzipReader.@Nullable Stop stopped = archive.stopped();
+    if (stopped != null) out.field("stopped", stopped.toString());
+  }
+
+  private static void lines(LogTail tail, OutputWriter out) {
     out.startArray("lines", ContextOption.JSON_ONLY);
     long n = tail.first();
     int count = tail.lines().size();
@@ -186,7 +207,6 @@ public final class GetLogEntries implements Generator {
       out.endObject();
     }
     out.endArray();
-    out.endObject();
   }
 
   private static Response noLog(@Nullable String id, @Nullable String name, @Nullable String reason, ContentStatus status, OutputWriter out) {

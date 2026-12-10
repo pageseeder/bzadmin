@@ -124,11 +124,9 @@ final class GzipReader implements AutoCloseable {
   int read(byte[] bytes, int offset, int length) throws IOException {
     if (length == 0) return 0;
     while (!this.done) {
-      if (!this.inMember) {
-        if (!startMember()) {
-          this.done = true;
-          break;
-        }
+      if (!this.inMember && !startMember()) {
+        this.done = true;
+        break;
       }
       int n = inflate(bytes, offset, length);
       if (n > 0) return n;
@@ -213,9 +211,9 @@ final class GzipReader implements AutoCloseable {
    * Checks the trailer of a member: its CRC-32 and uncompressed length (modulo 2^32).
    */
   private void endMember() throws IOException {
-    long crc = readInt();
+    long checksum = readInt();
     long length = readInt();
-    if (crc != this.crc.getValue()) throw new Stopped(Stop.INVALID, "Wrong checksum");
+    if (checksum != this.crc.getValue()) throw new Stopped(Stop.INVALID, "Wrong checksum");
     if (length != (this.memberLength & 0xFFFF_FFFFL)) throw new Stopped(Stop.INVALID, "Wrong length");
     this.inMember = false;
   }
