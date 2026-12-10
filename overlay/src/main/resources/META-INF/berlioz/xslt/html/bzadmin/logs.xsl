@@ -402,7 +402,9 @@
 <xsl:template match="log-files" mode="bzadmin-logs-options">
   <!-- The ID of the file to select, if any -->
   <xsl:param name="selected" select="''" as="xs:string"/>
-  <xsl:variable name="files" select="descendant::log-file"/>
+  <!-- Whether to list only the files named as request logs, and the file selected -->
+  <xsl:param name="requests-only" select="false()" as="xs:boolean"/>
+  <xsl:variable name="files" select="descendant::log-file[not($requests-only) or f:request-log-name(@name) or @id = $selected]"/>
   <!-- The directory is shown when the files come from more than one place -->
   <xsl:variable name="prefixed" select="count(log-directory) + (if (log-file) then 1 else 0) gt 1"/>
   <xsl:variable name="grouped" select="some $file in $files satisfies f:log-group($file) != ''"/>
@@ -910,19 +912,36 @@
   <xsl:variable name="parameters" select="$root/header/http-parameters/parameter"/>
   <xsl:variable name="id" select="string((request-log/@id, no-log/@id, $parameters[@name = 'id'])[1])"/>
   <xsl:variable name="rows" select="string(($parameters[@name = 'rows'])[1])"/>
+  <xsl:variable name="request-files" select="$files/descendant::log-file[f:request-log-name(@name)]"/>
+  <!-- Every log file, when asked, when none is named as a request log, or when the file selected is not -->
+  <xsl:variable name="all" select="$parameters[@name = 'all'] = 'true' or empty($request-files)
+                                   or ($id != '' and not($request-files[@id = $id]) and exists($files/descendant::log-file[@id = $id]))"/>
   <div id="request-log-view">
   <section class="panel">
-    <p class="muted">A log file read as a request log, in the extended NCSA format that Jetty writes by default (<code>CustomRequestLog</code>), or the NCSA format: the counts of the requests that match the filters, and the most recent of them. Jetty names its request logs <code>yyyy_mm_dd.request.log</code>: list their directory in the global property <code>berlioz.admin.logs</code>.</p>
     <xsl:choose>
       <xsl:when test="$files/descendant::log-file">
         <form id="request-log-form" class="request-log-form" action="{f:to-path('/bzadmin/logs/requests')}">
           <div class="request-log-file">
-            <label for="request-log-file">Log file</label>
-            <select id="request-log-file" name="id">
-              <xsl:apply-templates select="$files" mode="bzadmin-logs-options">
-                <xsl:with-param name="selected" select="$id"/>
-              </xsl:apply-templates>
-            </select>
+            <div class="request-log-file-label">
+              <label for="request-log-file">Log file</label>
+              <button type="button" class="info-button link-button" popovertarget="request-log-about" aria-label="About request logs"><svg-icon name="info-circle"/></button>
+            </div>
+            <div class="request-log-file-choice">
+              <select id="request-log-file" name="id">
+                <xsl:apply-templates select="$files" mode="bzadmin-logs-options">
+                  <xsl:with-param name="selected" select="$id"/>
+                  <xsl:with-param name="requests-only" select="not($all)"/>
+                </xsl:apply-templates>
+              </select>
+              <label class="request-log-all"><input type="checkbox" id="request-log-all" name="all" value="true">
+                <xsl:if test="$all"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
+                <xsl:if test="empty($request-files)"><xsl:attribute name="disabled">disabled</xsl:attribute></xsl:if>
+              </input> Show all log files</label>
+            </div>
+            <div id="request-log-about" class="info-popover" popover="">
+              <p>A log file read as a request log, in the extended NCSA format that Jetty writes by default (<code>CustomRequestLog</code>), or the NCSA format: the counts of the requests that match the filters, and the most recent of them.</p>
+              <p>Only the files whose name contains <code>request</code> or <code>access</code> are listed, unless all log files are shown. Jetty names its request logs <code>yyyy_mm_dd.request.log</code>: list their directory in the global property <code>berlioz.admin.logs</code>.</p>
+            </div>
           </div>
           <div class="request-log-filters">
             <div>
@@ -941,15 +960,10 @@
               <label for="request-agent-group">User Agent group</label>
               <input type="text" id="request-agent-group" name="agent-group" maxlength="256" placeholder="Chrome 120 on macOS" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent-group'][1]}"/>
             </div>
-            <div>
-              <label for="request-rows">Requests shown</label>
-              <select id="request-rows" name="rows">
-                <xsl:for-each select="('1000', '5000', '10000')">
-                  <option value="{.}"><xsl:if test=". = $rows"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if><xsl:value-of select="f:count(.)"/></option>
-                </xsl:for-each>
-              </select>
-            </div>
             <div class="request-log-submit">
+              <!-- The number of requests shown is kept from the address: 1000 unless given -->
+              <xsl:if test="$rows = ('5000', '10000')"><input type="hidden" name="rows" value="{$rows}"/></xsl:if>
+              <a id="request-log-clear" class="button hollow" href="{f:to-path('/bzadmin/logs/requests')}{if ($id != '') then concat('?id=', encode-for-uri($id)) else ''}">Clear<span class="visually-hidden"> filters</span></a>
               <button type="submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
             </div>
           </div>
@@ -1046,7 +1060,7 @@
     </xsl:if>
     <xsl:choose>
       <xsl:when test="@matched = '0'">
-        <p class="callout">No request matches the filters.</p>
+        <p class="info callout">No request matches the filters.</p>
       </xsl:when>
       <xsl:otherwise>
         <div class="request-counts">
@@ -1115,7 +1129,7 @@
     </div>
   </xsl:if>
   <xsl:if test="@recognized = '0'">
-    <p class="callout"><xsl:value-of select="if (@lines = '0') then 'The file has no complete line.' else 'No line of this file is a request in the extended NCSA or NCSA format.'"/></p>
+    <p class="warning callout"><xsl:value-of select="if (@lines = '0') then 'The file has no complete line.' else 'No line of this file is a request in the extended NCSA or NCSA format.'"/></p>
   </xsl:if>
   <xsl:if test="unrecognized-line">
     <details class="request-unrecognized">

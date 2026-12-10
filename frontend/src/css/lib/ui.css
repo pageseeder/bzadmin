@@ -110,6 +110,11 @@
     background: var(--warning-subtle);
     border-color: var(--warning-text);
   }
+
+  &.info {
+    background: var(--surface-accent-subtle);
+    border-color: var(--accent);
+  }
 }
 
 /* Input group — flexbox container for label + field + button combos */

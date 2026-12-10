@@ -330,6 +330,31 @@ if (page) {
     showRequests(`${form.action}?${params}`, form.querySelector('[type=submit]'));
   });
 
+  // When showing every log file or only the request logs: the selector is reloaded, without analysing
+  on(page, 'change', '#request-log-all', async (event, checkbox) => {
+    const form = checkbox.form;
+    const select = form.querySelector('#request-log-file');
+    const selected = select.value;
+    const url = checkbox.checked ? `${form.action}?all=true` : form.action;
+    if (
+      await reloadFragment(url, '#request-log-file', select, {
+        anchor: checkbox.closest('label'),
+        error: 'Unable to list the log files'
+      })
+    ) {
+      if ([...select.options].some((option) => option.value === selected)) select.value = selected;
+    }
+  });
+
+  // When clearing the filters: the same file is analysed again without them
+  on(page, 'click', '#request-log-clear', (event, link) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    const form = link.closest('form');
+    for (const input of form.querySelectorAll('.request-log-filters input[type=text]')) input.value = '';
+    form.requestSubmit();
+  });
+
   // When adding a filter from a value of the counts, or removing the filters
   on(page, 'click', '#request-log a[href*="/logs/requests"]', (event, link) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;

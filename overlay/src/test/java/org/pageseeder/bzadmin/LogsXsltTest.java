@@ -616,6 +616,24 @@ final class LogsXsltTest {
     assertTrue(html.contains("<input type=\"text\" id=\"request-ip\" name=\"ip\""), html);
     assertTrue(html.contains("<section id=\"request-log\"></section>"), html);
     assertFalse(html.contains("switch-logs"), "Not the Files view: " + html);
+    assertTrue(html.contains("popovertarget=\"request-log-about\""), "The explanation is in a popover: " + html);
+    assertFalse(html.contains("id=\"request-rows\""), "No selector for the number of requests: " + html);
+    assertTrue(html.contains("<a id=\"request-log-clear\" class=\"button hollow\" href=\"/ctx/bzadmin/logs/requests.html\">Clear"), html);
+  }
+
+  @Test
+  void listsOnlyTheRequestLogsUnlessAsked() throws Exception {
+    String html = requests("", content("logs-requests", "ok", "<no-log reason='no-file'/>"));
+    assertFalse(html.contains("<option value=\"fedcba9876543210\""), "Not app.log: " + html);
+    assertTrue(html.contains("<input type=\"checkbox\" id=\"request-log-all\" name=\"all\" value=\"true\"> Show all log files"), html);
+    String all = requests("<parameter name='all'>true</parameter>", content("logs-requests", "ok", "<no-log reason='no-file'/>"));
+    assertTrue(all.contains("<option value=\"fedcba9876543210\">app.log (2 KB)</option>"), all);
+    assertTrue(all.contains("id=\"request-log-all\" name=\"all\" value=\"true\" checked>"), all);
+    // A file that is not named as a request log is listed with the others when selected
+    String other = requests("<parameter name='id'>fedcba9876543210</parameter>", content("logs-requests", "ok", "<no-log reason='no-file'/>"));
+    assertTrue(other.contains("<option value=\"fedcba9876543210\" selected>app.log"), other);
+    assertTrue(other.contains("id=\"request-log-all\" name=\"all\" value=\"true\" checked>"), other);
+    assertTrue(other.contains("href=\"/ctx/bzadmin/logs/requests.html?id=fedcba9876543210\">Clear"), other);
   }
 
   @Test
@@ -685,9 +703,9 @@ final class LogsXsltTest {
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;rows=5000\">Show every request</a>"), html);
     assertTrue(html.contains("<dd class=\"key-metric-detail\">Match, of 10 read</dd>"), html);
     assertTrue(html.contains("value=\"4xx\""), "The form keeps the filters: " + html);
-    assertTrue(html.contains("<option value=\"5000\" selected>5,000</option>"), html);
+    assertTrue(html.contains("<input type=\"hidden\" name=\"rows\" value=\"5000\">"), "The form keeps the number of requests: " + html);
     String none = requests("", content("logs-requests", "ok", filtered.replace("matched='4'", "matched='0'")));
-    assertTrue(none.contains("No request matches the filters."), none);
+    assertTrue(none.contains("<p class=\"info callout\">No request matches the filters.</p>"), none);
     assertFalse(none.contains("pie-chart"), none);
   }
 
