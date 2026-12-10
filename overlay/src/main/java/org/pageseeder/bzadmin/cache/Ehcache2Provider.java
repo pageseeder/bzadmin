@@ -68,7 +68,7 @@ final class Ehcache2Provider implements CacheAdminProvider {
         .collect(Collectors.toList());
   }
 
-  private static @Nullable String version() {
+  private static String version() {
     try {
       String version = new ProductInfo().getVersion();
       return version != null ? version : "2";

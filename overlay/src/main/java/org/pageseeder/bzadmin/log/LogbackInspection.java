@@ -200,7 +200,7 @@ final class LogbackInspection {
       this.unlisted.put(appender, writes(appender));
       return null;
     }
-    @Nullable String file = appender instanceof FileAppender ? ((FileAppender<ILoggingEvent>) appender).getFile() : null;
+    String file = appender instanceof FileAppender ? ((FileAppender<ILoggingEvent>) appender).getFile() : null;
     LoggingConfiguration.Appender recorded = new LoggingConfiguration.Appender("a" + (this.order.size() + 1),
         appender.getName(), appender.getClass().getName(), appender.isStarted(), writes(appender),
         appender == this.capture).at(file, holder != null ? holder.id : null);
@@ -289,13 +289,13 @@ final class LogbackInspection {
 
   private static LoggingConfiguration.Status status(Status status) {
     List<LoggingConfiguration.Cause> causes = new ArrayList<>();
-    for (@Nullable Throwable t = status.getThrowable(); t != null && causes.size() < LoggingConfiguration.MAX_CAUSES; t = t.getCause()) {
-      @Nullable String message = t.getMessage();
+    for (Throwable t = status.getThrowable(); t != null && causes.size() < LoggingConfiguration.MAX_CAUSES; t = t.getCause()) {
+      String message = t.getMessage();
       causes.add(new LoggingConfiguration.Cause(t.getClass().getName(), message != null ? safe(message) : null));
       if (t.getCause() == t) break;
     }
-    @Nullable Object origin = status.getOrigin();
-    @Nullable String message = status.getMessage();
+    Object origin = status.getOrigin();
+    String message = status.getMessage();
     return new LoggingConfiguration.Status(status.getLevel() == Status.ERROR ? "ERROR" : "WARN", status.getTimestamp(),
         origin != null ? origin.getClass().getName() : null, safe(message != null ? message : ""), causes);
   }

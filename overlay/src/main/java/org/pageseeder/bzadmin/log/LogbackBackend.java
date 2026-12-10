@@ -158,10 +158,10 @@ final class LogbackBackend implements LoggingBackend {
     for (Iterator<Appender<ILoggingEvent>> i = attachable.iteratorForAppenders(); i.hasNext();) {
       Appender<ILoggingEvent> appender = i.next();
       if (appender instanceof FileAppender) {
-        @Nullable String file = ((FileAppender<ILoggingEvent>) appender).getFile();
+        String file = ((FileAppender<ILoggingEvent>) appender).getFile();
         if (file == null) continue;
         try {
-          @Nullable Path directory = Path.of(file).toAbsolutePath().getParent();
+          Path directory = Path.of(file).toAbsolutePath().getParent();
           if (directory != null) directories.add(directory);
         } catch (InvalidPathException ex) {
           // Not a path on this file system
@@ -194,7 +194,7 @@ final class LogbackBackend implements LoggingBackend {
    */
   static RecentEvent event(ILoggingEvent event, EventLevel level) {
     RecentEvent.Budget budget = new RecentEvent.Budget(RecentEvent.MAX_TEXT);
-    @Nullable String message = budget.take(event.getFormattedMessage());
+    String message = budget.take(event.getFormattedMessage());
     RecentEvent.@Nullable Trace trace = trace(event.getThrowableProxy(), budget, 0);
     return new RecentEvent(event.getTimeStamp(), level, event.getLoggerName(), event.getThreadName(), message, trace, budget.truncated());
   }
@@ -206,7 +206,7 @@ final class LogbackBackend implements LoggingBackend {
       return null;
     }
     String className = budget.takeNonNull(proxy.getClassName());
-    @Nullable String message = budget.take(proxy.getMessage());
+    String message = budget.take(proxy.getMessage());
     StackTraceElementProxy @Nullable [] elements = proxy.getStackTraceElementProxyArray();
     if (elements == null) elements = new StackTraceElementProxy[0];
     int length = elements.length;

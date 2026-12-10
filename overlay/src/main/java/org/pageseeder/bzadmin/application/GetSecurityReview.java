@@ -146,7 +146,7 @@ public final class GetSecurityReview implements Generator {
       SessionCookieConfig cookie = context.getSessionCookieConfig();
       boolean secure = cookie.isSecure();
       boolean httpOnly = cookie.isHttpOnly();
-      @Nullable String name = cookie.getName();
+      String name = cookie.getName();
       checks.add(SecurityChecks.sessionCookieSecure(secure));
       checks.add(SecurityChecks.sessionCookieHttpOnly(httpOnly));
       checks.add(SecurityChecks.sessionCookiePrefix(name));

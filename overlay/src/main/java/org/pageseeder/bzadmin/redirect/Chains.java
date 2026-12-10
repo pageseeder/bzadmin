@@ -66,7 +66,7 @@ final class Chains {
     int[] next = new int[size];
     Arrays.fill(next, NONE);
     for (int i = 0; i < size && i < to.size(); i++) {
-      @Nullable String path = fixedPath(to.get(i));
+      String path = fixedPath(to.get(i));
       if (path == null || !covers(contextPath, urlPatterns, path)) continue;
       for (int j = 0; j < size; j++) {
         URIPattern pattern = patterns.get(j);

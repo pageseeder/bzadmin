@@ -93,7 +93,7 @@ final class LoggingStartup {
       return issues;
     }
     for (Map<String, Object> candidate : objects(this.fields, CANDIDATES)) {
-      @Nullable String outcome = text(candidate, "outcome");
+      String outcome = text(candidate, "outcome");
       if ("failed".equals(outcome)) {
         issues.add(new Issue("startup-file-failed", Severity.WARNING).withFile(text(candidate, "location"), text(candidate, "path")));
       } else if ("loaded-with-errors".equals(outcome) && flag(candidate, "in-use")) {

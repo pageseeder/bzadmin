@@ -111,17 +111,17 @@ public final class GetLogEntries implements Generator {
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
     int lines = req.parameter("lines").asInt().clamp(1, MAX_LINES).defaultValue(DEFAULT_LINES);
-    @Nullable String id = req.getParameter("id");
-    @Nullable String name = id == null ? req.getParameter("name") : null;
+    String id = req.getParameter("id");
+    String name = id == null ? req.getParameter("name") : null;
     // Neither: the usual response of Berlioz for a missing parameter (400)
     if (id == null && name == null) req.parameter("id").asString().required();
-    @Nullable String before = req.getParameter("before");
+    String before = req.getParameter("before");
     LogFiles logs = LogFiles.fromSettings();
-    @Nullable LogFile file = id != null ? logs.find(id) : logs.findByName(name);
+    LogFile file = id != null ? logs.find(id) : logs.findByName(name);
     if (file == null) return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
     // An archive does not change: nothing to continue from
-    @Nullable String given = before != null || file.compressed() ? before : req.getParameter("cursor");
-    @Nullable LogCursor cursor = LogCursor.parse(given);
+    String given = before != null || file.compressed() ? before : req.getParameter("cursor");
+    LogCursor cursor = LogCursor.parse(given);
     if (!LogReads.acquire()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
     LogTail tail;
     long size;
@@ -167,7 +167,7 @@ public final class GetLogEntries implements Generator {
     out.field("id", file.id());
     out.field("name", file.name());
     out.field("size", size);
-    @Nullable Archive archive = tail.archive();
+    Archive archive = tail.archive();
     if (archive != null) out.field("compressed", true);
     out.field("truncated", tail.truncated());
     out.field("reset", tail.reset() || invalidCursor);
@@ -176,7 +176,7 @@ public final class GetLogEntries implements Generator {
     } else {
       out.field("cursor", tail.cursor().toString());
     }
-    @Nullable LogCursor before = tail.before();
+    LogCursor before = tail.before();
     if (before != null) out.field("before", before.toString());
     lines(tail, out);
     out.endObject();
@@ -200,7 +200,7 @@ public final class GetLogEntries implements Generator {
       out.startObject("line");
       out.field("position", tail.positions()[i]);
       if (n > 0) out.field("n", n++);
-      @Nullable String level = level(line);
+      String level = level(line);
       if (level != null) out.field("level", level);
       if (tail.incomplete() && i == count - 1) out.field("incomplete", true);
       out.field("text", line, FieldOption.XML_TEXT);

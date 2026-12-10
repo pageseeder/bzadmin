@@ -144,7 +144,7 @@ public final class GetRedirectFilters implements Generator {
     if (entry.containsKey(EXISTS)) out.field(EXISTS, flag(entry, EXISTS));
     out.optionalField(LOADED, text(entry, LOADED));
     if (flag(entry, "reload-pending")) out.field("reload-pending", true);
-    @Nullable String failure = text(entry, "failure");
+    String failure = text(entry, "failure");
     if (failure != null) out.field("failure", Targets.bound(failure, Targets.MAX_VALUE));
     if (entry.containsKey("rule-count")) out.field(RULES, number(entry, "rule-count", 0));
     long ignored = number(entry, "ignored-count", 0);
@@ -231,8 +231,8 @@ public final class GetRedirectFilters implements Generator {
   private static void ignored(OutputWriter out, Map<String, Object> rule, long position) {
     out.startObject("rule");
     if (position > 0) out.field(POSITION, position);
-    @Nullable String from = text(rule, "from");
-    @Nullable String to = text(rule, "to");
+    String from = text(rule, "from");
+    String to = text(rule, "to");
     if (from != null) out.field("from", Targets.bound(from, Targets.MAX_VALUE));
     if (to != null) out.field("to", Targets.bound(to, Targets.MAX_VALUE));
     out.startArray(WARNINGS, ContextOption.JSON_ONLY);
@@ -242,7 +242,7 @@ public final class GetRedirectFilters implements Generator {
   }
 
   private static String value(Map<String, Object> rule, String name) {
-    @Nullable String value = text(rule, name);
+    String value = text(rule, name);
     return value != null ? value : "";
   }
 

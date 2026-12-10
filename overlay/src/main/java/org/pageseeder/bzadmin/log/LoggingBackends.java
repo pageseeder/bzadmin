@@ -129,10 +129,10 @@ public final class LoggingBackends {
    * does not start the capture.
    */
   static void configure() {
-    @Nullable LoggingBackend backend = current;
-    @Nullable RecentEvents events = backend != null ? backend.recentEvents() : null;
+    LoggingBackend backend = current;
+    RecentEvents events = backend != null ? backend.recentEvents() : null;
     if (events == null) return;
-    @Nullable String value;
+    String value;
     try {
       value = GlobalSettings.get(CAPACITY);
     } catch (IllegalStateException ex) {
@@ -182,7 +182,7 @@ public final class LoggingBackends {
    */
   static LoggingBackend detect(@Nullable ILoggerFactory factory) {
     String name = factory != null ? factory.getClass().getName() : "none";
-    @Nullable String version = factory != null ? version(factory.getClass()) : null;
+    String version = factory != null ? version(factory.getClass()) : null;
     if (factory == null || !isLogback(factory)) return new UnsupportedLoggingBackend(name, version);
     try {
       return LogbackBackend.start(factory);
@@ -197,8 +197,8 @@ public final class LoggingBackends {
    * @return the implementation version in the manifest of its JAR, or {@code null}.
    */
   static @Nullable String version(Class<?> type) {
-    @Nullable Package p = type.getPackage();
-    @Nullable String version = p != null ? p.getImplementationVersion() : null;
+    Package p = type.getPackage();
+    String version = p != null ? p.getImplementationVersion() : null;
     return version == null || version.isBlank() ? null : version;
   }
 

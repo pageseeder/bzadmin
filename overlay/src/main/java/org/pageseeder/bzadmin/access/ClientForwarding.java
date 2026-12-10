@@ -75,8 +75,8 @@ public final class ClientForwarding {
    */
   static ClientForwarding of(@Nullable String address, List<String> forwardedFor, List<String> forwarded, boolean marked) {
     String remote = address != null ? address : "";
-    @Nullable String header = header(forwardedFor, forwarded);
-    @Nullable Boolean applied = null;
+    String header = header(forwardedFor, forwarded);
+    Boolean applied = null;
     if (marked) {
       applied = Boolean.TRUE;
     } else if (header != null) {

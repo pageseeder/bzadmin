@@ -38,10 +38,10 @@ public final class RemoveCacheEntry implements Generator {
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.OPERATE)) return AdminGuard.denied(req, out);
     CacheRequest request = CacheRequest.of(req);
-    @Nullable String text = req.parameter("key").asString().optional();
+    String text = req.parameter("key").asString().optional();
     String type = req.parameter("key-type").asString().defaultValue(CacheKey.Type.STRING.toString());
     Lookup<CacheAdminCache> found = request.lookup(CacheCapability.REMOVE_ENTRY);
-    @Nullable CacheProblem problem = found.problem();
+    CacheProblem problem = found.problem();
     if (problem != null) return request.problem(problem, out);
     CacheAdminCache cache = found.requireValue();
     if (text == null) return request.problem(CacheProblem.INVALID_KEY, out);

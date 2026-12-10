@@ -123,8 +123,8 @@ public final class GetRequestLog implements Generator {
   @Override
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
-    @Nullable String id = req.getParameter("id");
-    @Nullable String name = id == null ? req.getParameter("name") : null;
+    String id = req.getParameter("id");
+    String name = id == null ? req.getParameter("name") : null;
     // No file selected: the page shows the selector only (an analysis starts only when asked)
     if (id == null && name == null) return noLog(null, null, "no-file", ContentStatus.OK, out);
     RequestFilter filter;
@@ -189,7 +189,7 @@ public final class GetRequestLog implements Generator {
     out.endObject();
 
     out.startObject("addresses");
-    @Nullable String proxy = filter.ip() == null ? proxy(stats.addresses) : null;
+    String proxy = filter.ip() == null ? proxy(stats.addresses) : null;
     if (proxy != null) out.field("proxy", proxy);
     counts(stats.addresses, TOP_ADDRESSES, "address", "ip", false, out);
     out.endObject();

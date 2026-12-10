@@ -116,8 +116,8 @@ public final class GetApplicationSummary implements Generator {
   private static void java(OutputWriter out) {
     out.startObject(COMPONENT);
     out.field("name", "java");
-    @Nullable String product = System.getProperty("java.vm.name");
-    @Nullable String vendor = System.getProperty("java.vendor");
+    String product = System.getProperty("java.vm.name");
+    String vendor = System.getProperty("java.vendor");
     if (product != null) out.field(PRODUCT, product);
     if (vendor != null) out.field("vendor", vendor);
     out.field(VERSION, Runtime.version().toString());
@@ -126,7 +126,7 @@ public final class GetApplicationSummary implements Generator {
 
   static void xslt(OutputWriter out) {
     XsltProcessorInfo processor = XsltProcessorInfo.current();
-    @Nullable String factory = processor.factory();
+    String factory = processor.factory();
     if (factory == null) return;
     out.startObject(COMPONENT);
     out.field("name", "xslt");
@@ -143,7 +143,7 @@ public final class GetApplicationSummary implements Generator {
    * available (docs/design/metadata-contract.md): behavior, not security.
    */
   static void container(OutputWriter out, Environment env, @Nullable ServletContext context) {
-    @Nullable String product = env.getServerInfo();
+    String product = env.getServerInfo();
     if (product == null) return;
     out.startObject(COMPONENT);
     out.field("name", "container");
@@ -218,7 +218,7 @@ public final class GetApplicationSummary implements Generator {
   }
 
   private static boolean isSet(String property) {
-    @Nullable String value = GlobalSettings.get(property);
+    String value = GlobalSettings.get(property);
     return value != null && !value.trim().isEmpty();
   }
 
@@ -237,11 +237,11 @@ public final class GetApplicationSummary implements Generator {
     }
 
     private static @Nullable String bzadminVersion() {
-      try (@Nullable InputStream in = GetApplicationSummary.class.getResourceAsStream(VERSION_RESOURCE)) {
+      try (InputStream in = GetApplicationSummary.class.getResourceAsStream(VERSION_RESOURCE)) {
         if (in == null) return null;
         Properties properties = new Properties();
         properties.load(in);
-        @Nullable String version = properties.getProperty(VERSION);
+        String version = properties.getProperty(VERSION);
         // Not replaced when the resources were not processed by the build
         return version == null || version.startsWith("@") ? null : version;
       } catch (IOException ex) {

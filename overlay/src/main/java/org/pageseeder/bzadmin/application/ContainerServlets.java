@@ -111,7 +111,7 @@ final class ContainerServlets {
   static Jsp jsp(ServletContext context) {
     Jsp found = new Jsp("none", false);
     for (ServletRegistration servlet : context.getServletRegistrations().values()) {
-      @Nullable String type = servlet.getClassName();
+      String type = servlet.getClassName();
       Collection<String> patterns = mappings(servlet);
       if (!isJsp(servlet.getName(), type, patterns)) continue;
       if (isNoJsp(type)) {
@@ -133,18 +133,18 @@ final class ContainerServlets {
   static DefaultServlet defaultServlet(ServletContext context) {
     for (ServletRegistration servlet : context.getServletRegistrations().values()) {
       if (!mappings(servlet).contains("/")) continue;
-      @Nullable String type = servlet.getClassName();
+      String type = servlet.getClassName();
       if (JETTY_DEFAULT.equals(type) || JETTY_EE8_DEFAULT.equals(type)) {
         boolean allowed = jettyBoolean(jetty(context, servlet, "dirAllowed"), true);
-        @Nullable String welcome = jetty(context, servlet, "welcomeServlets");
+        String welcome = jetty(context, servlet, "welcomeServlets");
         String welcomeServlets = "exact".equals(welcome) ? "exact" : Boolean.toString(jettyBoolean(welcome, false));
         boolean redirect = jettyBoolean(jetty(context, servlet, "redirectWelcome"), false);
         // Jetty's default servlet does not handle PUT or DELETE
         return new DefaultServlet(JETTY, allowed, false, welcomeServlets, redirect);
       }
       if (TOMCAT_DEFAULT.equals(type)) {
-        @Nullable String listings = servlet.getInitParameter("listings");
-        @Nullable String readonly = servlet.getInitParameter("readonly");
+        String listings = servlet.getInitParameter("listings");
+        String readonly = servlet.getInitParameter("readonly");
         return new DefaultServlet(TOMCAT, Boolean.parseBoolean(listings), readonly != null && !Boolean.parseBoolean(readonly),
             null, null);
       }
@@ -193,7 +193,7 @@ final class ContainerServlets {
    * @return a parameter of Jetty's default servlet as Jetty reads it: the context parameter first.
    */
   private static @Nullable String jetty(ServletContext context, ServletRegistration servlet, String name) {
-    @Nullable String value = context.getInitParameter(JETTY_CONTEXT_PREFIX + name);
+    String value = context.getInitParameter(JETTY_CONTEXT_PREFIX + name);
     return value != null ? value : servlet.getInitParameter(name);
   }
 

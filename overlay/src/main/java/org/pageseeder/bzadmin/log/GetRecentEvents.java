@@ -64,10 +64,10 @@ public final class GetRecentEvents implements Generator {
     RecentEvents.Snapshot snapshot = events.snapshot();
     out.startObject("recent-logs");
     out.field("backend", backend.name());
-    @Nullable String version = backend.version();
+    String version = backend.version();
     if (version != null) out.field("version", version);
     out.field("threshold", events.threshold().toString());
-    @Nullable EventLevel root = backend.rootLevel();
+    EventLevel root = backend.rootLevel();
     if (root != null) out.field("root-level", root.toString());
     out.field("capacity", events.capacity());
     out.field("captured", snapshot.captured());
@@ -75,13 +75,13 @@ public final class GetRecentEvents implements Generator {
     for (RecentEvent event : snapshot.events()) {
       out.startObject("event");
       out.field("level", event.level().toString());
-      @Nullable String logger = event.logger();
+      String logger = event.logger();
       if (logger != null) out.field("logger", logger);
-      @Nullable String thread = event.thread();
+      String thread = event.thread();
       if (thread != null) out.field("thread", thread);
       out.field("timestamp", event.timestamp());
       out.field("datetime", Instant.ofEpochMilli(event.timestamp()).toString());
-      @Nullable String message = event.message();
+      String message = event.message();
       if (message != null) out.field("message", message);
       if (event.truncated()) out.field("truncated", true);
       RecentEvent.@Nullable Trace throwable = event.throwable();
@@ -98,7 +98,7 @@ public final class GetRecentEvents implements Generator {
   static void noRecentLogs(LoggingBackend backend, OutputWriter out) {
     out.startObject("no-recent-logs");
     out.field("backend", backend.name());
-    @Nullable String version = backend.version();
+    String version = backend.version();
     if (version != null) out.field("version", version);
     out.endObject();
   }
@@ -106,7 +106,7 @@ public final class GetRecentEvents implements Generator {
   private static void toOutput(RecentEvent.Trace trace, String name, OutputWriter out) {
     out.startObject(name);
     out.field("class", trace.className());
-    @Nullable String message = trace.message();
+    String message = trace.message();
     if (message != null) out.field("message", message);
     if (trace.omitted() > 0) out.field("omitted", trace.omitted());
     out.field("step", trace.steps(), FieldOption.XML_ELEMENT);

@@ -43,7 +43,7 @@ final class AccessCeilingTest {
       Path config = host.webInf().resolve("config/" + example.config());
       String original = Files.readString(config);
       String operator = example.operators().get(0);
-      @Nullable String viewer = example.viewers().isEmpty() ? null : example.viewers().get(0);
+      String viewer = example.viewers().isEmpty() ? null : example.viewers().get(0);
 
       // Not set: operate, the default
       Document summary = summary(host.as(operator));
