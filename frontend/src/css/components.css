@@ -67,10 +67,6 @@
   tfoot tr:first-child :is(th, td) {
     border-top: 1px solid var(--table-border);
   }
-
-  .sort-button svg-icon {
-    color: var(--accent);
-  }
 }
 
 .summary-table th {
@@ -121,9 +117,6 @@
     background: var(--darker-primary);
     color: var(--text-on-color);
     border: 0 none;
-    .sort-button svg-icon {
-      color: var(--lighter-primary);
-    }
   }
 }
 
@@ -234,8 +227,11 @@ meter {
   }
 }
 
-/* Input groups: square inside, rounded at both ends */
+/* Input groups: a field between labels and buttons, square inside, rounded at both ends */
 .input-group {
+  display: flex;
+  align-items: stretch;
+
   & > * {
     border-radius: 0;
   }
@@ -249,10 +245,29 @@ meter {
   }
 }
 
+.input-group-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 1px solid var(--border);
+  padding: var(--space-3);
+}
+
 .input-group-label {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
   border: 1px solid var(--border-subtle);
   background: var(--field-label-background);
   color: var(--text-strong);
+}
+
+.input-group-button {
+  display: flex;
+  align-items: stretch;
+  > * {
+    border-radius: 0;
+  }
 }
 
 /* Dialogs (see the bzadmin-dialog template): a fixed header and footer around a body that scrolls */
@@ -370,12 +385,6 @@ sortable-table {
     padding-right: var(--space-1);
   }
 
-  th[aria-sort] {
-    svg-icon {
-      color: var(--accent);
-    }
-  }
-
   .sort-button {
     display: flex;
     align-items: center;
@@ -388,15 +397,16 @@ sortable-table {
 
     svg-icon {
       flex: none;
-      color: var(--light-primary);
-    }
-    &:hover svg-icon,
-    &:focus-visible svg-icon {
       color: var(--accent);
     }
     &:focus-visible {
       outline-offset: 1px;
     }
+  }
+
+  /* On the dark heading of a panel table */
+  .is-panel thead .sort-button svg-icon {
+    color: var(--lighter-primary);
   }
 }
 

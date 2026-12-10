@@ -18,11 +18,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
-    label,
-    select,
-    button {
-      margin: 0;
-    }
     select {
       width: auto;
       max-width: 100%;
@@ -99,7 +94,6 @@
 
   .libraries-table {
     td {
-      text-align: left;
       vertical-align: top;
     }
 
@@ -190,11 +184,6 @@
   /* The environment hint, when it needs action: a short note above the panel */
   .security-environment {
     padding: var(--space-3) var(--space-4);
-
-    &:not(.alert, .warning) {
-      background: var(--surface-accent-subtle);
-      border-color: var(--accent);
-    }
 
     p {
       margin: 0;

@@ -984,7 +984,7 @@
       </div>
     </xsl:when>
     <xsl:when test="not(@environment)">
-      <div class="callout security-environment">
+      <div class="info callout security-environment">
         <p>No environment hint: development-only settings are marked Verify. Set <code>berlioz.admin.environment</code> to <code>production</code> or <code>development</code>.</p>
       </div>
     </xsl:when>

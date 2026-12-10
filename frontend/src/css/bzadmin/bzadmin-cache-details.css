@@ -22,19 +22,11 @@
     p {
       margin-bottom: 0;
     }
-    .button {
-      margin: 0;
-    }
   }
 
   /* Viewing keys on the left, clearing on the right */
-  .cache-actions {
-    .button {
-      margin: 0;
-    }
-    .clear-cache {
-      margin-left: auto;
-    }
+  .cache-actions .clear-cache {
+    margin-left: auto;
   }
 
   .cache-pages {
@@ -63,7 +55,6 @@
       display: flex;
       align-items: center;
       gap: var(--space-3);
-      margin: 0;
     }
     /* The key takes the room left by the type and the button */
     label:has(input) {
@@ -77,10 +68,6 @@
       width: auto;
       height: auto;
       border-radius: var(--radius-sm);
-      margin: 0;
-    }
-    .button {
-      margin: 0;
     }
   }
 

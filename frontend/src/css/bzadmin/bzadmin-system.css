@@ -97,9 +97,6 @@
 
 /* Files */
 .folders-table {
-  .name {
-    text-align: left;
-  }
   .size,
   .count {
     text-align: right;
@@ -158,10 +155,6 @@ label.hide-idle {
   margin-bottom: 0;
   font-size: 90%;
 
-  .number {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
   td .tag {
     margin-block: 0.1rem;
   }
@@ -193,8 +186,6 @@ label.hide-idle {
     font-weight: bold;
   }
   .number {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   .thread-activity code {

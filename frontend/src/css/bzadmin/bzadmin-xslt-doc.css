@@ -56,14 +56,8 @@
 
 .xsltdoc {
   overflow-wrap: anywhere;
-  table {
-    td:not(.number),
-    th:not(.number) {
-      text-align: left;
-    }
-    td .description {
-      margin-left: 40px;
-    }
+  td .description {
+    margin-left: 40px;
   }
 
   .imports,

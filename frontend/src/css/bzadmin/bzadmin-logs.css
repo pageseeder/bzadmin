@@ -12,11 +12,6 @@
       align-items: center;
       gap: var(--space-3);
       margin-inline-start: auto;
-      label,
-      select,
-      button {
-        margin: 0;
-      }
       select {
         width: auto;
       }
@@ -27,11 +22,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
-    label {
-      margin: 0;
-    }
     input {
-      margin: 0;
       width: 18rem;
       max-width: 100%;
     }
@@ -88,7 +79,6 @@
     }
     .request-log-link {
       flex-shrink: 0;
-      margin: 0;
     }
     th.size {
       width: 100px;
@@ -233,10 +223,6 @@
       display: block;
       margin: 0 0 var(--space-1);
     }
-    input,
-    select {
-      margin: 0;
-    }
   }
   /* The file, with its information button, and the switch to every log file */
   .request-log-file-label {
@@ -282,9 +268,6 @@
       display: flex;
       gap: var(--space-2);
       flex: 0 0 auto;
-      .button {
-        margin: 0;
-      }
     }
   }
   .request-filters {
@@ -485,9 +468,6 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    input {
-      margin: 0;
-    }
   }
   .request-rows:not(:has(#show-request-details:checked)) .request-detail {
     display: none;
