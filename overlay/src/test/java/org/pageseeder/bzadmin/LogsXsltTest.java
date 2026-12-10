@@ -574,7 +574,9 @@ final class LogsXsltTest {
     assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Appenders writing</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">Of 2, 1 not started</dd>"), html);
     assertTrue(html.contains("<dt>Root level</dt><dd class=\"key-metric-value\">INFO</dd><dd class=\"key-metric-detail\">1 other logger configured</dd>"), html);
     assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Status errors</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">0 warnings, since the last reset</dd>"), html);
-    assertTrue(html.contains("Logging has problems: some events may be lost."), html);
+    assertTrue(html.contains("<h3 id=\"logging-status-title\">Status <button type=\"button\" class=\"info-button link-button\" popovertarget=\"logging-status-about\""), html);
+    assertTrue(html.contains("<div class=\"alert callout\"><p><svg-icon name=\"warning\"></svg-icon> <b>Logging has problems: some events may be lost.</b>"), html);
+    assertFalse(html.contains("<span class=\"muted\">logback 1.5.38</span>"), "The implementation only in the key metrics: " + html);
     assertTrue(html.contains("The appender <code>FILE</code> is not started: logback drops its events."), html);
     assertTrue(html.contains("At startup, <code>[webinf]/config/logback-test.xml</code> failed to load, and Berlioz used a later file."), html);
     assertTrue(html.contains("<span class=\"tag warning\">not started</span>"), html);
@@ -625,6 +627,9 @@ final class LogsXsltTest {
     String none = page("bzadmin-logs", "config", "logs-config", "ok",
         "<logging-configuration framework='logback' verdict='writing'><startup initialised='false'/></logging-configuration>");
     assertTrue(none.contains("Berlioz did not configure logging"), none);
+    assertTrue(none.contains("<p class=\"logging-ok\"><svg-icon name=\"ok\"></svg-icon> Logging writes events.</p>"), none);
+    assertFalse(none.contains("logging-issues"), "No issue: " + none);
+    assertFalse(html.contains("logging-status-about"), "No popover without logback: " + html);
   }
 
   private static final String REQUEST_FILES = "<log-files origin='configured'><log-directory name='logs' path='/var/log' total='2' truncated='false'>"

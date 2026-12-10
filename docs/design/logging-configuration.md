@@ -119,6 +119,14 @@ Since 0.14.2. Four key metrics above the verdict, computed in `logs.xsl` from th
 
 Without logback, only Implementation has a value; the others are not available.
 
+### Status
+
+Since 0.14.2. A panel titled Status under the key metrics, which does not repeat the implementation. When logging
+writes events, a green tick and "Logging writes events.", with any `warning` issues in a warning callout. With
+`problems` or `not-writing`, an alert callout with the verdict and the issues, each with its severity. With
+`unsupported` or `unavailable`, the verdict sentence only. With logback, an info popover of the heading explains what
+the status is computed from and what "writes" means.
+
 ### Appenders
 
 Each appender once, by identity: an ID within the response, its name, its class, whether it is started and

@@ -109,21 +109,33 @@
   <section>
     <xsl:apply-templates select="." mode="bzadmin-logs-config-metrics"/>
   </section>
-  <section class="panel logging-verdict">
-    <div class="callout{if (@verdict = ('problems', 'not-writing')) then ' alert' else ''}">
-      <p><svg-icon name="{if (@verdict = 'writing') then 'ok' else if (@verdict = ('problems', 'not-writing')) then 'warning' else 'info-circle'}"/>
-      <xsl:text> </xsl:text><b><xsl:value-of select="f:logging-verdict(@verdict)"/></b>
-      <xsl:if test="@version"><xsl:text> </xsl:text><span class="muted"><xsl:value-of select="@framework"/><xsl:text> </xsl:text><xsl:value-of select="@version"/></span></xsl:if></p>
-      <xsl:if test="@verdict = 'unsupported'"><p>The logging framework of this application is <code><xsl:value-of select="@framework"/></code>.</p></xsl:if>
-      <xsl:if test="issue">
-      <ul class="logging-issues">
-        <xsl:for-each select="issue">
-          <li class="{@severity}"><span class="tag{if (@severity = 'error') then ' warning' else ''}"><xsl:value-of select="@severity"/></span><xsl:text> </xsl:text><xsl:sequence select="f:logging-issue(.)"/></li>
-        </xsl:for-each>
-      </ul>
-      </xsl:if>
+  <!-- The verdict: a tick when logging writes events, a callout with the issues otherwise -->
+  <xsl:variable name="inspected" select="@verdict = ('writing', 'problems', 'not-writing')"/>
+  <section class="panel logging-status" aria-labelledby="logging-status-title">
+    <h3 id="logging-status-title">Status<xsl:if test="$inspected"><xsl:text> </xsl:text><button type="button" class="info-button link-button" popovertarget="logging-status-about" aria-label="About the status"><svg-icon name="info-circle"/></button></xsl:if></h3>
+    <xsl:if test="$inspected">
+    <div id="logging-status-about" class="info-popover" popover="">
+      <p>The status of logback's logger context as it is now: its appenders, its loggers, its status messages since the last reset, and what Berlioz did at startup.</p>
+      <p>"Writes" means that logback will try to write: it does not say that the output is read. An appender that fails on every write without stopping is reported as writing, with its error status messages.</p>
     </div>
-    <p class="muted">"Writes" means that logback will try to write: it does not say that the output is read. An appender that fails on every write without stopping is reported as writing, with its error status messages.</p>
+    </xsl:if>
+    <xsl:choose>
+      <xsl:when test="@verdict = ('problems', 'not-writing')">
+        <div class="alert callout">
+          <p><svg-icon name="warning"/><xsl:text> </xsl:text><b><xsl:value-of select="f:logging-verdict(@verdict)"/></b></p>
+          <xsl:apply-templates select="." mode="bzadmin-logs-config-issues"/>
+        </div>
+      </xsl:when>
+      <xsl:when test="@verdict = 'writing'">
+        <p class="logging-ok"><svg-icon name="ok"/><xsl:text> </xsl:text><xsl:value-of select="f:logging-verdict(@verdict)"/></p>
+        <xsl:if test="issue">
+        <div class="warning callout"><xsl:apply-templates select="." mode="bzadmin-logs-config-issues"/></div>
+        </xsl:if>
+      </xsl:when>
+      <xsl:otherwise>
+        <p class="muted"><svg-icon name="info-circle"/><xsl:text> </xsl:text><xsl:value-of select="f:logging-verdict(@verdict)"/></p>
+      </xsl:otherwise>
+    </xsl:choose>
   </section>
 
   <xsl:if test="appender">
@@ -228,8 +240,19 @@
   </xsl:if>
 </xsl:template>
 
+<!-- The issues of the logging configuration, with their severity -->
+<xsl:template match="logging-configuration" mode="bzadmin-logs-config-issues">
+  <xsl:if test="issue">
+  <ul class="logging-issues">
+    <xsl:for-each select="issue">
+      <li class="{@severity}"><span class="tag{if (@severity = 'error') then ' warning' else ''}"><xsl:value-of select="@severity"/></span><xsl:text> </xsl:text><xsl:sequence select="f:logging-issue(.)"/></li>
+    </xsl:for-each>
+  </ul>
+  </xsl:if>
+</xsl:template>
+
 <!--
-  The key metrics of the Configuration view: the logging implementation and the file that configured
+  The key metrics of the Configuration view:the logging implementation and the file that configured
   it, the appenders that write, the level of the root logger and the status messages of logback.
   Without logback, only the implementation is available.
 -->

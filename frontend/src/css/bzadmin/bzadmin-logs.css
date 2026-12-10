@@ -148,6 +148,16 @@
     color: var(--error-on-fill);
   }
 
+  /* Status of the logging configuration */
+  .logging-status {
+    .logging-ok svg-icon {
+      color: var(--success-text);
+    }
+    .logging-issues {
+      margin-bottom: 0;
+    }
+  }
+
   /* Log levels */
   .debug svg-icon {
     color: var(--accent);
