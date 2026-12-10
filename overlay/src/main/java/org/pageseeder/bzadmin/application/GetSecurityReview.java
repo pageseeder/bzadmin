@@ -95,8 +95,7 @@ public final class GetSecurityReview implements Generator {
   private static void adminMappings(ServletContext context, List<Check> checks) {
     try {
       Set<String> mappings = BerliozMappings.of(context);
-      String berlioz = mappings.contains(BerliozMappings.HTML_EXTENSION) ? "extension"
-          : mappings.contains(BerliozMappings.HTML_PREFIX) ? "prefix" : "none";
+      String berlioz = berliozMapping(mappings);
       boolean declared = InstallationCheck.isFilterDeclared(context);
       List<Check> found = new ArrayList<>();
       found.add(SecurityChecks.berliozMapping(berlioz, !InstallationCheck.servletProblems(context).isEmpty()));
@@ -110,6 +109,15 @@ public final class GetSecurityReview implements Generator {
     } catch (RuntimeException ex) {
       // A container that does not report its registrations: left out
     }
+  }
+
+  /**
+   * How Berlioz is mapped: "extension", "prefix" or "none".
+   */
+  private static String berliozMapping(Set<String> mappings) {
+    if (mappings.contains(BerliozMappings.HTML_EXTENSION)) return "extension";
+    if (mappings.contains(BerliozMappings.HTML_PREFIX)) return "prefix";
+    return "none";
   }
 
   private static void fallbackLogin(Environment env, List<Check> checks) {
