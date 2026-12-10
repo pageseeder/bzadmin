@@ -134,22 +134,31 @@ public final class IpAddress {
    */
   private static byte @Nullable [] ipv4(String s) {
     byte[] bytes = new byte[4];
-    int part = 0;
-    int value = -1;
-    for (int i = 0; i <= s.length(); i++) {
-      char c = i < s.length() ? s.charAt(i) : '.';
-      if (c == '.') {
-        if (value < 0 || part == 4) return null;
-        bytes[part++] = (byte) value;
-        value = -1;
-      } else if (c >= '0' && c <= '9') {
-        value = (value < 0 ? 0 : value * 10) + (c - '0');
-        if (value > 255) return null;
-      } else {
-        return null;
-      }
+    int start = 0;
+    for (int part = 0; part < 4; part++) {
+      int end = s.indexOf('.', start);
+      if (end < 0) end = s.length();
+      int value = octet(s, start, end);
+      if (value < 0) return null;
+      bytes[part] = (byte) value;
+      start = end + 1;
     }
-    return part == 4 ? bytes : null;
+    return start == s.length() + 1 ? bytes : null;
+  }
+
+  /**
+   * @return the decimal value from 0 to 255 between the two indexes, or -1.
+   */
+  private static int octet(String s, int start, int end) {
+    if (end <= start) return -1;
+    int value = 0;
+    for (int i = start; i < end; i++) {
+      char c = s.charAt(i);
+      if (c < '0' || c > '9') return -1;
+      value = value * 10 + (c - '0');
+      if (value > 255) return -1;
+    }
+    return value;
   }
 
   /**
@@ -158,8 +167,8 @@ public final class IpAddress {
   private static byte @Nullable [] ipv6(String s) {
     int gap = s.indexOf("::");
     if (gap >= 0 && s.indexOf("::", gap + 1) >= 0) return null;
-    int[] head = gap < 0 ? groups(s) : gap == 0 ? new int[0] : groups(s.substring(0, gap));
-    int[] tail = gap < 0 ? new int[0] : gap + 2 == s.length() ? new int[0] : groups(s.substring(gap + 2));
+    int[] head = gap < 0 ? groups(s) : optionalGroups(s.substring(0, gap));
+    int[] tail = gap < 0 ? new int[0] : optionalGroups(s.substring(gap + 2));
     if (head == null || tail == null) return null;
     int count = head.length + tail.length;
     if (gap < 0 ? count != 8 : count > 7) return null;
@@ -175,34 +184,60 @@ public final class IpAddress {
   }
 
   /**
+   * @return the groups of a possibly empty side of {@code ::}, or {@code null}.
+   */
+  private static int @Nullable [] optionalGroups(String s) {
+    return s.isEmpty() ? new int[0] : groups(s);
+  }
+
+  /**
    * @return the 16-bit groups separated by colons, the last of which may be an IPv4 address (two
    *   groups), or {@code null}.
    */
   private static int @Nullable [] groups(String s) {
     String[] parts = s.split(":", -1);
-    boolean dotted = parts[parts.length - 1].indexOf('.') >= 0;
+    int last = parts.length - 1;
+    boolean dotted = parts[last].indexOf('.') >= 0;
     int[] groups = new int[parts.length + (dotted ? 1 : 0)];
-    for (int i = 0; i < parts.length; i++) {
-      String part = parts[i];
-      if (dotted && i == parts.length - 1) {
-        byte[] ipv4 = ipv4(part);
-        if (ipv4 == null) return null;
-        groups[i] = (ipv4[0] & 0xFF) << 8 | (ipv4[1] & 0xFF);
-        groups[i + 1] = (ipv4[2] & 0xFF) << 8 | (ipv4[3] & 0xFF);
-      } else {
-        if (part.isEmpty() || part.length() > 4) return null;
-        int value = 0;
-        for (int j = 0; j < part.length(); j++) {
-          char c = part.charAt(j);
-          // ASCII only: Character.digit also accepts other scripts' digits
-          int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
-          if (digit < 0) return null;
-          value = value << 4 | digit;
-        }
-        groups[i] = value;
-      }
+    for (int i = 0; i < last; i++) {
+      groups[i] = hexGroup(parts[i]);
+      if (groups[i] < 0) return null;
+    }
+    if (dotted) {
+      byte[] ipv4 = ipv4(parts[last]);
+      if (ipv4 == null) return null;
+      groups[last] = (ipv4[0] & 0xFF) << 8 | (ipv4[1] & 0xFF);
+      groups[last + 1] = (ipv4[2] & 0xFF) << 8 | (ipv4[3] & 0xFF);
+    } else {
+      groups[last] = hexGroup(parts[last]);
+      if (groups[last] < 0) return null;
     }
     return groups;
+  }
+
+  /**
+   * @return the value of one to four hexadecimal digits, or -1.
+   */
+  private static int hexGroup(String part) {
+    if (part.isEmpty() || part.length() > 4) return -1;
+    int value = 0;
+    for (int i = 0; i < part.length(); i++) {
+      int digit = hexDigit(part.charAt(i));
+      if (digit < 0) return -1;
+      value = value << 4 | digit;
+    }
+    return value;
+  }
+
+  /**
+   * @return the value of an ASCII hexadecimal digit, or -1: Character.digit also accepts other
+   *   scripts' digits.
+   */
+  private static int hexDigit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
   }
 
 }
