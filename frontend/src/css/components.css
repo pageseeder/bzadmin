@@ -629,6 +629,34 @@ bar-chart {
   }
   .bar-chart-marked {
     fill: var(--chart-bar-marked);
+    background: var(--chart-bar-marked);
+  }
+  /* The series of a stacked chart, from the bottom; a page sets their colours */
+  .bar-chart-stack-1 {
+    fill: var(--chart-stack-1, var(--chart-bar));
+    background: var(--chart-stack-1, var(--chart-bar));
+  }
+  .bar-chart-stack-2 {
+    fill: var(--chart-stack-2, var(--chart-bar));
+    background: var(--chart-stack-2, var(--chart-bar));
+  }
+  .bar-chart-stack-3 {
+    fill: var(--chart-stack-3, var(--chart-bar));
+    background: var(--chart-stack-3, var(--chart-bar));
+  }
+  .bar-chart-stack-4 {
+    fill: var(--chart-stack-4, var(--chart-bar));
+    background: var(--chart-stack-4, var(--chart-bar));
+  }
+  .bar-chart-stack-5 {
+    fill: var(--chart-stack-5, var(--chart-bar));
+    background: var(--chart-stack-5, var(--chart-bar));
+  }
+  /* A line between the series of a stack */
+  .bar-chart-stack {
+    stroke: var(--surface);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
   }
   .bar-chart-empty {
     fill: var(--border-strong);
@@ -638,24 +666,28 @@ bar-chart {
   }
   .bar-chart-legend {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-2) var(--space-4);
     margin-block-start: var(--space-2);
     font-size: 0.875rem;
+  }
+  .bar-chart-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   .bar-chart-swatch {
     display: inline-block;
     width: 0.75rem;
     height: 0.75rem;
     border-radius: 2px;
-    background: var(--chart-bar-marked);
   }
   @media (forced-colors: active) {
     .bar-chart-bar {
       fill: CanvasText;
     }
-    .bar-chart-marked,
-    .bar-chart-swatch {
+    .bar-chart-marked {
       fill: Highlight;
       background: Highlight;
     }

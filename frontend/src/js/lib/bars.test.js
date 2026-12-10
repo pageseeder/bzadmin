@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeMax, describeSlot, slotValues, toList } from './bars.js';
+import { describeMax, describeSlot, describeStack, scaled, slotValues, stackValues, toList } from './bars.js';
 
 test('reads the slots, empty ones without data', () => {
   const labels = toList('2026-12-01, 2026-12-02,2026-12-03,2026-12-04');
@@ -22,4 +22,31 @@ test('describes a slot and the largest value as requests', () => {
   assert.equal(describeSlot('2026-12-09 16:00', 0, 0, 'requests'), '2026-12-09 16:00: 0 requests');
   assert.equal(describeMax(1203, 'requests'), '1,203 requests');
   assert.equal(describeMax(2048), '2 KB');
+});
+
+test('reads the stacks of the slots', () => {
+  assert.deepEqual(stackValues('1,2,3;0,x;', 3, 3), [
+    [1, 2, 3],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]);
+  assert.deepEqual(stackValues(null, 1, 2), [[0, 0]]);
+});
+
+test('scales values linearly or by their logarithm', () => {
+  assert.equal(scaled(50, 100), 0.5);
+  assert.equal(scaled(0, 100, 'log'), 0);
+  assert.equal(scaled(100, 100, 'log'), 1);
+  assert.ok(scaled(5, 1000, 'log') > 0.25, 'A few errors among many requests stand out');
+  assert.equal(scaled(5, 0), 0);
+});
+
+test('describes a stacked slot with its series, from the top', () => {
+  const series = ['5xx', '4xx', '3xx', '2xx'];
+  assert.equal(
+    describeStack('2026-12-09 14:00', [2, 10, 0, 1191], series),
+    '2026-12-09 14:00: 1,203 requests (2xx 1,191, 4xx 10, 5xx 2)'
+  );
+  assert.equal(describeStack('2026-12-09 15:00', [0, 0, 0, 3], series), '2026-12-09 15:00: 3 requests (2xx)');
+  assert.equal(describeStack('2026-12-09 16:00', [0, 0, 0, 0], series), '2026-12-09 16:00: 0 requests');
 });

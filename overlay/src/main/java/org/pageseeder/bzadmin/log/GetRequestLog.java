@@ -75,7 +75,7 @@ import org.jspecify.annotations.Nullable;
  *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
  *   <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/></agent-groups>
  *   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
- *     <hour start="2026-12-09T00:00:00+11:00" count="41"/></hours>
+ *     <hour start="2026-12-09T00:00:00+11:00" count="41" count-2xx="38" count-3xx="1" count-4xx="2" count-5xx="0"/></hours>
  *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." user="-" time="..." method="GET" target="/missing.html"
  *         protocol="HTTP/1.1" status="404" bytes="312" referer="-" agent="..."/></rows>
  * </request-log>
@@ -233,6 +233,7 @@ public final class GetRequestLog implements Generator {
       out.startObject("hour");
       out.field("start", time(OffsetDateTime.of(start, offset(zone, start))));
       out.field("count", hour[1]);
+      for (int type = 2; type <= 5; type++) out.field("count-" + type + "xx", hour[type]);
       out.endObject();
     }
     out.endArray();

@@ -84,7 +84,8 @@ final class RequestStats {
 
   /**
    * The counts by local hour in the zone (hours from the local epoch, so that the hour repeated when
-   * clocks go back is counted once, under its local time).
+   * clocks go back is counted once, under its local time): all requests, then those of the classes
+   * {@code 2xx} to {@code 5xx}.
    */
   private final TreeMap<Long, long[]> hours = new TreeMap<>();
 
@@ -161,9 +162,12 @@ final class RequestStats {
       if (this.last == null || !instant.isBefore(this.last.toInstant())) this.last = time;
       long hour = localHour(LocalDateTime.ofInstant(instant, this.zone));
       long[] count = this.hours.get(hour);
-      if (count != null) count[0]++;
-      else if (this.hours.size() < MAX_VALUES) this.hours.put(hour, new long[]{1});
-      else this.hoursDropped++;
+      if (count == null && this.hours.size() < MAX_VALUES) this.hours.put(hour, count = new long[5]);
+      if (count != null) {
+        count[0]++;
+        int type = request.status / 100;
+        if (type >= 2 && type <= 5) count[type - 1]++;
+      } else this.hoursDropped++;
     }
     keep(new Row(n, request));
   }
@@ -244,8 +248,8 @@ final class RequestStats {
 
   /**
    * @return the counts of the {@link #MAX_HOURS} hours of {@link #hoursDay()} in the zone, from
-   *   midnight, every hour included (as {@code [local hour from the epoch, count]}); none without a
-   *   request with a time. The hour skipped when clocks go forward has no request; the hour repeated
+   *   midnight, every hour included (as {@code [local hour from the epoch, count, 2xx, 3xx, 4xx, 5xx]});
+   *   none without a request with a time. The hour skipped when clocks go forward has no request; the hour repeated
    *   when they go back counts both.
    */
   List<long[]> hours() {
@@ -255,7 +259,10 @@ final class RequestStats {
     long first = localHour(shown.atStartOfDay());
     for (long hour = first; hour < first + MAX_HOURS; hour++) {
       long[] count = this.hours.get(hour);
-      hours.add(new long[]{hour, count != null ? count[0] : 0});
+      long[] counts = new long[6];
+      counts[0] = hour;
+      if (count != null) System.arraycopy(count, 0, counts, 1, 5);
+      hours.add(counts);
     }
     return hours;
   }

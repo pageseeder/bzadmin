@@ -592,7 +592,7 @@ final class LogsXsltTest {
       + "<addresses overflow='false'><address count='7' ip='203.0.113.7'/><address count='1' ip='proxy.example.org'/><other count='2' values='2'/></addresses>"
       + "<agents overflow='true'><agent count='5'>Mozilla/5.0 &amp; co</agent><agent count='2'>-</agent><other count='3'/></agents>"
       + "<agent-groups overflow='false'><agent-group count='4' kind='browser' name='Chrome 120 on macOS'/><agent-group count='3' kind='bot' name='Googlebot'/><agent-group count='2' kind='none' name='-'/><other count='1' values='1'/></agent-groups>"
-      + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4'/><hour start='2026-12-09T01:00:00+11:00' count='0'/><hour start='2026-12-09T02:00:00+11:00' count='6'/></hours>"
+      + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4' count-2xx='3' count-3xx='0' count-4xx='1' count-5xx='0'/><hour start='2026-12-09T01:00:00+11:00' count='0' count-2xx='0' count-3xx='0' count-4xx='0' count-5xx='0'/><hour start='2026-12-09T02:00:00+11:00' count='6' count-2xx='3' count-3xx='0' count-4xx='2' count-5xx='1'/></hours>"
       + "<rows requested='1000' kept='2' dropped='0'>"
       + "<row n='11' ip='203.0.113.7' user='-' time='2026-12-09T23:59:41Z' method='GET' target='/a?b=&lt;c&gt;' protocol='HTTP/1.1' status='404' bytes='312' referer='-' agent='Mozilla/5.0'/>"
       + "<row n='12' ip='203.0.113.7' user='alice' time='2026-12-09T23:59:58Z' target='\\x16\\x03' status='400'/>"
@@ -631,9 +631,12 @@ final class LogsXsltTest {
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=404\" title=\"Show only the requests with this status\">404</a>"), html);
     assertTrue(html.contains("<span class=\"request-key slot-4\"></span><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=5xx\""), html);
     assertTrue(html.contains("<td class=\"number\" data-sort=\"6\">60.0%</td>"), html);
-    // Hours, every hour shown
-    assertTrue(html.contains("unit=\"requests\" values=\"4,0,6\" labels=\"2026-12-09 00:00,2026-12-09 01:00,2026-12-09 02:00\" ticks=\"00,01,02\""), html);
-    assertTrue(html.contains("by hour on 2026-12-09, in the time zone of the server (Australia/Sydney, UTC+11:00); 3 requests on other days are not shown."), html);
+    // Hours, every hour shown, stacked by class of status from 5xx, on a linear or a log scale
+    assertTrue(html.contains("unit=\"requests\" labels=\"2026-12-09 00:00,2026-12-09 01:00,2026-12-09 02:00\" series=\"5xx,4xx,3xx,2xx\" stacks=\"0,1,0,3;0,0,0,0;1,2,0,3\" scale=\"linear\" ticks=\"00,01,02\""), html);
+    assertTrue(html.contains("<bar-chart class=\"request-hours-log\""), html);
+    assertTrue(html.contains("scale=\"log\""), html);
+    assertTrue(html.contains("id=\"show-hours-linear\" value=\"linear\" checked>"), html);
+    assertTrue(html.contains("<p class=\"muted\">2026-12-09 · Australia/Sydney (UTC+11:00)</p>"), html);
     // Ranges and addresses, filters as links; names are not links
     // One Clients panel, addresses shown first, ranges by the switch
     assertEquals(1, html.split("<section class=\"panel request-clients\"", -1).length - 1, html);

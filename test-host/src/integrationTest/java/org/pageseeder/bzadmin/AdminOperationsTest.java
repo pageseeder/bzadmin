@@ -219,6 +219,7 @@ final class AdminOperationsTest {
     assertEquals("2", xpath(xml, "//agent-groups/agent-group[1]/@count"));
     assertEquals("bot", xpath(xml, "//agent-groups/agent-group[@name='Googlebot']/@kind"));
     assertEquals("24", xpath(xml, "count(//hours/hour)"), "Every hour of the day");
+    assertEquals(xpath(xml, "sum(//hours/hour/@count)"), xpath(xml, "sum(//hours/hour/@count-2xx) + sum(//hours/hour/@count-3xx) + sum(//hours/hour/@count-4xx) + sum(//hours/hour/@count-5xx)"), "By class of status");
     assertEquals("4", xpath(xml, "count(//rows/row)"));
     assertEquals("alice", xpath(xml, "//rows/row[4]/@user"));
     assertEquals("", xpath(xml, "//rows/row[4]/@bytes"), "No bytes");

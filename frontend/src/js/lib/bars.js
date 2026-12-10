@@ -47,3 +47,54 @@ export function describeSlot(label, value, count, unit = 'size') {
 export function describeMax(max, unit = 'size') {
   return unit === 'requests' ? `${formatCount(max)} ${max === 1 ? 'request' : 'requests'}` : formatSize(max);
 }
+
+/**
+ * @param {string|null} value the stacks of the slots, separated by `;`, each the comma-separated
+ *   values of its series, such as `0,1,0,3;0,0,0,0`
+ * @param {number} slots the number of slots
+ * @param {number} series the number of series
+ * @returns {number[][]} the values of each slot, one per series, 0 when missing or invalid
+ */
+export function stackValues(value, slots, series) {
+  const stacks = value ? value.split(';') : [];
+  return Array.from({ length: slots }, (_, i) => {
+    const parts = toList(stacks[i] ?? null);
+    return Array.from({ length: series }, (_, j) => {
+      const n = Number(parts[j]);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    });
+  });
+}
+
+/**
+ * @param {number} value
+ * @param {number} max the largest value, at the full height
+ * @param {string} [scale] 'linear' (default) or 'log', in which a value counts as `log(1 + value)`
+ *   so that small values, such as a few errors among many requests, stay visible
+ * @returns {number} the height of the value, from 0 to 1
+ */
+export function scaled(value, max, scale = 'linear') {
+  if (max <= 0 || value <= 0) return 0;
+  const ratio = scale === 'log' ? Math.log1p(value) / Math.log1p(max) : value / max;
+  return Math.min(ratio, 1);
+}
+
+/**
+ * @param {string} label
+ * @param {number[]} values the requests of each series
+ * @param {string[]} series the names of the series, bottom to top
+ * @returns {string} the tooltip of a stacked slot, with the series that have requests from the top:
+ *   `2026-12-09 14:00: 1,203 requests (2xx 1,191, 4xx 10, 5xx 2)`
+ */
+export function describeStack(label, values, series) {
+  const total = values.reduce((sum, v) => sum + v, 0);
+  const parts = series
+    .map((name, i) => [name, values[i] ?? 0])
+    .filter(([, v]) => v > 0)
+    .reverse();
+  const text = describeSlot(label, total, 0, 'requests');
+  if (parts.length === 0) return text;
+  // A single series is named without its count, the total of the slot
+  if (parts.length === 1) return `${text} (${parts[0][0]})`;
+  return `${text} (${parts.map(([name, v]) => `${name} ${formatCount(v)}`).join(', ')})`;
+}

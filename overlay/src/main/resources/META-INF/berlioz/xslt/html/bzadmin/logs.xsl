@@ -1161,26 +1161,49 @@
 
 <!--
   The requests by hour over one day (that of the file, or of the last request) in the time zone of the
-  server, every hour shown with its hour under its bar
+  server, every hour shown with its hour under its bar, each bar a stack of the status classes from
+  5xx at the bottom; a switch shows the chart on a linear or a log scale, without script (two charts,
+  radio buttons and :has in the CSS)
 -->
 <xsl:template match="hours" mode="bzadmin-request-counts">
   <xsl:param name="log" as="element(request-log)"/>
   <xsl:variable name="labels" select="for $h in hour return concat(substring($h/@start, 1, 10), ' ', substring($h/@start, 12, 5))"/>
+  <xsl:variable name="classes" select="('5xx', '4xx', '3xx', '2xx')"/>
+  <!-- The other classes on top, only when there are some -->
+  <xsl:variable name="others" select="for $h in hour return number($h/@count) - sum(for $c in $classes return number(($h/@*[name() = concat('count-', $c)], 0)[1]))"/>
+  <xsl:variable name="series" select="($classes, if (sum($others) gt 0) then 'Other' else ())"/>
+  <xsl:variable name="stacks" select="string-join(for $i in 1 to count(hour) return string-join((for $c in $classes return string((hour[$i]/@*[name() = concat('count-', $c)], 0)[1]), if (sum($others) gt 0) then string($others[$i]) else ()), ','), ';')"/>
+  <xsl:variable name="utc" select="if (@offset = 'Z') then 'UTC' else concat('UTC', @offset)"/>
   <section class="panel request-hours" aria-labelledby="request-hours-title">
-    <h3 id="request-hours-title">By hour</h3>
-    <xsl:variable name="utc" select="if (@offset = 'Z') then 'UTC' else concat('UTC', @offset)"/>
-    <p class="muted">The requests that match by hour on <xsl:value-of select="@day"/>, in the time zone of the server (<xsl:value-of select="if (@zone = ('Z', 'UTC', @offset)) then $utc else concat(@zone, ', ', $utc)"/>)<xsl:if test="number(@outside) gt 0">; <xsl:value-of select="f:count(@outside)"/> requests on other days are not shown</xsl:if>.</p>
-    <bar-chart role="img" aria-label="{concat('Requests by hour on ', @day)}" aria-details="request-hours-table"
-               unit="requests" values="{string-join(hour/@count, ',')}" labels="{string-join($labels, ',')}"
-               ticks="{string-join(for $h in hour return substring($h/@start, 12, 2), ',')}"/>
+    <div class="request-clients-header">
+      <h3 id="request-hours-title">By hour</h3>
+      <fieldset class="request-clients-switch">
+        <legend class="visually-hidden">Show the requests by hour on a</legend>
+        <label><input type="radio" name="request-hours-scale" id="show-hours-linear" value="linear" checked="checked"/> Linear</label>
+        <label><input type="radio" name="request-hours-scale" id="show-hours-log" value="log"/> Log</label>
+      </fieldset>
+    </div>
+    <p class="muted"><xsl:value-of select="@day"/> · <xsl:value-of select="if (@zone = ('Z', 'UTC', @offset)) then $utc else concat(@zone, ' (', $utc, ')')"/></p>
+    <xsl:variable name="day" select="string(@day)"/>
+    <xsl:variable name="ticks" select="string-join(for $h in hour return substring($h/@start, 12, 2), ',')"/>
+    <xsl:for-each select="('linear', 'log')">
+      <bar-chart class="request-hours-{.}" role="img" aria-label="{concat('Requests by hour and class of status on ', $day, if (. = 'log') then ', on a log scale' else '')}" aria-details="request-hours-table"
+                 unit="requests" labels="{string-join($labels, ',')}" series="{string-join($series, ',')}" stacks="{$stacks}" scale="{.}" ticks="{$ticks}"/>
+    </xsl:for-each>
     <details id="request-hours-table">
       <summary>Requests by hour, as a table</summary>
       <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by hour"><sortable-table>
       <table class="basic-table" aria-label="Requests by hour">
-        <thead><tr><th>Hour</th><th class="number">Requests</th></tr></thead>
+        <thead><tr><th>Hour</th><th class="number">Requests</th><xsl:for-each select="reverse($classes)"><th class="number"><xsl:value-of select="."/></th></xsl:for-each></tr></thead>
         <tbody>
           <xsl:for-each select="reverse(hour)">
-            <tr><td><xsl:value-of select="concat(substring(@start, 1, 10), ' ', substring(@start, 12, 5))"/></td><td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td></tr>
+            <xsl:variable name="hour" select="."/>
+            <tr><td><xsl:value-of select="concat(substring(@start, 1, 10), ' ', substring(@start, 12, 5))"/></td><td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
+              <xsl:for-each select="reverse($classes)">
+                <xsl:variable name="n" select="($hour/@*[name() = concat('count-', current())], 0)[1]"/>
+                <td class="number" data-sort="{$n}"><xsl:value-of select="f:count($n)"/></td>
+              </xsl:for-each>
+            </tr>
           </xsl:for-each>
         </tbody>
       </table>

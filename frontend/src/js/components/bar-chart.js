@@ -16,12 +16,21 @@
  * With `ticks`, one short label per slot (such as the hour, `00,01,…`), each is shown under its bar
  * in place of the first and last labels.
  *
+ * With `series` (names, bottom to top, such as `5xx,4xx,3xx,2xx`) and `stacks` (per slot, separated
+ * by `;`, the comma-separated values of the series), each bar is a stack of its series, and `values` is
+ * not used: the total of each stack is its value. The series have the fills `--chart-stack-1` (at the
+ * bottom) to `--chart-stack-5`, and a legend names them; the tooltip gives the values of the series.
+ *
+ * With `scale="log"`, heights are `log(1 + value)` of the largest: small values, such as a few errors
+ * among many requests, stay visible. A stack is scaled by its running totals, so that the series at
+ * the bottom get the most room.
+ *
  * Colours come from classes (`--chart-bar`, `--chart-bar-marked` in the CSS), not `style`, to fit
  * the CSP. The element itself carries `role="img"`, its label and `aria-details` to the table of
  * the same data.
  */
 
-import { describeMax, describeSlot, slotValues, toList } from '../lib/bars.js';
+import { describeMax, describeSlot, describeStack, scaled, slotValues, stackValues, toList } from '../lib/bars.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -39,22 +48,49 @@ function element(name, attributes = {}) {
   return node;
 }
 
-/** A bar from the baseline with rounded top corners. */
-function bar(x, width, height) {
-  const r = Math.min(RADIUS, width / 2, height);
+// The most series of a stacked chart that have their own fill
+const MAX_SERIES = 5;
+// The least height of a bar, or of a series in a stack, that has a value
+const MIN_HEIGHT = 1.5;
+
+/** A bar from `base` (the baseline by default) to its height, with rounded top corners. */
+function bar(x, width, height, base = 0) {
+  const r = Math.min(RADIUS, width / 2, height - base);
   const top = HEIGHT - height;
+  const bottom = HEIGHT - base;
   return [
-    `M ${x} ${HEIGHT}`,
+    `M ${x} ${bottom}`,
     `V ${top + r}`,
     `Q ${x} ${top} ${x + r} ${top}`,
     `H ${x + width - r}`,
     `Q ${x + width} ${top} ${x + width} ${top + r}`,
-    `V ${HEIGHT} Z`
+    `V ${bottom} Z`
   ].join(' ');
 }
 
+/** A swatch and its label in the legend. */
+function legendItem(swatchClass, label) {
+  const item = document.createElement('span');
+  item.className = 'bar-chart-legend-item';
+  const swatch = document.createElement('span');
+  swatch.className = `bar-chart-swatch ${swatchClass}`;
+  item.append(swatch, document.createTextNode(label));
+  return item;
+}
+
 class BarChart extends HTMLElement {
-  static observedAttributes = ['values', 'labels', 'counts', 'marked', 'marked-label', 'unit', 'ticks'];
+  static observedAttributes = [
+    'values',
+    'labels',
+    'counts',
+    'marked',
+    'marked-label',
+    'unit',
+    'ticks',
+    'series',
+    'stacks',
+    'scale'
+  ];
 
   connectedCallback() {
     this.#render();
@@ -66,7 +102,12 @@ class BarChart extends HTMLElement {
 
   #render() {
     const labels = toList(this.getAttribute('labels'));
-    const values = slotValues(labels, toList(this.getAttribute('values')));
+    const series = toList(this.getAttribute('series')).slice(0, MAX_SERIES);
+    const stacks = series.length > 0 ? stackValues(this.getAttribute('stacks'), labels.length, series.length) : null;
+    const values = stacks
+      ? stacks.map((stack) => stack.reduce((sum, v) => sum + v, 0))
+      : slotValues(labels, toList(this.getAttribute('values')));
+    const scale = this.getAttribute('scale') === 'log' ? 'log' : 'linear';
     const counts = toList(this.getAttribute('counts')).map((c) => Number(c) || 0);
     const marked = new Set(toList(this.getAttribute('marked')));
     const unit = this.getAttribute('unit') ?? 'size';
@@ -88,16 +129,35 @@ class BarChart extends HTMLElement {
       const x = i * slot + (slot - width) / 2;
       const group = element('g', { class: 'bar-chart-slot' });
       const title = element('title');
-      title.textContent = describeSlot(label, value, counts[i] ?? 0, unit);
+      title.textContent = stacks
+        ? describeStack(label, stacks[i], series)
+        : describeSlot(label, value, counts[i] ?? 0, unit);
       group.append(title);
       // The whole height of the slot shows the tooltip, however short the bar
       group.append(element('rect', { class: 'bar-chart-hit', x: i * slot, y: 0, width: slot, height: HEIGHT }));
       // An hour without requests is a mark at the baseline too: a sliver would read as a few requests
       if (value === null || (unit === 'requests' && value === 0)) {
         group.append(element('rect', { class: 'bar-chart-empty', x, y: HEIGHT - 2, width, height: 2 }));
+      } else if (stacks) {
+        // Each series from the running total below it, the top one rounded, each at least a sliver
+        const last = stacks[i].findLastIndex((v) => v > 0);
+        let total = 0;
+        let base = 0;
+        stacks[i].forEach((v, j) => {
+          if (v === 0) return;
+          total += v;
+          const height = Math.max(scaled(total, max, scale) * (HEIGHT - 1), base + MIN_HEIGHT);
+          const cls = `bar-chart-stack bar-chart-stack-${j + 1}`;
+          const d =
+            j === last
+              ? bar(x, width, height, base)
+              : `M ${x} ${HEIGHT - base} V ${HEIGHT - height} H ${x + width} V ${HEIGHT - base} Z`;
+          group.append(element('path', { class: cls, d }));
+          base = height;
+        });
       } else {
         // At least a sliver, so that a small day is not mistaken for a day without a file
-        const height = max > 0 ? Math.max((value / max) * (HEIGHT - 1), 1.5) : 1.5;
+        const height = max > 0 ? Math.max(scaled(value, max, scale) * (HEIGHT - 1), MIN_HEIGHT) : MIN_HEIGHT;
         const cls = marked.has(label) ? 'bar-chart-bar bar-chart-marked' : 'bar-chart-bar';
         group.append(element('path', { class: cls, d: bar(x, width, height) }));
       }
@@ -105,10 +165,10 @@ class BarChart extends HTMLElement {
     });
     svg.append(element('line', { class: 'bar-chart-axis', x1: 0, x2: WIDTH, y1: HEIGHT - 0.5, y2: HEIGHT - 0.5 }));
 
-    const scale = document.createElement('div');
-    scale.className = 'bar-chart-max';
-    scale.textContent = describeMax(max, unit);
-    const parts = [scale, svg];
+    const top = document.createElement('div');
+    top.className = 'bar-chart-max';
+    top.textContent = scale === 'log' ? `${describeMax(max, unit)}, log scale` : describeMax(max, unit);
+    const parts = [top, svg];
     if (ticks.length > 0) {
       // A label under each bar, in slots as wide as those of the bars
       const row = document.createElement('div');
@@ -131,12 +191,16 @@ class BarChart extends HTMLElement {
       parts.push(range);
     }
     const legendLabel = this.getAttribute('marked-label');
-    if (legendLabel && values.some((v, i) => v !== null && marked.has(labels[i]))) {
+    if (stacks) {
+      // The series from the top, as they are stacked
       const legend = document.createElement('div');
       legend.className = 'bar-chart-legend';
-      const swatch = document.createElement('span');
-      swatch.className = 'bar-chart-swatch';
-      legend.append(swatch, document.createTextNode(legendLabel));
+      for (let j = series.length - 1; j >= 0; j--) legend.append(legendItem(`bar-chart-stack-${j + 1}`, series[j]));
+      parts.push(legend);
+    } else if (legendLabel && values.some((v, i) => v !== null && marked.has(labels[i]))) {
+      const legend = document.createElement('div');
+      legend.className = 'bar-chart-legend';
+      legend.append(legendItem('bar-chart-marked', legendLabel));
       parts.push(legend);
     }
     this.replaceChildren(...parts);

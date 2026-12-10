@@ -300,6 +300,14 @@
       border-color: var(--chart-slice-4);
     }
   }
+  /* The hours stacked from 5xx at the bottom, in the colours of the status classes */
+  .request-hours {
+    --chart-stack-1: var(--chart-slice-4);
+    --chart-stack-2: var(--chart-slice-3);
+    --chart-stack-3: var(--chart-slice-2);
+    --chart-stack-4: var(--chart-slice-1);
+    --chart-stack-5: var(--chart-slice-5);
+  }
   .request-statuses {
     --chart-border: var(--surface);
     .request-chart {
@@ -383,6 +391,8 @@
       }
     }
   }
+  .request-hours:has(#show-hours-linear:checked) .request-hours-log,
+  .request-hours:has(#show-hours-log:checked) .request-hours-linear,
   .request-clients:has(#show-client-addresses:checked) .request-client-ranges,
   .request-clients:has(#show-client-ranges:checked) .request-client-addresses,
   .request-agents:has(#show-agent-groups:checked) .request-agent-strings,

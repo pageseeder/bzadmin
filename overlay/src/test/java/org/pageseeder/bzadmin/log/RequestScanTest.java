@@ -1,5 +1,6 @@
 package org.pageseeder.bzadmin.log;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -73,6 +74,8 @@ final class RequestScanTest {
     assertEquals(RequestStats.MAX_HOURS, hours.size(), "Every hour of the day");
     assertEquals(List.of(2L, 1L, 0L, 2L), hours.subList(0, 4).stream().map(h -> h[1]).collect(java.util.stream.Collectors.toList()));
     assertTrue(hours.subList(4, 24).stream().allMatch(h -> h[1] == 0));
+    assertArrayEquals(new long[]{2, 1, 0, 1, 0}, java.util.Arrays.copyOfRange(hours.get(0), 1, 6), "By class of status: 200, 404");
+    assertArrayEquals(new long[]{2, 0, 1, 0, 1}, java.util.Arrays.copyOfRange(hours.get(3), 1, 6), "By class of status: 500, 301");
     List<Row> rows = stats.rows();
     assertEquals(5, rows.size());
     assertEquals(2, rows.get(0).n, "Line numbers from the start of the file");
