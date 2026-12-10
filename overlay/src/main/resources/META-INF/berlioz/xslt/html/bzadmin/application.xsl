@@ -737,11 +737,21 @@
 
 <!--
   Display the libraries in a table with their key properties, and the whole manifest of each one
-  in a dialog
+  in a dialog; without any library, explain that only the JARs in /WEB-INF/lib/ are listed
 -->
 <xsl:template match="content[@name='libraries']" mode="bzadmin-application">
 <section>
   <h2>Libraries <span class="count muted" title="{f:count(count(libraries/library))} libraries">(<xsl:value-of select="f:count(count(libraries/library))"/>)</span></h2>
+  <xsl:choose>
+    <xsl:when test="not(libraries/library)">
+      <div class="callout">
+        <p>No library was found in <code>/WEB-INF/lib/</code>. Only the JARs the servlet container lists
+          in that folder are shown: libraries that the application loads from elsewhere, such as the
+          container's own <code>lib</code> folder or a classpath set by an IDE or an embedded server,
+          are not listed.</p>
+      </div>
+    </xsl:when>
+    <xsl:otherwise>
   <div class="table-scroll" tabindex="0" role="group" aria-label="Libraries"><sortable-table>
   <table class="basic-table libraries-table is-panel" aria-label="Libraries">
     <thead>
@@ -771,6 +781,8 @@
   </table>
   </sortable-table></div>
   <xsl:apply-templates select="libraries/library" mode="bzadmin-library-dialog"/>
+    </xsl:otherwise>
+  </xsl:choose>
 </section>
 </xsl:template>
 

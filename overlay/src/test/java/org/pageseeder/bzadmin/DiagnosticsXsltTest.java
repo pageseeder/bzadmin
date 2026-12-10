@@ -99,6 +99,17 @@ final class DiagnosticsXsltTest {
   }
 
   /**
+   * ListLibraries only lists the JARs in /WEB-INF/lib/: without any, the view explains why instead
+   * of showing an empty table.
+   */
+  @Test
+  void explainsAnEmptyListOfLibraries() throws Exception {
+    String html = page("bzadmin-application", "libraries", "<libraries/>");
+    assertTrue(html.contains("No library was found in <code>/WEB-INF/lib/</code>."), html);
+    assertFalse(html.contains("libraries-table"), html);
+  }
+
+  /**
    * ListLibraries writes each manifest header as an {@code attribute} with its name and value: the
    * table shows the key headers, and the dialog of each library its whole manifest.
    */
@@ -127,6 +138,7 @@ final class DiagnosticsXsltTest {
         + "</libraries>");
     assertTrue(html.contains("<td data-sort=\"Saxon-HE\">Saxon-HE<br><small class=\"library-file\">saxon-he-12.10.jar</small></td>"), html);
     assertTrue(html.contains("<abbr title=\"12.10 build 7\">12.10</abbr>"), html);
+    assertFalse(html.contains("No library was found"), html);
     assertTrue(html.contains("<td>Saxonica</td>"), html);
     assertTrue(html.contains("<abbr title=\"http://www.apache.org/licenses/LICENSE-2.0.txt\">Apache-2.0</abbr>"), html);
     assertTrue(html.contains(">github.com</a>"), html);
