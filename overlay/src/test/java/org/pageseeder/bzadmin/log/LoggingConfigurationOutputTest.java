@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.pageseeder.berlioz.output.JsonOutputAdapter;
 import org.pageseeder.berlioz.output.XmlOutputAdapter;
@@ -162,7 +163,7 @@ final class LoggingConfigurationOutputTest {
     return b.build();
   }
 
-  private static LoggingStartup startup(Map<String, Object> candidate, Instant lastReset) {
+  private static LoggingStartup startup(Map<String, Object> candidate, @Nullable Instant lastReset) {
     Map<String, Object> fields = fields("logback", "file");
     fields.put("candidates", List.of(candidate));
     return LoggingStartup.of(fields, lastReset);

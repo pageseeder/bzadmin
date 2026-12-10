@@ -19,6 +19,7 @@ import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.GZIPOutputStream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pageseeder.bzadmin.log.GzipReader.Stop;
@@ -294,11 +295,11 @@ final class CompressedLogTailTest {
     return file;
   }
 
-  private static LogTail read(Path file, LogCursor before, int lines) throws IOException {
+  private static LogTail read(Path file, @Nullable LogCursor before, int lines) throws IOException {
     return read(file, before, lines, 4 * MB, 100, 128 * MB, 16 * MB);
   }
 
-  private static LogTail read(Path file, LogCursor before, int lines, long bytes, int length, long maxOutput, long maxInput)
+  private static LogTail read(Path file, @Nullable LogCursor before, int lines, long bytes, int length, long maxOutput, long maxInput)
       throws IOException {
     try (SeekableByteChannel channel = Files.newByteChannel(file)) {
       return LogTail.readCompressed(channel, ID, before, lines, bytes, length, new LogTail.ArchiveLimits(maxOutput, maxInput));

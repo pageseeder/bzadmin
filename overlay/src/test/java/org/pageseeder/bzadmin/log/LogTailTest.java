@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -264,17 +265,17 @@ final class LogTailTest {
     return file;
   }
 
-  private static LogTail read(Path file, LogCursor cursor, int lines, long bytes, int length) throws IOException {
+  private static LogTail read(Path file, @Nullable LogCursor cursor, int lines, long bytes, int length) throws IOException {
     return read(file, ID, cursor, lines, bytes, length);
   }
 
-  private static LogTail readBefore(Path file, LogCursor before, int lines, long bytes) throws IOException {
+  private static LogTail readBefore(Path file, @Nullable LogCursor before, int lines, long bytes) throws IOException {
     try (SeekableByteChannel channel = Files.newByteChannel(file)) {
       return LogTail.readBefore(channel, ID, before, lines, bytes, 100);
     }
   }
 
-  private static LogTail read(Path file, String identity, LogCursor cursor, int lines, long bytes, int length) throws IOException {
+  private static LogTail read(Path file, String identity, @Nullable LogCursor cursor, int lines, long bytes, int length) throws IOException {
     try (SeekableByteChannel channel = Files.newByteChannel(file)) {
       return LogTail.read(channel, identity, cursor, lines, bytes, length);
     }

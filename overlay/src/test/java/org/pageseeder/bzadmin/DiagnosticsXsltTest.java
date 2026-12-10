@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 import javax.xml.transform.stream.StreamSource;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.pageseeder.berlioz.content.ContentStatus;
 
@@ -432,7 +433,7 @@ final class DiagnosticsXsltTest {
   }
 
   /** The generator statistics, on their own, in the given view, filtered by package unless {@code null}. */
-  private static String statistics(String content, String view, String pkg) throws Exception {
+  private static String statistics(String content, String view, @Nullable String pkg) throws Exception {
     String xml = "<root service='bzadmin-application-statistics' group='bzadmin'>"
         + "<header><location path='/ctx/bzadmin/application/statistics.html'/><path context='/ctx' info='/bzadmin/application/statistics' extension='.html'/>"
         + "<http-parameters><parameter name='view'>" + view + "</parameter>"
