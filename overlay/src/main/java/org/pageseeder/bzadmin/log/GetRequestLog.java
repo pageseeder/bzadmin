@@ -13,7 +13,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -112,6 +112,14 @@ public final class GetRequestLog implements Generator {
 
   static final int TOP_AGENT_GROUPS = 15;
 
+  private static final String STATUS = "status";
+
+  private static final String AGENT = "agent";
+
+  private static final String COUNT = "count";
+
+  private static final String VALUES = "values";
+
   @Override
   public Response generate(Request req, OutputWriter out) {
     if (!AdminGuard.allows(req, AdminPermission.VIEW)) return AdminGuard.denied(req, out);
@@ -121,7 +129,7 @@ public final class GetRequestLog implements Generator {
     if (id == null && name == null) return noLog(null, null, "no-file", ContentStatus.OK, out);
     RequestFilter filter;
     try {
-      filter = RequestFilter.of(req.getParameter("status"), req.getParameter("ip"), req.getParameter("agent"), req.getParameter("agent-group"));
+      filter = RequestFilter.of(req.getParameter(STATUS), req.getParameter("ip"), req.getParameter(AGENT), req.getParameter("agent-group"));
     } catch (RequestFilter.Invalid ex) {
       out.startObject("no-log");
       if (id != null) out.field("id", id);
@@ -156,18 +164,7 @@ public final class GetRequestLog implements Generator {
 
   private static void write(LogFile file, RequestScan scan, RequestFilter filter, RequestStats stats, OutputWriter out) {
     out.startObject("request-log");
-    out.field("id", file.id());
-    out.field("name", file.name());
-    out.field("size", scan.size);
-    if (file.compressed()) {
-      out.field("compressed", true);
-      if (scan.stopped != null) out.field("stopped", scan.stopped.toString());
-      if (scan.uncompressedSize >= 0) out.field("uncompressed-size", scan.uncompressedSize);
-      if (scan.reportedSize >= 0) out.field("reported-size", scan.reportedSize);
-    }
-    out.field("read", scan.read);
-    out.field("partial", scan.partial());
-    if (scan.partial()) out.field("from", scan.from);
+    scanFields(file, scan, out);
     out.field("lines", stats.lines());
     out.field("recognized", stats.recognized());
     out.field("unrecognized", stats.lines() - stats.recognized());
@@ -183,28 +180,8 @@ public final class GetRequestLog implements Generator {
     for (String[] parameter : filter.parameters()) out.field(parameter[0], parameter[1]);
     out.endObject();
 
-    out.startArray("unrecognized-lines", ContextOption.JSON_ONLY);
-    for (Unrecognized line : stats.unrecognized()) {
-      out.startObject("unrecognized-line");
-      if (line.n > 0) out.field("n", line.n);
-      out.field("text", line.text, FieldOption.XML_TEXT);
-      out.endObject();
-    }
-    out.endArray();
-
-    out.startObject("statuses");
-    out.startArray("values", ContextOption.JSON_ONLY);
-    long[] statuses = stats.statuses();
-    for (int code = 0; code < statuses.length; code++) {
-      if (statuses[code] == 0) continue;
-      out.startObject("status");
-      out.field("code", code);
-      out.field("class", code / 100 + "xx");
-      out.field("count", statuses[code]);
-      out.endObject();
-    }
-    out.endArray();
-    out.endObject();
+    unrecognized(stats, out);
+    statuses(stats, out);
 
     out.startObject("ranges");
     out.field("not-ip", stats.notIp());
@@ -218,13 +195,63 @@ public final class GetRequestLog implements Generator {
     out.endObject();
 
     out.startObject("agents");
-    counts(stats.agents, TOP_AGENTS, "agent", "text", true, out);
+    counts(stats.agents, TOP_AGENTS, AGENT, "text", true, out);
     out.endObject();
 
     out.startObject("agent-groups");
     counts(stats.agentGroups, TOP_AGENT_GROUPS, "agent-group", "name", false, group -> stats.agentKind(group).id(), out);
     out.endObject();
 
+    hours(stats, zone, out);
+    rows(stats, zone, out);
+
+    out.endObject();
+  }
+
+  /** The size of the file and how much of it was read. */
+  private static void scanFields(LogFile file, RequestScan scan, OutputWriter out) {
+    out.field("id", file.id());
+    out.field("name", file.name());
+    out.field("size", scan.size);
+    if (file.compressed()) {
+      out.field("compressed", true);
+      if (scan.stopped != null) out.field("stopped", scan.stopped.toString());
+      if (scan.uncompressedSize >= 0) out.field("uncompressed-size", scan.uncompressedSize);
+      if (scan.reportedSize >= 0) out.field("reported-size", scan.reportedSize);
+    }
+    out.field("read", scan.read);
+    out.field("partial", scan.partial());
+    if (scan.partial()) out.field("from", scan.from);
+  }
+
+  private static void unrecognized(RequestStats stats, OutputWriter out) {
+    out.startArray("unrecognized-lines", ContextOption.JSON_ONLY);
+    for (Unrecognized line : stats.unrecognized()) {
+      out.startObject("unrecognized-line");
+      if (line.n > 0) out.field("n", line.n);
+      out.field("text", line.text, FieldOption.XML_TEXT);
+      out.endObject();
+    }
+    out.endArray();
+  }
+
+  private static void statuses(RequestStats stats, OutputWriter out) {
+    out.startObject("statuses");
+    out.startArray(VALUES, ContextOption.JSON_ONLY);
+    long[] statuses = stats.statuses();
+    for (int code = 0; code < statuses.length; code++) {
+      if (statuses[code] == 0) continue;
+      out.startObject(STATUS);
+      out.field("code", code);
+      out.field("class", code / 100 + "xx");
+      out.field(COUNT, statuses[code]);
+      out.endObject();
+    }
+    out.endArray();
+    out.endObject();
+  }
+
+  private static void hours(RequestStats stats, ZoneId zone, OutputWriter out) {
     @Nullable LocalDate day = stats.hoursDay();
     out.startObject("hours");
     out.field("zone", zone.getId());
@@ -233,28 +260,28 @@ public final class GetRequestLog implements Generator {
       out.field("offset", offset(zone, day.atStartOfDay()).getId());
     }
     out.field("outside", stats.hoursOutside());
-    out.startArray("values", ContextOption.JSON_ONLY);
+    out.startArray(VALUES, ContextOption.JSON_ONLY);
     for (long[] hour : stats.hours()) {
       LocalDateTime start = RequestStats.localTime(hour[0]);
       out.startObject("hour");
       out.field("start", time(OffsetDateTime.of(start, offset(zone, start))));
-      out.field("count", hour[1]);
+      out.field(COUNT, hour[1]);
       for (int type = 2; type <= 5; type++) out.field("count-" + type + "xx", hour[type]);
       out.endObject();
     }
     out.endArray();
     out.endObject();
+  }
 
+  private static void rows(RequestStats stats, ZoneId zone, OutputWriter out) {
     List<Row> rows = stats.rows();
     out.startObject("rows");
     out.field("requested", stats.maxRows());
     out.field("kept", rows.size());
     out.field("dropped", stats.rowsDropped());
-    out.startArray("values", ContextOption.JSON_ONLY);
+    out.startArray(VALUES, ContextOption.JSON_ONLY);
     for (Row row : rows) row(row, zone, out);
     out.endArray();
-    out.endObject();
-
     out.endObject();
   }
 
@@ -286,14 +313,14 @@ public final class GetRequestLog implements Generator {
    * @param kind The kind of each value, written before it, or {@code null} for none.
    */
   private static void counts(Counts counts, int top, String element, String field, boolean text,
-      @Nullable Function<String, String> kind, OutputWriter out) {
+      @Nullable UnaryOperator<String> kind, OutputWriter out) {
     out.field("overflow", counts.overflow());
     List<Map.Entry<String, Long>> leading = counts.top(top);
     long shown = 0;
-    out.startArray("values", ContextOption.JSON_ONLY);
+    out.startArray(VALUES, ContextOption.JSON_ONLY);
     for (Map.Entry<String, Long> e : leading) {
       out.startObject(element);
-      out.field("count", e.getValue());
+      out.field(COUNT, e.getValue());
       if (kind != null) out.field("kind", kind.apply(e.getKey()));
       out.field(field, e.getKey(), text ? FieldOption.XML_TEXT : FieldOption.DEFAULT);
       out.endObject();
@@ -302,9 +329,9 @@ public final class GetRequestLog implements Generator {
     out.endArray();
     if (counts.total() > shown) {
       out.startObject("other");
-      out.field("count", counts.total() - shown);
+      out.field(COUNT, counts.total() - shown);
       // Not known when values were not tracked
-      if (!counts.overflow()) out.field("values", counts.distinct() - leading.size());
+      if (!counts.overflow()) out.field(VALUES,counts.distinct() - leading.size());
       out.endObject();
     }
   }
@@ -318,16 +345,16 @@ public final class GetRequestLog implements Generator {
     if (row.method != null) out.field("method", row.method);
     out.field("target", row.target);
     if (row.protocol != null) out.field("protocol", row.protocol);
-    out.field("status", row.status);
+    out.field(STATUS, row.status);
     if (row.bytes >= 0) out.field("bytes", row.bytes);
     if (row.referer != null) out.field("referer", row.referer);
-    if (row.agent != null) out.field("agent", row.agent);
+    if (row.agent != null) out.field(AGENT, row.agent);
     if (!row.cut.isEmpty()) out.field("cut", String.join(" ", row.cut));
     out.endObject();
   }
 
   /** The date (year, month and day) in the name of a file, such as {@code 2026_12_09.request.log}. */
-  private static final Pattern DATE_IN_NAME = Pattern.compile("(?<![0-9])((?:19|20)[0-9]{2})[-_](0[1-9]|1[0-2])[-_](0[1-9]|[12][0-9]|3[01])(?![0-9])");
+  private static final Pattern DATE_IN_NAME = Pattern.compile("(?<!\\d)((?:19|20)\\d{2})[-_](0[1-9]|1[0-2])[-_](0[1-9]|[12]\\d|3[01])(?!\\d)");
 
   /** @return the first valid date in the name of the file, if any. */
   static @Nullable LocalDate dateInName(String name) {
