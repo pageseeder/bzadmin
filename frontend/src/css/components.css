@@ -591,6 +591,23 @@ bar-chart {
     font-size: 0.875rem;
     color: var(--text-muted);
   }
+  .bar-chart-ticks {
+    display: flex;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    span {
+      flex: 1 1 0;
+      min-width: 0;
+      text-align: center;
+    }
+    /* Every other label when the slots are too narrow for each of them */
+    @media (max-width: 30rem) {
+      span:nth-child(even) {
+        visibility: hidden;
+      }
+    }
+  }
   .bar-chart-max {
     font-size: 0.875rem;
     color: var(--text-muted);

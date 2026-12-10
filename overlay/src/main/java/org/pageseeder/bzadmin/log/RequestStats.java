@@ -1,7 +1,10 @@
 package org.pageseeder.bzadmin.log;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -24,8 +27,8 @@ final class RequestStats {
   /** The most distinct values tracked by each grouping. */
   static final int MAX_VALUES = 10_000;
 
-  /** The most hours shown, ending with the hour of the last request. */
-  static final int MAX_HOURS = 48;
+  /** The hours shown: those of a day, from midnight, in the time zone of the hours. */
+  static final int MAX_HOURS = 24;
 
   /** The most unrecognized lines kept, the first ones. */
   static final int MAX_UNRECOGNIZED = 5;
@@ -65,10 +68,16 @@ final class RequestStats {
   /** The requests whose address is not an IP address, which are not in a range. */
   private long notIp = 0;
 
-  /** The offset of the hours: the offset of the first request with a time. */
-  private @Nullable ZoneOffset offset;
+  /** The time zone of the hours: that of the server, in which the log files are rotated and named. */
+  private final ZoneId zone;
 
-  /** The counts by hour, from the epoch, in the offset. */
+  /** The day of the hours shown when it has requests, such as the date in the name of the file. */
+  private final @Nullable LocalDate day;
+
+  /**
+   * The counts by local hour in the zone (hours from the local epoch, so that the hour repeated when
+   * clocks go back is counted once, under its local time).
+   */
   private final TreeMap<Long, long[]> hours = new TreeMap<>();
 
   /** The requests whose hour was not counted, when too many hours are tracked. */
@@ -91,9 +100,23 @@ final class RequestStats {
    * @param maxRowChars The most characters of the rows kept together.
    */
   RequestStats(RequestFilter filter, int maxRows, long maxRowChars) {
+    this(filter, maxRows, maxRowChars, ZoneOffset.UTC, null);
+  }
+
+  /**
+   * @param filter      The requests to count.
+   * @param maxRows     The most rows to keep: the most recent requests that match.
+   * @param maxRowChars The most characters of the rows kept together.
+   * @param zone        The time zone of the hours.
+   * @param day         The day of the hours shown, when it has requests; otherwise, or when
+   *                    {@code null}, the day of the last request in the zone.
+   */
+  RequestStats(RequestFilter filter, int maxRows, long maxRowChars, ZoneId zone, @Nullable LocalDate day) {
     this.filter = filter;
     this.maxRows = maxRows;
     this.maxRowChars = maxRowChars;
+    this.zone = zone;
+    this.day = day;
   }
 
   /**
@@ -121,11 +144,10 @@ final class RequestStats {
     if (request.agent != null) this.agents.add(cut(request.agent, AGENT_LENGTH));
     @Nullable OffsetDateTime time = request.time;
     if (time != null) {
-      if (this.offset == null) this.offset = time.getOffset();
       Instant instant = time.toInstant();
       if (this.first == null || instant.isBefore(this.first.toInstant())) this.first = time;
       if (this.last == null || !instant.isBefore(this.last.toInstant())) this.last = time;
-      long hour = Math.floorDiv(instant.getEpochSecond() + this.offset.getTotalSeconds(), 3600);
+      long hour = localHour(LocalDateTime.ofInstant(instant, this.zone));
       long[] count = this.hours.get(hour);
       if (count != null) count[0]++;
       else if (this.hours.size() < MAX_VALUES) this.hours.put(hour, new long[]{1});
@@ -186,20 +208,35 @@ final class RequestStats {
     return this.last;
   }
 
-  @Nullable ZoneOffset offset() {
-    return this.offset;
+  ZoneId zone() {
+    return this.zone;
   }
 
   /**
-   * @return the counts of the last {@link #MAX_HOURS} hours, up to the hour of the last request, every
-   *   hour included (as {@code [hour from the epoch in the offset, count]}), oldest first.
+   * @return the day of the hours shown: the given day when it has requests, otherwise the day of the
+   *   last request in the zone; {@code null} without a request with a time.
+   */
+  @Nullable LocalDate hoursDay() {
+    if (this.hours.isEmpty()) return null;
+    if (this.day != null) {
+      long start = localHour(this.day.atStartOfDay());
+      if (!this.hours.subMap(start, start + MAX_HOURS).isEmpty()) return this.day;
+    }
+    return localTime(this.hours.lastKey()).toLocalDate();
+  }
+
+  /**
+   * @return the counts of the {@link #MAX_HOURS} hours of {@link #hoursDay()} in the zone, from
+   *   midnight, every hour included (as {@code [local hour from the epoch, count]}); none without a
+   *   request with a time. The hour skipped when clocks go forward has no request; the hour repeated
+   *   when they go back counts both.
    */
   List<long[]> hours() {
     List<long[]> hours = new ArrayList<>();
-    if (this.hours.isEmpty()) return hours;
-    long last = this.hours.lastKey();
-    long first = Math.max(this.hours.firstKey(), last - MAX_HOURS + 1);
-    for (long hour = first; hour <= last; hour++) {
+    @Nullable LocalDate shown = hoursDay();
+    if (shown == null) return hours;
+    long first = localHour(shown.atStartOfDay());
+    for (long hour = first; hour < first + MAX_HOURS; hour++) {
       long[] count = this.hours.get(hour);
       hours.add(new long[]{hour, count != null ? count[0] : 0});
     }
@@ -207,15 +244,26 @@ final class RequestStats {
   }
 
   /**
-   * @return the requests with a time in an hour before those of {@link #hours()}, or not counted
-   *   because too many hours are tracked.
+   * @return the requests with a time outside the hours of {@link #hours()}, before or after them, or
+   *   not counted because too many hours are tracked.
    */
-  long hoursEarlier() {
-    if (this.hours.isEmpty()) return this.hoursDropped;
-    long first = this.hours.lastKey() - MAX_HOURS + 1;
-    long earlier = this.hoursDropped;
-    for (long[] count : this.hours.headMap(first).values()) earlier += count[0];
-    return earlier;
+  long hoursOutside() {
+    @Nullable LocalDate shown = hoursDay();
+    if (shown == null) return this.hoursDropped;
+    long first = localHour(shown.atStartOfDay());
+    long outside = this.hoursDropped;
+    for (long[] count : this.hours.headMap(first).values()) outside += count[0];
+    for (long[] count : this.hours.tailMap(first + MAX_HOURS).values()) outside += count[0];
+    return outside;
+  }
+
+  /** @return the local time of a local hour from the epoch, as returned by {@link #hours()}. */
+  static LocalDateTime localTime(long hour) {
+    return LocalDateTime.ofEpochSecond(hour * 3600, 0, ZoneOffset.UTC);
+  }
+
+  private static long localHour(LocalDateTime time) {
+    return Math.floorDiv(time.toEpochSecond(ZoneOffset.UTC), 3600);
   }
 
   /**

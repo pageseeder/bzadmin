@@ -1006,6 +1006,16 @@
   <xsl:sequence select="concat(substring($time, 1, 10), ' ', substring($time, 12, 8))"/>
 </xsl:function>
 
+<!--
+  The colour slot of a status code, as in the chart of the status classes: 1 to 4 for 2xx to 5xx, 5
+  for the others
+-->
+<xsl:function name="f:status-slot" as="xs:integer">
+  <xsl:param name="code"/>
+  <xsl:variable name="class" select="xs:integer(number($code) idiv 100)"/>
+  <xsl:sequence select="if ($class ge 2 and $class le 5) then $class - 1 else 5"/>
+</xsl:function>
+
 <!-- A share of the requests that match: '12.5%' -->
 <xsl:function name="f:request-share" as="xs:string">
   <xsl:param name="count"/>
@@ -1037,7 +1047,8 @@
         <div class="request-counts">
           <xsl:apply-templates select="hours[hour]" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
           <xsl:apply-templates select="statuses" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
-          <xsl:apply-templates select="ranges, addresses, agents[* or @overflow = 'true']" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+          <xsl:apply-templates select="addresses" mode="bzadmin-request-clients"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+          <xsl:apply-templates select="agents[* or @overflow = 'true']" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
         </div>
         <xsl:apply-templates select="rows" mode="bzadmin-request-rows"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
       </xsl:otherwise>
@@ -1128,7 +1139,7 @@
         <tbody>
           <xsl:for-each select="status">
             <xsl:sort select="number(@count)" order="descending"/>
-            <xsl:variable name="slot" select="(index-of($classes, string(@class)), 5)[1]"/>
+            <xsl:variable name="slot" select="f:status-slot(@code)"/>
             <tr>
               <td class="number" data-sort="{@code}"><a href="{f:request-url($log, 'status', @code)}" title="Show only the requests with this status"><xsl:value-of select="@code"/></a></td>
               <td data-sort="{@class}"><span class="request-key slot-{$slot}"/><a href="{f:request-url($log, 'status', @class)}" title="Show only the requests with this class of status"><xsl:value-of select="if ($slot = 5) then concat(@class, ' (other)') else @class"/></a></td>
@@ -1144,16 +1155,19 @@
 </xsl:template>
 
 <!--
-  The requests by hour, over the last hours of the requests read, every hour shown
+  The requests by hour over one day (that of the file, or of the last request) in the time zone of the
+  server, every hour shown with its hour under its bar
 -->
 <xsl:template match="hours" mode="bzadmin-request-counts">
   <xsl:param name="log" as="element(request-log)"/>
   <xsl:variable name="labels" select="for $h in hour return concat(substring($h/@start, 1, 10), ' ', substring($h/@start, 12, 5))"/>
   <section class="panel request-hours" aria-labelledby="request-hours-title">
     <h3 id="request-hours-title">By hour</h3>
-    <p class="muted">The requests that match by hour, in the time zone of the log (<xsl:value-of select="if (@offset = 'Z') then 'UTC' else concat('UTC', @offset)"/>)<xsl:if test="number(@earlier) gt 0">: the last <xsl:value-of select="count(hour)"/> hours; <xsl:value-of select="f:count(@earlier)"/> earlier requests are not shown</xsl:if>.</p>
-    <bar-chart role="img" aria-label="{concat('Requests by hour, from ', $labels[1], ' to ', $labels[last()])}" aria-details="request-hours-table"
-               unit="requests" values="{string-join(hour/@count, ',')}" labels="{string-join($labels, ',')}"/>
+    <xsl:variable name="utc" select="if (@offset = 'Z') then 'UTC' else concat('UTC', @offset)"/>
+    <p class="muted">The requests that match by hour on <xsl:value-of select="@day"/>, in the time zone of the server (<xsl:value-of select="if (@zone = ('Z', 'UTC', @offset)) then $utc else concat(@zone, ', ', $utc)"/>)<xsl:if test="number(@outside) gt 0">; <xsl:value-of select="f:count(@outside)"/> requests on other days are not shown</xsl:if>.</p>
+    <bar-chart role="img" aria-label="{concat('Requests by hour on ', @day)}" aria-details="request-hours-table"
+               unit="requests" values="{string-join(hour/@count, ',')}" labels="{string-join($labels, ',')}"
+               ticks="{string-join(for $h in hour return substring($h/@start, 12, 2), ',')}"/>
     <details id="request-hours-table">
       <summary>Requests by hour, as a table</summary>
       <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by hour"><sortable-table>
@@ -1174,16 +1188,53 @@
   The requests by address range, address or User Agent: the leading values, each a link that adds it
   as a filter, then the others together
 -->
-<xsl:template match="ranges|addresses|agents" mode="bzadmin-request-counts">
+<xsl:template match="agents" mode="bzadmin-request-counts">
+  <xsl:param name="log" as="element(request-log)"/>
+  <section class="panel request-agents" aria-labelledby="request-agents-title">
+    <h3 id="request-agents-title">User Agents</h3>
+    <xsl:apply-templates select="." mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+  </section>
+</xsl:template>
+
+<!--
+  The clients, by address or by address range, in one panel: a switch shows one table or the other,
+  without script (radio buttons and :has in the CSS); addresses first
+-->
+<xsl:template match="addresses" mode="bzadmin-request-clients">
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:variable name="ranges" select="../ranges"/>
+  <section class="panel request-clients" aria-labelledby="request-clients-title">
+    <div class="request-clients-header">
+      <h3 id="request-clients-title">Clients</h3>
+      <xsl:if test="$ranges">
+        <fieldset class="request-clients-switch">
+          <legend class="visually-hidden">Group the clients by</legend>
+          <label><input type="radio" name="request-clients" id="show-client-addresses" value="addresses" checked="checked"/> Addresses</label>
+          <label><input type="radio" name="request-clients" id="show-client-ranges" value="ranges"/> Ranges</label>
+        </fieldset>
+      </xsl:if>
+    </div>
+    <div class="request-client-addresses">
+      <xsl:apply-templates select="." mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+    </div>
+    <xsl:if test="$ranges">
+      <div class="request-client-ranges">
+        <p class="muted">IPv4 addresses by <code>/24</code>, IPv6 by <code>/48</code>.</p>
+        <xsl:apply-templates select="$ranges" mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+      </div>
+    </xsl:if>
+    <p class="muted">Behind a proxy, the address is the proxy's unless Jetty uses a <code>ForwardedRequestCustomizer</code>.</p>
+  </section>
+</xsl:template>
+
+<!--
+  The table of the requests by address range, address or User Agent, with its notes
+-->
+<xsl:template match="ranges|addresses|agents" mode="bzadmin-request-count-table">
   <xsl:param name="log" as="element(request-log)"/>
   <xsl:variable name="kind" select="local-name()"/>
-  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Clients' else 'User Agents'"/>
+  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else 'User Agents'"/>
   <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else 'User Agent'"/>
-  <section class="panel request-{$kind}" aria-labelledby="request-{$kind}-title">
-    <h3 id="request-{$kind}-title"><xsl:value-of select="$title"/></h3>
-    <xsl:if test="$kind = 'ranges'">
-      <p class="muted">IPv4 addresses by <code>/24</code>, IPv6 by <code>/48</code>. Behind a proxy, the address is the proxy's unless Jetty uses a <code>ForwardedRequestCustomizer</code>.</p>
-    </xsl:if>
     <div class="table-scroll" tabindex="0" role="group" aria-label="{$title}"><sortable-table>
     <table class="basic-table request-counts-table" aria-label="{concat('Requests by ', lower-case($column))}">
       <thead><tr><th><xsl:value-of select="$column"/></th><th class="number">Requests</th><th class="number">Share</th></tr></thead>
@@ -1219,7 +1270,6 @@
     <xsl:if test="@overflow = 'true'">
       <p class="muted">Too many different values to count each of them: the counts of the values shown may be low, and the others are counted together.</p>
     </xsl:if>
-  </section>
 </xsl:template>
 
 <!--
@@ -1260,7 +1310,7 @@
             </xsl:choose></td>
             <td class="request-client"><xsl:value-of select="@ip"/><xsl:if test="@user != '-'"><span class="muted"> (<xsl:value-of select="@user"/>)</span></xsl:if></td>
             <td class="request-value"><xsl:if test="@method"><b><xsl:value-of select="@method"/></b><xsl:text> </xsl:text></xsl:if><xsl:value-of select="@target"/></td>
-            <td class="number" data-sort="{@status}"><span class="tag{if (number(@status) ge 500) then ' warning' else ''}"><xsl:value-of select="@status"/></span></td>
+            <td class="number" data-sort="{@status}"><span class="tag request-status slot-{f:status-slot(@status)}"><xsl:value-of select="@status"/></span></td>
             <td class="number" data-sort="{(@bytes, -1)[1]}"><xsl:value-of select="if (@bytes) then f:count(@bytes) else '—'"/></td>
             <td class="request-detail request-value"><xsl:value-of select="@referer"/></td>
             <td class="request-detail request-value"><xsl:value-of select="@agent"/></td>

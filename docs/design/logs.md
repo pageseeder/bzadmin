@@ -163,12 +163,13 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 | Address ranges | IPv4 `/24`, IPv6 `/48` | The 10 largest, then Other |
 | Addresses | The address as logged, cut at 256 characters | The 20 largest, then Other |
 | User Agents | The full string, cut at 512 characters; none as `-`; only the lines in the extended format | The 10 largest, then Other |
-| Hours | The hour of the request, in the offset of the first request read | Every hour from the first to the last request, at most 48 |
+| Hours | The local hour of the request in the time zone of the server (the JVM default), whatever the offset logged | The 24 hours of one day, from midnight: the date in the file name when the file has requests on that day, otherwise the day of the last request |
 
 - Leading values are ordered by count, then by value. Each grouping, and the hours, tracks at most 10,000 distinct values. A value first seen after that is counted only in Other, and the grouping is marked `overflow="true"`: its leading entries are then lower bounds. The page says so.
 - A client address that is not a valid IPv4 or IPv6 address, for example a host name when Jetty resolves names, is counted under its own text in Addresses and in `not-ip` of the ranges, outside the ranges and their Other. An IPv4-mapped IPv6 address is counted as the IPv4 address in its range.
 - A request whose time does not parse is counted everywhere but in the hours, and its row has no time.
-- The hours before those shown, and the requests of hours not tracked, are counted together in `earlier`.
+- The requests on other days than the one shown, and those of hours not tracked, are counted together in `outside`.
+- Every time in the output (`first`, `last`, the time of each row, the hours) is in the server's zone, the same instant as logged, so that the period, the hours and the rows read one clock. The server's zone is used because log files are rotated and named at its midnight, while Jetty logs times in UTC by default. A date in the file name is a year, month and day separated by `-` or `_` (`2026_12_09.request.log`); a month alone is not a day. On a day when clocks change, the hour skipped has no request and the hour repeated counts both.
 
 ### Rows
 
@@ -190,7 +191,8 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
   <ranges not-ip="0" overflow="false"><range count="1250" cidr="203.0.113.0/24"/></ranges>
   <addresses overflow="false"><address count="1100" ip="203.0.113.7"/><other count="150" values="31"/></addresses>
   <agents overflow="false"><agent count="900">Mozilla/5.0 …</agent><agent count="350">-</agent></agents>
-  <hours offset="Z" earlier="0"><hour start="2026-12-09T00:00:00Z" count="41"/>…</hours>
+  <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
+    <hour start="2026-12-09T00:00:00+11:00" count="41"/>…</hours>
   <rows requested="1000" kept="1000" dropped="0">
     <row n="268100" ip="203.0.113.7" user="-" time="2026-12-09T23:59:41Z" method="GET"
          target="/missing.html" protocol="HTTP/1.1" status="404" bytes="312"
@@ -209,8 +211,8 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 
 - The Requests view of the Logs page, a tab after Files, at `/bzadmin/logs/requests?id=…` (service `bzadmin-logs-requests`, with `ListLogFiles` for the selector): the file selector, the filters form, the key metrics (requests matched of recognized, unrecognized lines, time span, coverage), then the counts and the rows.
 - Status has a `<pie-chart>` of the classes `2xx` to `5xx`, then the other classes together, beside a table of the codes with their class. Each class keeps its colour whatever the counts or filters, and the table names it, so the colour is never the only key. The colours are a categorical palette checked for colour-vision deficiency in light and dark mode.
-- Hours are a `<bar-chart unit="requests">`, which shows counts rather than sizes and an hour without requests at the baseline, with a table of the same hours in a `<details>`.
-- Address ranges, addresses and User Agents are tables with their count and share, without charts: their leading values change with the filters, so colours by rank would not identify them.
+- Hours are a `<bar-chart unit="requests">`, which shows counts rather than sizes and an hour without requests at the baseline, with the hour under each bar (`ticks`), and the day and time zone (its ID and the offset at midnight) in the text above, and a table of the same hours in a `<details>`. The chart takes half the width beside the other counts.
+- Address ranges, addresses and User Agents are tables with their count and share, without charts: their leading values change with the filters, so colours by rank would not identify them. Addresses and address ranges share one Clients panel, with a switch (two radio buttons) that shows one table or the other, addresses first; it works without script, and its choice is not kept when the view is reloaded.
 - Values in the tables link to the same view with that value added as a filter (`status` with a code or class, `ip` with a range's CIDR or an address, `agent` with the string, its first 256 characters when longer), so filters can be added without typing them. `-` and addresses that are names are not links. "Show every request" removes the filters.
 - Rows are in a `<sortable-table>`, most recent first, with the time, client (and user), request, status and bytes as columns. The referrer and User Agent are in the row's tooltip, and a checkbox shows them as columns with CSS (`:has()`), without script.
 - The filters form works without script, as a `GET` form. With script, `bzadmin-logs.js` replaces `#request-log-view` in place, puts the file and filters in the address (`history.pushState`, without blank filters or the default number of rows) and shows the analysis again on Back and Forward. A response that is not OK (an invalid filter, a file gone, too many reads) is opened as a page, which explains it.
@@ -225,7 +227,7 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 
 - `RequestLineTest`: both formats, the extra trailing fields of Jetty 9, escaped quotes, `-` fields, a request line that is not three parts, an offset other than GMT, times that do not parse, lines in neither format.
 - `RequestFilterTest`: IPv4, IPv6 and mapped addresses and their ranges, names that are not addresses; filters by code and class, address and range, User Agent, together; invalid filters.
-- `RequestScanTest`: counts and rows of a file, Other and the 10,000-value limit with `overflow`, the hours across midnight and the 48-hour limit; reads: the last 128 MiB of a larger text file starting at a line boundary, `partial` and `from`, archives with `stopped`; the rows limits by number and by 4 MiB.
+- `RequestScanTest`: counts and rows of a file, Other and the 10,000-value limit with `overflow`, the day of the file or of the last request in the server's zone, days when clocks change, dates in file names; reads: the last 128 MiB of a larger text file starting at a line boundary, `partial` and `from`, archives with `stopped`; the rows limits by number and by 4 MiB.
 - `AdminOperationsTest`: the XML, JSON and HTML, the filters and `rows`, an archive, an invalid filter, a file not found or outside the log directory, the view without a file. `AccessPolicyTest` and `DirectInvocationTest` (through the fixture JAR) check its authorization.
 - `bars.test.js`: the tooltips and largest value in requests.
 - `LogsXsltTest`: the view with and without a file, the selected file and filters in the form, filter links, the coverage and overflow notes, the errors, the link from the Files view.

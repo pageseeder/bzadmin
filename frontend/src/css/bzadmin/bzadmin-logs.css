@@ -229,13 +229,10 @@
   }
   .request-counts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    /* At most two columns: the hours, like each count, take half the width */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(28rem, (100% - var(--space-5)) / 2)), 1fr));
     gap: 0 var(--space-5);
     align-items: start;
-    /* The hours span the row: one bar per hour needs the width */
-    .request-hours {
-      grid-column: 1 / -1;
-    }
   }
   .request-counts-table,
   .request-rows-table {
@@ -256,22 +253,55 @@
   }
   /*
     The status classes, each in the same colour whatever the counts (2xx to 5xx, then the others in
-    grey), validated as a categorical palette in light and dark mode; the table beside the chart
-    names each class and gives its count, so colour is never the only key.
+    grey), validated as a categorical palette in light and dark mode, in the chart and in the tags of
+    the rows; the table beside the chart names each class and gives its count, and each tag its
+    code, so colour is never the only key. The text on each fill has a contrast of at least 4.5:1.
   */
-  .request-statuses {
-    --chart-border: var(--surface);
+  #request-log-view {
     --chart-slice-1: #066aa2;
     --chart-slice-2: #00b894;
     --chart-slice-3: #f2a600;
     --chart-slice-4: #ec4647;
     --chart-slice-5: var(--border-strong);
+    --status-on-1: #fff;
+    --status-on-dark: #111;
     @media (prefers-color-scheme: dark) {
       --chart-slice-1: #338ced;
       --chart-slice-2: #00a888;
       --chart-slice-3: #d28e05;
       --chart-slice-4: #e5484d;
+      --status-on-1: #111;
     }
+  }
+  .request-status {
+    background-color: var(--chart-slice-5);
+    border-color: var(--chart-slice-5);
+    color: var(--text);
+    &.slot-1 {
+      background-color: var(--chart-slice-1);
+      border-color: var(--chart-slice-1);
+      color: var(--status-on-1);
+    }
+    &.slot-2,
+    &.slot-3,
+    &.slot-4 {
+      color: var(--status-on-dark);
+    }
+    &.slot-2 {
+      background-color: var(--chart-slice-2);
+      border-color: var(--chart-slice-2);
+    }
+    &.slot-3 {
+      background-color: var(--chart-slice-3);
+      border-color: var(--chart-slice-3);
+    }
+    &.slot-4 {
+      background-color: var(--chart-slice-4);
+      border-color: var(--chart-slice-4);
+    }
+  }
+  .request-statuses {
+    --chart-border: var(--surface);
     .request-chart {
       display: flex;
       flex-wrap: wrap;
@@ -309,6 +339,54 @@
       }
     }
   }
+  /* The clients by address or by range: one table at a time, chosen by the switch, without script */
+  .request-clients-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+  .request-clients-switch {
+    display: inline-flex;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    font-size: 0.875rem;
+    label {
+      padding: var(--space-2) var(--space-4);
+      cursor: pointer;
+      &:has(:checked) {
+        background: var(--action-fill);
+        color: var(--action-on-fill);
+      }
+      &:has(:focus-visible) {
+        outline: 2px solid var(--action-fill);
+        outline-offset: -4px;
+      }
+      + label {
+        border-inline-start: 1px solid var(--border-strong);
+      }
+    }
+    /* The buttons themselves are hidden, not removed: the labels stay keyboard and screen-reader controls */
+    input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (forced-colors: active) {
+      label:has(:checked) {
+        background: Highlight;
+        color: HighlightText;
+      }
+    }
+  }
+  .request-clients:has(#show-client-addresses:checked) .request-client-ranges,
+  .request-clients:has(#show-client-ranges:checked) .request-client-addresses {
+    display: none;
+  }
   /* The referrer and User Agent, shown as columns by the checkbox above the table, without script */
   .request-details-toggle label {
     display: inline-flex;
@@ -328,6 +406,18 @@
     }
     td {
       vertical-align: top;
+    }
+    /* The status and the bytes as narrow as their values: the request takes the rest of the width */
+    .number {
+      width: 1%;
+      white-space: nowrap;
+    }
+    /*
+      The sort icon of a text column just after its heading: at the far edge of the wide request
+      column, it would look like the heading of an empty column before the status
+    */
+    th:not(.number) > .sort-button {
+      justify-content: flex-start;
     }
   }
 }

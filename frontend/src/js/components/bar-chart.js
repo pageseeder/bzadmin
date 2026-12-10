@@ -13,6 +13,9 @@
  * With `unit="requests"`, the values are numbers of requests: the tooltips and the largest value
  * are counts, and `counts` is not used.
  *
+ * With `ticks`, one short label per slot (such as the hour, `00,01,…`), each is shown under its bar
+ * in place of the first and last labels.
+ *
  * Colours come from classes (`--chart-bar`, `--chart-bar-marked` in the CSS), not `style`, to fit
  * the CSP. The element itself carries `role="img"`, its label and `aria-details` to the table of
  * the same data.
@@ -28,7 +31,7 @@ const HEIGHT = 160;
 // The gap between bars, the widest bar and the radius of their tops
 const GAP = 2;
 const MAX_BAR = 40;
-const RADIUS = 2;
+const RADIUS = 6;
 
 function element(name, attributes = {}) {
   const node = document.createElementNS(SVG, name);
@@ -51,7 +54,7 @@ function bar(x, width, height) {
 }
 
 class BarChart extends HTMLElement {
-  static observedAttributes = ['values', 'labels', 'counts', 'marked', 'marked-label', 'unit'];
+  static observedAttributes = ['values', 'labels', 'counts', 'marked', 'marked-label', 'unit', 'ticks'];
 
   connectedCallback() {
     this.#render();
@@ -67,6 +70,7 @@ class BarChart extends HTMLElement {
     const counts = toList(this.getAttribute('counts')).map((c) => Number(c) || 0);
     const marked = new Set(toList(this.getAttribute('marked')));
     const unit = this.getAttribute('unit') ?? 'size';
+    const ticks = toList(this.getAttribute('ticks'));
     const max = Math.max(0, ...values.filter((v) => v !== null));
 
     // Stretched to the width of the element at a fixed height: the radius of the tops stays small
@@ -105,7 +109,17 @@ class BarChart extends HTMLElement {
     scale.className = 'bar-chart-max';
     scale.textContent = describeMax(max, unit);
     const parts = [scale, svg];
-    if (labels.length > 1) {
+    if (ticks.length > 0) {
+      // A label under each bar, in slots as wide as those of the bars
+      const row = document.createElement('div');
+      row.className = 'bar-chart-ticks';
+      labels.forEach((_, i) => {
+        const tick = document.createElement('span');
+        tick.textContent = ticks[i] ?? '';
+        row.append(tick);
+      });
+      parts.push(row);
+    } else if (labels.length > 1) {
       // The first and last labels under the axis, so that the bars can be placed without hovering
       const range = document.createElement('div');
       range.className = 'bar-chart-range';

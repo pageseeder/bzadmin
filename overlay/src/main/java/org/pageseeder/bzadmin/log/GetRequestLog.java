@@ -4,12 +4,17 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.NoSuchFileException;
-import java.time.Instant;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.pageseeder.berlioz.content.ContentStatus;
 import org.pageseeder.berlioz.content.Generator;
@@ -41,6 +46,11 @@ import org.jspecify.annotations.Nullable;
  * and at most {@value LogReads#MAX_CONCURRENT} reads of log files at the same time. Nothing is kept
  * after the response.
  *
+ * <p>Times are written in the time zone of the server, the one in which log files are usually
+ * rotated and named, whatever the offset logged (the instants are the same). The hours are those of
+ * one day in that zone: the date in the name of the file ({@code 2026_12_09.request.log}) when the
+ * file has requests on that day, otherwise the day of the last request.
+ *
  * <h3>Parameters</h3>
  * <ul>
  *   <li>{@code id} or {@code name}: the log file, as for {@link GetLogEntries}; without either,
@@ -60,7 +70,8 @@ import org.jspecify.annotations.Nullable;
  *   <ranges overflow="false" not-ip="0"><range cidr="203.0.113.0/24" count="1250"/><other count="0" values="0"/></ranges>
  *   <addresses overflow="false"><address ip="203.0.113.7" count="1100"/><other count="150" values="31"/></addresses>
  *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
- *   <hours offset="+00:00" earlier="0"><hour start="2026-12-09T00:00:00Z" count="41"/></hours>
+ *   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
+ *     <hour start="2026-12-09T00:00:00+11:00" count="41"/></hours>
  *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." user="-" time="..." method="GET" target="/missing.html"
  *         protocol="HTTP/1.1" status="404" bytes="312" referer="-" agent="..."/></rows>
  * </request-log>
@@ -115,7 +126,7 @@ public final class GetRequestLog implements Generator {
     @Nullable LogFile file = id != null ? logs.find(id) : logs.findByName(name);
     if (file == null) return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
     if (!LogReads.acquire()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
-    RequestStats stats = new RequestStats(filter, rows, MAX_ROW_CHARS);
+    RequestStats stats = new RequestStats(filter, rows, MAX_ROW_CHARS, ZoneId.systemDefault(), dateInName(file.name()));
     RequestScan scan;
     try (SeekableByteChannel channel = file.open()) {
       scan = file.compressed()
@@ -151,10 +162,12 @@ public final class GetRequestLog implements Generator {
     out.field("recognized", stats.recognized());
     out.field("unrecognized", stats.lines() - stats.recognized());
     out.field("matched", stats.matched());
+    // Every time in the zone of the hours, the server's, so that the page reads one clock
+    ZoneId zone = stats.zone();
     @Nullable OffsetDateTime first = stats.first();
     @Nullable OffsetDateTime last = stats.last();
-    if (first != null) out.field("first", time(first));
-    if (last != null) out.field("last", time(last));
+    if (first != null) out.field("first", time(first, zone));
+    if (last != null) out.field("last", time(last, zone));
 
     out.startObject("filter");
     for (String[] parameter : filter.parameters()) out.field(parameter[0], parameter[1]);
@@ -196,18 +209,21 @@ public final class GetRequestLog implements Generator {
     counts(stats.agents, TOP_AGENTS, "agent", "text", true, out);
     out.endObject();
 
-    @Nullable ZoneOffset offset = stats.offset();
+    @Nullable LocalDate day = stats.hoursDay();
     out.startObject("hours");
-    if (offset != null) out.field("offset", offset.getId());
-    out.field("earlier", stats.hoursEarlier());
+    out.field("zone", zone.getId());
+    if (day != null) {
+      out.field("day", day.toString());
+      out.field("offset", offset(zone, day.atStartOfDay()).getId());
+    }
+    out.field("outside", stats.hoursOutside());
     out.startArray("values", ContextOption.JSON_ONLY);
-    if (offset != null) {
-      for (long[] hour : stats.hours()) {
-        out.startObject("hour");
-        out.field("start", time(Instant.ofEpochSecond(hour[0] * 3600 - offset.getTotalSeconds()).atOffset(offset)));
-        out.field("count", hour[1]);
-        out.endObject();
-      }
+    for (long[] hour : stats.hours()) {
+      LocalDateTime start = RequestStats.localTime(hour[0]);
+      out.startObject("hour");
+      out.field("start", time(OffsetDateTime.of(start, offset(zone, start))));
+      out.field("count", hour[1]);
+      out.endObject();
     }
     out.endArray();
     out.endObject();
@@ -218,7 +234,7 @@ public final class GetRequestLog implements Generator {
     out.field("kept", rows.size());
     out.field("dropped", stats.rowsDropped());
     out.startArray("values", ContextOption.JSON_ONLY);
-    for (Row row : rows) row(row, out);
+    for (Row row : rows) row(row, zone, out);
     out.endArray();
     out.endObject();
 
@@ -252,12 +268,12 @@ public final class GetRequestLog implements Generator {
     }
   }
 
-  private static void row(Row row, OutputWriter out) {
+  private static void row(Row row, ZoneId zone, OutputWriter out) {
     out.startObject("row");
     if (row.n > 0) out.field("n", row.n);
     out.field("ip", row.address);
     out.field("user", row.user);
-    if (row.time != null) out.field("time", time(row.time));
+    if (row.time != null) out.field("time", time(row.time, zone));
     if (row.method != null) out.field("method", row.method);
     out.field("target", row.target);
     if (row.protocol != null) out.field("protocol", row.protocol);
@@ -267,6 +283,32 @@ public final class GetRequestLog implements Generator {
     if (row.agent != null) out.field("agent", row.agent);
     if (!row.cut.isEmpty()) out.field("cut", String.join(" ", row.cut));
     out.endObject();
+  }
+
+  /** The date (year, month and day) in the name of a file, such as {@code 2026_12_09.request.log}. */
+  private static final Pattern DATE_IN_NAME = Pattern.compile("(?<![0-9])((?:19|20)[0-9]{2})[-_](0[1-9]|1[0-2])[-_](0[1-9]|[12][0-9]|3[01])(?![0-9])");
+
+  /** @return the first valid date in the name of the file, if any. */
+  static @Nullable LocalDate dateInName(String name) {
+    Matcher m = DATE_IN_NAME.matcher(name);
+    while (m.find()) {
+      try {
+        return LocalDate.of(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+      } catch (DateTimeException ex) {
+        // Such as February 31st: not a date
+      }
+    }
+    return null;
+  }
+
+  /** @return the offset of a local time in the zone; for a time skipped by a change, the offset before it. */
+  private static ZoneOffset offset(ZoneId zone, LocalDateTime time) {
+    return zone.getRules().getOffset(time);
+  }
+
+  /** @return the same instant as a time in the zone. */
+  static String time(OffsetDateTime time, ZoneId zone) {
+    return time(time.atZoneSameInstant(zone).toOffsetDateTime());
   }
 
   private static String time(OffsetDateTime time) {

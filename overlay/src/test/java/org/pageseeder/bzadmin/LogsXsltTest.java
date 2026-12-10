@@ -591,7 +591,7 @@ final class LogsXsltTest {
       + "<ranges overflow='false' not-ip='1'><range count='8' cidr='203.0.113.0/24'/><range count='1' cidr='2001:db8::/48'/></ranges>"
       + "<addresses overflow='false'><address count='7' ip='203.0.113.7'/><address count='1' ip='proxy.example.org'/><other count='2' values='2'/></addresses>"
       + "<agents overflow='true'><agent count='5'>Mozilla/5.0 &amp; co</agent><agent count='2'>-</agent><other count='3'/></agents>"
-      + "<hours offset='Z' earlier='0'><hour start='2026-12-09T00:00:00Z' count='4'/><hour start='2026-12-09T01:00:00Z' count='0'/><hour start='2026-12-09T02:00:00Z' count='6'/></hours>"
+      + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4'/><hour start='2026-12-09T01:00:00+11:00' count='0'/><hour start='2026-12-09T02:00:00+11:00' count='6'/></hours>"
       + "<rows requested='1000' kept='2' dropped='0'>"
       + "<row n='11' ip='203.0.113.7' user='-' time='2026-12-09T23:59:41Z' method='GET' target='/a?b=&lt;c&gt;' protocol='HTTP/1.1' status='404' bytes='312' referer='-' agent='Mozilla/5.0'/>"
       + "<row n='12' ip='203.0.113.7' user='alice' time='2026-12-09T23:59:58Z' target='\\x16\\x03' status='400'/>"
@@ -631,9 +631,14 @@ final class LogsXsltTest {
     assertTrue(html.contains("<span class=\"request-key slot-4\"></span><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=5xx\""), html);
     assertTrue(html.contains("<td class=\"number\" data-sort=\"6\">60.0%</td>"), html);
     // Hours, every hour shown
-    assertTrue(html.contains("unit=\"requests\" values=\"4,0,6\" labels=\"2026-12-09 00:00,2026-12-09 01:00,2026-12-09 02:00\""), html);
-    assertTrue(html.contains("in the time zone of the log (UTC)."), html);
+    assertTrue(html.contains("unit=\"requests\" values=\"4,0,6\" labels=\"2026-12-09 00:00,2026-12-09 01:00,2026-12-09 02:00\" ticks=\"00,01,02\""), html);
+    assertTrue(html.contains("by hour on 2026-12-09, in the time zone of the server (Australia/Sydney, UTC+11:00); 3 requests on other days are not shown."), html);
     // Ranges and addresses, filters as links; names are not links
+    // One Clients panel, addresses shown first, ranges by the switch
+    assertEquals(1, html.split("<section class=\"panel request-clients\"", -1).length - 1, html);
+    assertTrue(html.contains("id=\"show-client-addresses\" value=\"addresses\" checked>"), html);
+    assertTrue(html.indexOf("class=\"request-client-addresses\"") < html.indexOf("class=\"request-client-ranges\""), html);
+    assertFalse(html.contains("request-ranges-title"), html);
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;ip=203.0.113.0%2F24\" title=\"Show only these requests\">203.0.113.0/24</a>"), html);
     assertTrue(html.contains("<td class=\"request-value\">proxy.example.org</td>"), html);
     assertTrue(html.contains("1 requests from clients logged by name"), html);
@@ -647,6 +652,8 @@ final class LogsXsltTest {
     assertTrue(html.contains("<td class=\"request-value\"><b>GET</b> /a?b=&lt;c&gt;</td>"), html);
     assertTrue(html.contains("<td class=\"request-client\">203.0.113.7<span class=\"muted\"> (alice)</span></td>"), html);
     assertTrue(html.contains("<time datetime=\"2026-12-09T23:59:41Z\">2026-12-09 23:59:41</time>"), html);
+    // Each status tag in the colour of its class in the chart
+    assertTrue(html.contains("<span class=\"tag request-status slot-3\">404</span>"), html);
     assertTrue(html.contains("<td class=\"number\" data-sort=\"-1\">—</td>"), "No bytes: " + html);
     assertTrue(html.contains("<input type=\"checkbox\" id=\"show-request-details\">"), html);
     assertTrue(html.contains("The last 2 of the 10 requests that match. Bytes include the headers of the response"), html);
@@ -679,7 +686,7 @@ final class LogsXsltTest {
     assertTrue(stopped.contains("The archive reports 300 MB uncompressed."), stopped);
     String none = requests("", content("logs-requests", "ok",
         "<request-log id='0123456789abcdef' name='app.log' size='10' read='10' partial='false' lines='2' recognized='0' unrecognized='2' matched='0'>"
-        + "<filter/><statuses/><ranges overflow='false' not-ip='0'/><addresses overflow='false'/><agents overflow='false'/><hours earlier='0'/>"
+        + "<filter/><statuses/><ranges overflow='false' not-ip='0'/><addresses overflow='false'/><agents overflow='false'/><hours zone='UTC' outside='0'/>"
         + "<rows requested='1000' kept='0' dropped='0'/></request-log>"));
     assertTrue(none.contains("No line of this file is a request in the extended NCSA or NCSA format."), none);
     assertTrue(none.contains("<dt>Period</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), none);

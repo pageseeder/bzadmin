@@ -12,9 +12,16 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.zip.GZIPOutputStream;
 
@@ -61,8 +68,9 @@ final class RequestScanTest {
     assertEquals(OffsetDateTime.parse("2026-12-09T00:10:00Z"), stats.first());
     assertEquals(OffsetDateTime.parse("2026-12-09T03:30:00Z"), stats.last());
     List<long[]> hours = stats.hours();
-    assertEquals(4, hours.size(), "Every hour from the first to the last");
-    assertEquals(List.of(2L, 1L, 0L, 2L), hours.stream().map(h -> h[1]).collect(java.util.stream.Collectors.toList()));
+    assertEquals(RequestStats.MAX_HOURS, hours.size(), "Every hour of the day");
+    assertEquals(List.of(2L, 1L, 0L, 2L), hours.subList(0, 4).stream().map(h -> h[1]).collect(java.util.stream.Collectors.toList()));
+    assertTrue(hours.subList(4, 24).stream().allMatch(h -> h[1] == 0));
     List<Row> rows = stats.rows();
     assertEquals(5, rows.size());
     assertEquals(2, rows.get(0).n, "Line numbers from the start of the file");
@@ -174,22 +182,71 @@ final class RequestScanTest {
   }
 
   @Test
-  void showsTheLastHoursAcrossMidnight() throws Exception {
+  void showsTheDayOfTheFileInTheZoneOfTheServer() throws Exception {
+    // Three days, one request an hour, logged in UTC as Jetty does by default
     StringBuilder text = new StringBuilder();
-    // Three days, one request an hour, in another offset
     for (int day = 7; day <= 9; day++) {
       for (int hour = 0; hour < 24; hour++) {
-        text.append(line("192.0.2.1", String.format("%02d/Dec/2026:%02d:30:00 +1100", day, hour), "GET / HTTP/1.1", 200, "a")).append('\n');
+        text.append(line("192.0.2.1", String.format("%02d/Dec/2026:%02d:30:00 +0000", day, hour), "GET / HTTP/1.1", 200, "a")).append('\n');
       }
     }
-    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    ZoneId sydney = ZoneId.of("Australia/Sydney");
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000, sydney, LocalDate.of(2026, 12, 8));
     text(write(text.toString()), stats, Long.MAX_VALUE);
+    assertEquals(LocalDate.of(2026, 12, 8), stats.hoursDay());
     List<long[]> hours = stats.hours();
     assertEquals(RequestStats.MAX_HOURS, hours.size());
-    assertEquals(24, stats.hoursEarlier());
-    assertEquals("+11:00", stats.offset().getId());
+    assertEquals(LocalDateTime.of(2026, 12, 8, 0, 0), RequestStats.localTime(hours.get(0)[0]), "From local midnight");
     assertTrue(hours.stream().allMatch(h -> h[1] == 1));
+    assertEquals(48, stats.hoursOutside(), "Before and after the day");
+
+    // A day without requests: the day of the last request, in the zone
+    RequestStats other = new RequestStats(RequestFilter.NONE, 1000, 1_000_000, sydney, LocalDate.of(2026, 11, 30));
+    text(write(text.toString()), other, Long.MAX_VALUE);
+    assertEquals(LocalDate.of(2026, 12, 10), other.hoursDay(), "09 Dec 23:30 UTC is 10 Dec in Sydney");
+    assertEquals(11, other.hours().stream().mapToLong(h -> h[1]).sum());
   }
+
+  @Test
+  void countsTheHoursOfDaysWhenClocksChange() throws Exception {
+    ZoneId sydney = ZoneId.of("Australia/Sydney");
+    // 4 October 2026: 02:00 to 03:00; 5 April 2026: 03:00 back to 02:00
+    for (LocalDate day : List.of(LocalDate.of(2026, 10, 4), LocalDate.of(2026, 4, 5))) {
+      StringBuilder text = new StringBuilder();
+      Instant start = day.atStartOfDay(sydney).toInstant();
+      Instant end = day.plusDays(1).atStartOfDay(sydney).toInstant();
+      for (Instant t = start.plusSeconds(1800); t.isBefore(end); t = t.plusSeconds(3600)) {
+        OffsetDateTime utc = t.atOffset(ZoneOffset.UTC);
+        text.append(line("192.0.2.1", NCSA.format(utc), "GET / HTTP/1.1", 200, "a")).append('\n');
+      }
+      RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000, sydney, day);
+      text(write(text.toString()), stats, Long.MAX_VALUE);
+      List<Long> counts = stats.hours().stream().map(h -> h[1]).collect(java.util.stream.Collectors.toList());
+      assertEquals(RequestStats.MAX_HOURS, counts.size());
+      assertEquals(day.getMonthValue() == 10 ? 0L : 2L, counts.get(2), "The hour skipped or repeated");
+      assertEquals(0, stats.hoursOutside());
+    }
+  }
+
+  @Test
+  void writesTimesInTheZoneOfTheServer() {
+    ZoneId sydney = ZoneId.of("Australia/Sydney");
+    assertEquals("2026-12-10T10:30:00+11:00", GetRequestLog.time(OffsetDateTime.parse("2026-12-09T23:30:00Z"), sydney));
+    assertEquals("2026-07-10T09:30:00+10:00", GetRequestLog.time(OffsetDateTime.parse("2026-07-10T01:30:00+02:00"), sydney));
+    assertEquals("2026-12-09T23:30:00Z", GetRequestLog.time(OffsetDateTime.parse("2026-12-10T10:30:00+11:00"), ZoneOffset.UTC));
+  }
+
+  @Test
+  void readsTheDateInTheNameOfAFile() {
+    assertEquals(LocalDate.of(2026, 12, 9), GetRequestLog.dateInName("2026_12_09.request.log"));
+    assertEquals(LocalDate.of(2026, 12, 9), GetRequestLog.dateInName("access.2026-12-09.log.gz"));
+    assertNull(GetRequestLog.dateInName("request.log"));
+    assertNull(GetRequestLog.dateInName("access.2026-12.log"), "A month is not a day");
+    assertNull(GetRequestLog.dateInName("2026-02-31.log"));
+    assertNull(GetRequestLog.dateInName("12026-12-09.log"));
+  }
+
+  private static final DateTimeFormatter NCSA = DateTimeFormatter.ofPattern("dd/MMM/yyyy:HH:mm:ss Z", Locale.ENGLISH);
 
   @Test
   void readsAnArchiveFromItsStart() throws Exception {
