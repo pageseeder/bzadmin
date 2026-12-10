@@ -11,19 +11,31 @@ import javax.xml.transform.Source;
 import javax.xml.transform.Templates;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerException;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.sax.SAXResult;
+import javax.xml.transform.sax.SAXTransformerFactory;
+import javax.xml.transform.sax.TransformerHandler;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
 import org.jspecify.annotations.Nullable;
 import org.pageseeder.bzadmin.xslt.XsltDocumentationException.Type;
+import org.xml.sax.Attributes;
+import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
+import org.xml.sax.helpers.AttributesImpl;
+import org.xml.sax.helpers.XMLFilterImpl;
 
 /**
  * Generates the documentation of a stylesheet in the XSLT folder of the application or on the
  * classpath, including every stylesheet it imports or includes, from the XSLT folder or the classpath.
  *
  * <p>The stylesheets are only read as XML by {@code xsltdoc.xsl}, never compiled or executed.
+ *
+ * <p>The documentation names each stylesheet by its origin and a path relative to it
+ * ({@code origin} and {@code path} attributes, see {@link XsltOrigin}), never by its URI.
  *
  * <p>Thread-safe: the documentation stylesheet is compiled once, and each documentation uses its
  * own transformer and resolver.
@@ -99,10 +111,13 @@ public final class XsltDocumenter {
     Transformer transformer = templates().newTransformer();
     transformer.setURIResolver(resolver);
     transformer.setErrorListener(new Quiet());
-    transformer.setParameter("xslt-folder", resolver.folderUri());
     StringWriter xml = new StringWriter();
+    TransformerHandler serializer = serializer();
+    serializer.setResult(new StreamResult(xml));
+    Origins origins = new Origins(resolver);
+    origins.setContentHandler(serializer);
     try {
-      transformer.transform(source, new StreamResult(xml));
+      transformer.transform(source, new SAXResult(origins));
     } catch (TransformerException ex) {
       throw expected(ex, resolver);
     }
@@ -119,7 +134,7 @@ public final class XsltDocumenter {
         SAXParseException parse = (SAXParseException) cause;
         String path = parse.getSystemId();
         try {
-          path = resolver.path(new URL(path));
+          path = resolver.origin(new URL(path)).displayed();
         } catch (IOException | RuntimeException ignored) {
           // Keep the system ID
         }
@@ -146,6 +161,51 @@ public final class XsltDocumenter {
       }
     }
     return compiled;
+  }
+
+  private static TransformerHandler serializer() throws TransformerConfigurationException {
+    TransformerFactory factory = TransformerFactory.newInstance();
+    if (!factory.getFeature(SAXResult.FEATURE)) throw new TransformerConfigurationException("No SAX serializer available");
+    TransformerHandler handler = ((SAXTransformerFactory) factory).newTransformerHandler();
+    // As the output of xsltdoc.xsl
+    handler.getTransformer().setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+    handler.getTransformer().setOutputProperty(OutputKeys.INDENT, "yes");
+    return handler;
+  }
+
+  /**
+   * Replaces the <code>base-uri</code> attribute of the stylesheets, imports and includes that
+   * {@code xsltdoc.xsl} produces with their <code>origin</code> and <code>path</code>.
+   */
+  private static final class Origins extends XMLFilterImpl {
+
+    private static final String BASE_URI = "base-uri";
+
+    private final XsltDocumentationResolver resolver;
+
+    Origins(XsltDocumentationResolver resolver) {
+      this.resolver = resolver;
+    }
+
+    @Override
+    public void startElement(String uri, String localName, String qName, Attributes atts) throws SAXException {
+      int index = uri.isEmpty() ? atts.getIndex("", BASE_URI) : -1;
+      if (index < 0) {
+        super.startElement(uri, localName, qName, atts);
+        return;
+      }
+      XsltOrigin origin;
+      try {
+        origin = this.resolver.origin(new URL(atts.getValue(index)));
+      } catch (IOException ex) {
+        throw new SAXException("Unexpected stylesheet URI", ex);
+      }
+      AttributesImpl attributes = new AttributesImpl(atts);
+      attributes.removeAttribute(index);
+      attributes.addAttribute("", "origin", "origin", "CDATA", origin.code);
+      attributes.addAttribute("", "path", "path", "CDATA", origin.path);
+      super.startElement(uri, localName, qName, attributes);
+    }
   }
 
   /**

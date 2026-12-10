@@ -57,8 +57,8 @@ final class XsltDocumentationResolver implements URIResolver {
   /** The real path of the XSLT folder: the base of the URIs of the stylesheets it contains. */
   private final Path realFolder;
 
-  /** The URI of the real XSLT folder, in the same form as the URLs of the stylesheets. */
-  private final String folderUri;
+  /** The real path of WEB-INF, the parent of the XSLT folder, for the origin of stylesheets. */
+  private final Path webinf;
 
   private final ClassLoader loader;
 
@@ -76,15 +76,9 @@ final class XsltDocumentationResolver implements URIResolver {
   XsltDocumentationResolver(Path folder, ClassLoader loader) throws IOException {
     this.folder = folder.toAbsolutePath().normalize();
     this.realFolder = Files.isDirectory(folder) ? folder.toRealPath() : this.folder;
-    this.folderUri = this.realFolder.toUri().toURL().toString();
+    Path parent = this.folder.getParent();
+    this.webinf = XsltOrigin.realPath(parent != null ? parent : this.folder);
     this.loader = loader;
-  }
-
-  /**
-   * @return the URI of the XSLT folder, ending with '/'.
-   */
-  String folderUri() {
-    return this.folderUri;
   }
 
   /**
@@ -105,18 +99,11 @@ final class XsltDocumentationResolver implements URIResolver {
   }
 
   /**
-   * Returns the displayed path of a stylesheet: relative to the XSLT folder prefixed with 'xslt/'
-   * (like the paths of the XSLT page), or the JAR file name and entry.
+   * Returns the origin of a stylesheet that this resolver located: never where the application is
+   * installed.
    */
-  String path(URL url) {
-    String uri = url.toString();
-    if (uri.startsWith(this.folderUri)) return "xslt/" + uri.substring(this.folderUri.length());
-    int separator = uri.indexOf("!/");
-    if (uri.startsWith("jar:") && separator > 0) {
-      String jar = uri.substring(0, separator);
-      return jar.substring(jar.lastIndexOf('/') + 1) + uri.substring(separator);
-    }
-    return uri;
+  XsltOrigin origin(URL url) {
+    return XsltOrigin.of(url, this.realFolder, this.webinf, this.classpathFolders);
   }
 
   private URL locate(String href, @Nullable String base) throws XsltDocumentationException {
@@ -160,11 +147,8 @@ final class XsltDocumentationResolver implements URIResolver {
   /**
    * Records the classpath directory of a classpath resource found in the file system.
    */
-  private void addClasspathFolder(URL url, String resource) throws XsltDocumentationException {
-    Path classpathFolder = realPath(toPath(url, resource));
-    for (int i = Paths.get(resource).getNameCount(); i > 0 && classpathFolder != null; i--) {
-      classpathFolder = classpathFolder.getParent();
-    }
+  private void addClasspathFolder(URL url, String resource) {
+    Path classpathFolder = XsltOrigin.classpathFolder(url, resource);
     if (classpathFolder != null) this.classpathFolders.add(classpathFolder);
   }
 
@@ -241,9 +225,9 @@ final class XsltDocumentationResolver implements URIResolver {
         if (resource.toString().equals(uri)) return resource;
       }
     } catch (IOException ex) {
-      throw new XsltDocumentationException(Type.NOT_FOUND, "'" + path(url) + "' cannot be read", ex);
+      throw new XsltDocumentationException(Type.NOT_FOUND, "'" + origin(url) + "' cannot be read", ex);
     }
-    throw new XsltDocumentationException(Type.NOT_FOUND, "'" + path(url) + "' was not found on the classpath");
+    throw new XsltDocumentationException(Type.NOT_FOUND, "'" + origin(url) + "' was not found on the classpath");
   }
 
   private static void checkExtension(String href) throws XsltDocumentationException {
@@ -262,7 +246,7 @@ final class XsltDocumentationResolver implements URIResolver {
 
   private String displayed(Path path) {
     Path base = path.startsWith(this.realFolder) ? this.realFolder : this.folder;
-    return "xslt/" + base.relativize(path).toString().replace('\\', '/');
+    return "[webinf]/xslt/" + base.relativize(path).toString().replace('\\', '/');
   }
 
   private static XMLReader newReader() throws XsltDocumentationException {

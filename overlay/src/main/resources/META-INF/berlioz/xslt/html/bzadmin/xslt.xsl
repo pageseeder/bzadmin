@@ -126,7 +126,7 @@
 
 <!-- File views share their navigation and identity above the content panel. -->
 <xsl:template match="content[@name = ('xslt-doc', 'xslt-source')]" mode="bzadmin-secondary-nav">
-  <xsl:variable name="path" select="string((xslt-source/@path, xsltdoc-error/@path, /root/header/http-parameters/parameter[@name = 'path'][1], xsltdoc/stylesheet[1]/@path)[1])"/>
+  <xsl:variable name="path" select="string((xslt-source/@path, xsltdoc-error/@path, /root/header/http-parameters/parameter[@name = 'path'][1])[1])"/>
   <xsl:call-template name="bzadmin-secondary-link">
     <xsl:with-param name="href" select="concat(f:to-path('/bzadmin/xslt/doc'), '?path=', encode-for-uri($path))"/>
     <xsl:with-param name="label" select="'Documentation'"/>
@@ -142,8 +142,27 @@
 <xsl:template name="xslt-file-heading">
   <xsl:variable name="file" select="(xslt-source, xsltdoc-error, xsltdoc/stylesheet[1])[1]"/>
   <h2><xsl:value-of select="if ($file/@package) then 'Package' else 'Stylesheet'"/>: <xsl:value-of select="($file/@name, tokenize($file/@path, '/')[last()])[1]"/></h2>
-  <p class="path"><code><xsl:value-of select="$file/@path"/></code></p>
+  <p class="path"><code><xsl:value-of select="if ($file/@origin-path) then f:xslt-origin($file/@origin, $file/@origin-path)
+                                              else if ($file/@origin) then f:xslt-origin($file/@origin, $file/@path)
+                                              else $file/@path"/></code></p>
 </xsl:template>
+
+<!--
+  Where a stylesheet was read from (XsltOrigin): '[webinf]/' for WEB-INF (the XSLT folder,
+  classes or lib), 'classpath:' for a classpath folder elsewhere, the JAR file name and entry for
+  a JAR elsewhere. Never where the application is installed.
+-->
+<xsl:function name="f:xslt-origin" as="xs:string">
+  <xsl:param name="origin" as="xs:string?"/>
+  <xsl:param name="path" as="xs:string?"/>
+  <xsl:sequence select="concat(if ($origin = 'webinf') then '[webinf]/' else if ($origin = 'classpath') then 'classpath:' else '', $path)"/>
+</xsl:function>
+
+<!-- The anchor of the documentation of a stylesheet -->
+<xsl:function name="f:xslt-anchor" as="xs:string">
+  <xsl:param name="stylesheet" as="element()"/>
+  <xsl:sequence select="concat('stylesheet-', replace(concat($stylesheet/@origin, '/', $stylesheet/@path), '\W', '_'))"/>
+</xsl:function>
 
 <xsl:template match="content[@name='xslt-doc']" mode="bzadmin-content">
   <xsl:call-template name="xslt-file-heading"/>
@@ -204,7 +223,7 @@
         <ul>
           <li><a href="#xslt-stylesheets">Stylesheets <small>&#x25bc;</small></a></li>
         <xsl:for-each select="stylesheet">
-          <li><a href="#stylesheet-{replace(@path, '\W', '_')}"><xsl:value-of select="@name"/></a></li>
+          <li><a href="#{f:xslt-anchor(.)}"><xsl:value-of select="@name"/></a></li>
         </xsl:for-each>
         </ul>
       </li>
@@ -274,7 +293,7 @@
     <h2>All Stylesheets</h2>
     <xsl:for-each select="stylesheet">
       <h3 class="stylesheet-title"><xsl:value-of select="@name"/></h3>
-      <p><code><xsl:value-of select="@path"/></code></p>
+      <p><code><xsl:value-of select="f:xslt-origin(@origin, @path)"/></code></p>
     </xsl:for-each>
   </section>
 </xsl:template>
@@ -283,11 +302,11 @@
   Generates documentation for a single stylesheet.
 -->
 <xsl:template match="stylesheet" mode="xsltdoc">
-<section class="xsltdoc" id="stylesheet-{replace(@path, '\W', '_')}">
+<section class="xsltdoc" id="{f:xslt-anchor(.)}">
   <!-- All documentation remains available without JavaScript. -->
   <xsl:if test="count(../stylesheet) > 1">
   <h2><xsl:value-of select="if (@package) then 'Package' else 'Stylesheet'"/>: <xsl:value-of select="@name"/></h2>
-  <p class="path"><xsl:value-of select="@path"/></p>
+  <p class="path"><xsl:value-of select="f:xslt-origin(@origin, @path)"/></p>
   </xsl:if>
   <xsl:if test="@package">
     <p>Package <code><xsl:value-of select="@package"/></code>
@@ -353,7 +372,7 @@
 <li>
   <xsl:choose>
     <xsl:when test="@followed = 'no'"><code><xsl:value-of select="@_href"/></code> <small>(shadow attribute, not followed)</small></xsl:when>
-    <xsl:otherwise><a href="#stylesheet-{replace((@path, @href)[1], '\W', '_')}" class="goto"><xsl:value-of select="@href"/></a></xsl:otherwise>
+    <xsl:otherwise><a href="#{if (@path) then f:xslt-anchor(.) else concat('stylesheet-', replace(@href, '\W', '_'))}" class="goto"><xsl:value-of select="@href"/></a></xsl:otherwise>
   </xsl:choose>
   <xsl:if test="@use-when"><xsl:text> </xsl:text><small>use-when <code><xsl:value-of select="@use-when"/></code> (not evaluated)</small></xsl:if>
 </li>

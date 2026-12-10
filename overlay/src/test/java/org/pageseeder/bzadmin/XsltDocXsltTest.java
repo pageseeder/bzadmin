@@ -162,6 +162,32 @@ final class XsltDocXsltTest {
   }
 
   @Test
+  void showsWhereEachStylesheetComesFrom() throws Exception {
+    String html = page("bzadmin-xslt-doc", "xslt-doc", "org.pageseeder.bzadmin.xslt.GetXsltDocumentation",
+        "<xsltdoc scope='source'>"
+        + "<stylesheet name='a.xsl' origin='webinf' path='xslt/html/a.xsl'>"
+        + "<import href='classpath:META-INF/berlioz/xslt/b.xsl' origin='classpath' path='META-INF/berlioz/xslt/b.xsl'/>"
+        + "<include href='classpath:META-INF/berlioz/xslt/c.xsl' origin='webinf' path='lib/x.jar!/META-INF/berlioz/xslt/c.xsl'/></stylesheet>"
+        + "<stylesheet name='b.xsl' origin='classpath' path='META-INF/berlioz/xslt/b.xsl'/>"
+        + "<stylesheet name='c.xsl' origin='webinf' path='lib/x.jar!/META-INF/berlioz/xslt/c.xsl'/>"
+        + "<stylesheet name='d.xsl' origin='jar' path='y.jar!/META-INF/berlioz/xslt/d.xsl'/></xsltdoc>");
+    assertTrue(html.contains("<p class=\"path\"><code>[webinf]/xslt/html/a.xsl</code></p>"), "Heading: " + html);
+    assertTrue(html.contains("<p class=\"path\">classpath:META-INF/berlioz/xslt/b.xsl</p>"), html);
+    assertTrue(html.contains("<p class=\"path\">[webinf]/lib/x.jar!/META-INF/berlioz/xslt/c.xsl</p>"), html);
+    assertTrue(html.contains("<p class=\"path\">y.jar!/META-INF/berlioz/xslt/d.xsl</p>"), html);
+    assertTrue(html.contains("<a href=\"#stylesheet-classpath_META_INF_berlioz_xslt_b_xsl\" class=\"goto\">"), "Import to its section: " + html);
+    assertTrue(html.contains("id=\"stylesheet-classpath_META_INF_berlioz_xslt_b_xsl\""), html);
+  }
+
+  @Test
+  void showsWhereTheSourceComesFrom() throws Exception {
+    String html = page("bzadmin-xslt-source", "xslt-source", "org.pageseeder.bzadmin.xslt.GetXsltSource",
+        "<xslt-source path='xslt/html/a.xsl' name='a.xsl' location='classpath' origin='webinf'"
+        + " origin-path='lib/x.jar!/META-INF/berlioz/xslt/html/a.xsl' truncated='false'>x</xslt-source>");
+    assertTrue(html.contains("<p class=\"path\"><code>[webinf]/lib/x.jar!/META-INF/berlioz/xslt/html/a.xsl</code></p>"), html);
+  }
+
+  @Test
   void linksTheDocumentationToTheSource() throws Exception {
     String html = page("bzadmin-xslt-doc", "xslt-doc", "org.pageseeder.bzadmin.xslt.GetXsltDocumentation",
         "<xsltdoc-error path='xslt/html/a.xsl' type='not-found'>Not found</xsltdoc-error>");

@@ -109,7 +109,7 @@ final class XsltDocumenterTest {
       out.write(stylesheet("").getBytes("UTF-8"));
     }
     Path stub = write("xslt/stub.xsl", stylesheet("<xsl:import href='jar:" + jar.toUri() + "!/other.xsl'/>"));
-    assertFailure(stub, Type.NOT_FOUND, "'other.jar!/other.xsl' was not found on the classpath");
+    assertFailure(stub, Type.NOT_FOUND, "/other.jar!/other.xsl' was not found on the classpath");
   }
 
   @Test
@@ -120,6 +120,44 @@ final class XsltDocumenterTest {
     try (URLClassLoader loader = new URLClassLoader(new URL[]{this.temp.resolve("classes").toUri().toURL()}, null)) {
       String xml = new XsltDocumenter(this.temp.resolve("xslt"), loader).document(stub);
       assertEquals(List.of("stub.xsl", "main.xsl", "child.xsl"), attributes(xml, "name"));
+      // In WEB-INF (the parent of the XSLT folder), relative to it
+      assertEquals(List.of("webinf", "webinf", "webinf"), attributes(xml, "origin"));
+      assertEquals(List.of("xslt/stub.xsl", "classes/META-INF/berlioz/xslt/dir/main.xsl",
+          "classes/META-INF/berlioz/xslt/dir/sub/child.xsl"), attributes(xml, "path"));
+      assertNoLocation(xml);
+    }
+  }
+
+  @Test
+  void namesClasspathDirectoryOutsideWebinfByResource() throws Exception {
+    write("classes/META-INF/berlioz/xslt/dir/main.xsl", stylesheet("<xsl:include href='sub/child.xsl'/>"));
+    write("classes/META-INF/berlioz/xslt/dir/sub/child.xsl", stylesheet(""));
+    Path stub = write("app/WEB-INF/xslt/stub.xsl", stylesheet("<xsl:import href='classpath:META-INF/berlioz/xslt/dir/main.xsl'/>"));
+    try (URLClassLoader loader = new URLClassLoader(new URL[]{this.temp.resolve("classes").toUri().toURL()}, null)) {
+      String xml = new XsltDocumenter(this.temp.resolve("app/WEB-INF/xslt"), loader).document(stub);
+      assertEquals(List.of("webinf", "classpath", "classpath"), attributes(xml, "origin"));
+      assertEquals(List.of("xslt/stub.xsl", "META-INF/berlioz/xslt/dir/main.xsl",
+          "META-INF/berlioz/xslt/dir/sub/child.xsl"), attributes(xml, "path"));
+      Document doc = parse(xml);
+      assertEquals("classpath", xpath(doc, "/xsltdoc/stylesheet[1]/import/@origin"));
+      assertEquals("META-INF/berlioz/xslt/dir/main.xsl", xpath(doc, "/xsltdoc/stylesheet[1]/import/@path"));
+      assertEquals("META-INF/berlioz/xslt/dir/sub/child.xsl", xpath(doc, "/xsltdoc/stylesheet[2]/include/@path"));
+      assertNoLocation(xml);
+    }
+  }
+
+  @Test
+  void namesJarsByLocationInWebinfOrFileName() throws Exception {
+    Path inside = jar(this.temp.resolve("app/WEB-INF/lib/inside.jar"), "META-INF/berlioz/xslt/in.xsl");
+    Path outside = jar(this.temp.resolve("lib/outside.jar"), "META-INF/berlioz/xslt/out.xsl");
+    Path stub = write("app/WEB-INF/xslt/stub.xsl", stylesheet("<xsl:import href='classpath:META-INF/berlioz/xslt/in.xsl'/>"
+        + "<xsl:import href='classpath:META-INF/berlioz/xslt/out.xsl'/>"));
+    try (URLClassLoader loader = new URLClassLoader(new URL[]{inside.toUri().toURL(), outside.toUri().toURL()}, null)) {
+      String xml = new XsltDocumenter(this.temp.resolve("app/WEB-INF/xslt"), loader).document(stub);
+      assertEquals(List.of("webinf", "webinf", "jar"), attributes(xml, "origin"));
+      assertEquals(List.of("xslt/stub.xsl", "lib/inside.jar!/META-INF/berlioz/xslt/in.xsl",
+          "outside.jar!/META-INF/berlioz/xslt/out.xsl"), attributes(xml, "path"));
+      assertNoLocation(xml);
     }
   }
 
@@ -156,20 +194,20 @@ final class XsltDocumenterTest {
   @Test
   void failsOnMissingImport() throws Exception {
     Path a = write("a.xsl", stylesheet("<xsl:import href='missing.xsl'/>"));
-    assertFailure(a, Type.NOT_FOUND, "'xslt/missing.xsl' was not found");
+    assertFailure(a, Type.NOT_FOUND, "'[webinf]/xslt/missing.xsl' was not found");
   }
 
   @Test
   void failsOnMalformedImport() throws Exception {
     Path a = write("a.xsl", stylesheet("<xsl:import href='broken.xsl'/>"));
     write("broken.xsl", "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>\n<oops>");
-    assertFailure(a, Type.MALFORMED, "'xslt/broken.xsl' is not well-formed XML (line ");
+    assertFailure(a, Type.MALFORMED, "'[webinf]/xslt/broken.xsl' is not well-formed XML (line ");
   }
 
   @Test
   void failsOnMalformedStylesheet() throws Exception {
     Path a = write("a.xsl", "<xsl:stylesheet");
-    assertFailure(a, Type.MALFORMED, "'xslt/a.xsl' is not well-formed XML");
+    assertFailure(a, Type.MALFORMED, "'[webinf]/xslt/a.xsl' is not well-formed XML");
   }
 
   @Test
@@ -418,6 +456,21 @@ final class XsltDocumenterTest {
   }
 
   // Helpers -------------------------------------------------------------------------------------
+
+  private static Path jar(Path jar, String entry) throws IOException {
+    Files.createDirectories(jar.getParent());
+    try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+      out.putNextEntry(new JarEntry(entry));
+      out.write(stylesheet("").getBytes("UTF-8"));
+    }
+    return jar;
+  }
+
+  /** The documentation never says where the application is installed. */
+  private void assertNoLocation(String xml) throws IOException {
+    assertTrue(!xml.contains("file:/") && !xml.contains("base-uri") && !xml.contains(this.temp.toRealPath().toString())
+        && !xml.contains(this.temp.toString()), xml);
+  }
 
   private Path write(String path, String content) throws IOException {
     Path file = this.temp.resolve(path);

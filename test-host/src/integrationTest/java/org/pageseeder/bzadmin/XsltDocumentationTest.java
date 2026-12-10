@@ -1,6 +1,7 @@
 package org.pageseeder.bzadmin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.http.HttpResponse;
@@ -54,6 +55,14 @@ final class XsltDocumentationTest {
     assertTrue(response.body().contains(".jar!/META-INF/berlioz/xslt/html/bzadmin.xsl\""), response.body());
     assertTrue(response.body().contains("<stylesheet name=\"_functions.xsl\""), response.body());
     assertEquals(200, host.get("/bzadmin/xslt/doc.html?path=xslt/html/bzadmin.xsl").statusCode());
+    assertNoLocation(response.body());
+  }
+
+  /** Stylesheets are named by their origin, never by where the application is installed. */
+  private static void assertNoLocation(String body) {
+    assertFalse(body.contains("file:/"), body);
+    assertFalse(body.contains("base-uri="), body);
+    assertFalse(body.contains(System.getProperty("user.dir")), body);
   }
 
   @Test
@@ -74,6 +83,9 @@ final class XsltDocumentationTest {
     HttpResponse<String> html = host.get("/bzadmin/xslt/doc.html?path=xslt/html/fixture.xsl");
     assertEquals(200, html.statusCode());
     assertTrue(html.body().contains(".jar!/META-INF/berlioz/xslt/fixture/nested/leaf.xsl"), "JAR entry path shown");
+    assertTrue(html.body().contains("<code>[webinf]/xslt/html/fixture.xsl</code>"), "Host file in WEB-INF");
+    assertNoLocation(response.body());
+    assertNoLocation(html.body());
   }
 
   @Test
@@ -83,7 +95,7 @@ final class XsltDocumentationTest {
     assertTrue(src.body().contains("<xsltdoc-error path=\"xslt/errors/missing-import.xsl\" type=\"not-found\">"), src.body());
     HttpResponse<String> html = host.get("/bzadmin/xslt/doc.html?path=xslt/errors/missing-import.xsl");
     assertEquals(422, html.statusCode());
-    assertTrue(html.body().contains("'xslt/errors/does-not-exist.xsl' was not found"), "Rendered in the page");
+    assertTrue(html.body().contains("'[webinf]/xslt/errors/does-not-exist.xsl' was not found"), "Rendered in the page");
   }
 
   @Test
@@ -112,7 +124,9 @@ final class XsltDocumentationTest {
     assertTrue(response.body().contains("f:to-path"), response.body());
     HttpResponse<String> html = host.get("/bzadmin/xslt/source.html?path=xslt/html/bzadmin/_functions.xsl");
     assertEquals(200, html.statusCode());
-    assertTrue(html.body().contains("<xml-source><pre><code>"), html.body());
+    assertTrue(html.body().contains("<xml-source stylesheet=\"xslt/html/bzadmin/_functions.xsl\" link=\""), html.body());
+    assertNoLocation(response.body());
+    assertNoLocation(html.body());
   }
 
   @Test

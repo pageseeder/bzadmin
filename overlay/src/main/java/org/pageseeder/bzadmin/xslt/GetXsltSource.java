@@ -9,6 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.Collections;
 
 import org.pageseeder.berlioz.content.Generator;
 import org.pageseeder.berlioz.content.Request;
@@ -34,11 +35,13 @@ import org.pageseeder.bzadmin.io.Utf8;
  *
  * <pre>{@code
  * <xslt-source path="xslt/html/bzadmin.xsl" name="bzadmin.xsl" location="classpath"
+ *              origin="webinf" origin-path="lib/pso-bzadmin-0.14.2.jar!/META-INF/berlioz/xslt/html/bzadmin.xsl"
  *              size="1234" truncated="false">&lt;xsl:stylesheet ...</xslt-source>
  * }</pre>
  *
- * <p>{@code location} is {@code file} or {@code classpath}; {@code size} is omitted when the
- * classpath does not report it. A path that is not a stylesheet in the XSLT folder or on the
+ * <p>{@code location} is {@code file} or {@code classpath}; {@code origin} and {@code origin-path}
+ * say where the stylesheet was read, as in the documentation ({@link XsltOrigin}); {@code size} is
+ * omitted when the classpath does not report it. A path that is not a stylesheet in the XSLT folder or on the
  * classpath is a 400.
  *
  * <p>In JSON: {@code {"path": "xslt/html/bzadmin.xsl", ..., "truncated": false, "text": "..."}}.
@@ -58,9 +61,13 @@ public final class GetXsltSource implements Generator {
     XsltStylesheet stylesheet = XsltStylesheet.locate(req.getEnvironment(), path);
     long size;
     byte[] bytes;
+    XsltOrigin origin;
+    Path folder = XsltOrigin.realPath(stylesheet.folder);
+    Path webinf = XsltOrigin.realPath(req.getEnvironment().getPrivateFolder().toPath());
     try {
       Path file = stylesheet.file;
       if (file != null) {
+        origin = XsltOrigin.of(file.toUri().toURL(), folder, webinf, Collections.emptySet());
         size = Files.size(file);
         try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
           bytes = in.readNBytes(MAX_SOURCE_BYTES + 1);
@@ -68,6 +75,8 @@ public final class GetXsltSource implements Generator {
       } else {
         URL url = stylesheet.loader.getResource(stylesheet.resource);
         if (url == null) throw new IOException("No resource " + stylesheet.resource);
+        Path classpathFolder = XsltOrigin.classpathFolder(url, stylesheet.resource);
+        origin = XsltOrigin.of(url, folder, webinf, classpathFolder != null ? Collections.singleton(classpathFolder) : Collections.emptySet());
         URLConnection connection = url.openConnection();
         // Do not keep the JAR file open
         connection.setUseCaches(false);
@@ -85,6 +94,8 @@ public final class GetXsltSource implements Generator {
     out.field("path", path);
     out.field("name", path.substring(path.lastIndexOf('/') + 1));
     out.field("location", stylesheet.file != null ? XsltFiles.Source.FILE.code() : XsltFiles.Source.CLASSPATH.code());
+    out.field("origin", origin.code);
+    out.field("origin-path", origin.path);
     if (size >= 0) out.field("size", size);
     out.field("truncated", truncated);
     out.field("text", Utf8.decode(ByteBuffer.wrap(bytes, 0, length), truncated), FieldOption.XML_TEXT);

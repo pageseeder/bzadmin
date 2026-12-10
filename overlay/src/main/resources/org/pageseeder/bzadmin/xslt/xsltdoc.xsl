@@ -10,8 +10,8 @@
   Changes from the original implementation:
   - each stylesheet reachable through imports and includes is documented once, in document order,
     instead of once per import path;
-  - the `path` of a stylesheet is relative to the application's XSLT folder, or the JAR entry for
-    a stylesheet on the classpath, instead of characters removed from its URI;
+  - each stylesheet, import and include has the `base-uri` of the stylesheet, which the caller
+    (XsltDocumenter) replaces with its `origin` and `path`, so the URI is never in the result;
   - XSLT 3.0 packages, modes, accumulators, packages used, exposed components and the global
     context item are documented, and other declarations are reported as unsupported.
 
@@ -33,11 +33,6 @@ exclude-result-prefixes="#all">
 
 <!-- Output as XML without declaration as it may be injected inside other XML content -->
 <xsl:output encoding="utf-8" method="xml" indent="yes" omit-xml-declaration="yes"/>
-
-<!--
-  URI of the application's XSLT folder, ending with '/'.
--->
-<xsl:param name="xslt-folder" select="''" as="xs:string"/>
 
 <!--
   Start of XSLT documentation.
@@ -79,20 +74,6 @@ exclude-result-prefixes="#all">
   </xsl:choose>
 </xsl:function>
 
-<!--
-  Returns the path to display for the stylesheet at the specified URI.
-
-  @param uri The URI of the stylesheet.
-
-  @return the path relative to the XSLT folder prefixed with 'xslt/', the JAR file name and entry
-          for a stylesheet in a JAR, or the URI otherwise.
--->
-<xsl:function name="f:path" as="xs:string">
-  <xsl:param name="uri" as="xs:string"/>
-  <xsl:sequence select="if ($xslt-folder and starts-with($uri, $xslt-folder)) then concat('xslt/', substring-after($uri, $xslt-folder))
-                        else if (starts-with($uri, 'jar:')) then concat(tokenize(substring-before($uri, '!/'), '/')[last()], '!/', substring-after($uri, '!/'))
-                        else $uri"/>
-</xsl:function>
 
 <!--
   Document element.
@@ -121,7 +102,7 @@ exclude-result-prefixes="#all">
 
 -->
 <xsl:template match="xsl:stylesheet|xsl:transform|xsl:package">
-<stylesheet name="{tokenize(base-uri(), '/')[last()]}" path="{f:path(base-uri())}">
+<stylesheet name="{tokenize(base-uri(), '/')[last()]}" base-uri="{base-uri()}">
   <xsl:copy-of select="@* except self::xsl:package/@name"/>
   <!-- An XSLT 3.0 package: its name would replace the file name -->
   <xsl:if test="self::xsl:package">
@@ -144,7 +125,7 @@ exclude-result-prefixes="#all">
   element as root): only its name and path are documented.
 -->
 <xsl:template match="/*[not(self::xsl:stylesheet or self::xsl:transform or self::xsl:package)]" priority="1">
-<stylesheet name="{tokenize(base-uri(), '/')[last()]}" path="{f:path(base-uri())}" simplified="yes"/>
+<stylesheet name="{tokenize(base-uri(), '/')[last()]}" base-uri="{base-uri()}" simplified="yes"/>
 </xsl:template>
 
 <!-- ========================================================================================== -->
@@ -266,7 +247,7 @@ exclude-result-prefixes="#all">
 <xsl:template match="xsl:import">
 <import>
   <xsl:copy-of select="@*"/>
-  <xsl:if test="@href"><xsl:attribute name="path" select="f:path(base-uri(document(@href, .)))"/></xsl:if>
+  <xsl:if test="@href"><xsl:attribute name="base-uri" select="base-uri(document(@href, .))"/></xsl:if>
   <xsl:sequence select="f:followed(.)"/>
   <xsl:sequence select="f:get-description(.)"/>
 </import>
@@ -282,7 +263,7 @@ exclude-result-prefixes="#all">
 <xsl:template match="xsl:include">
 <include>
   <xsl:copy-of select="@*"/>
-  <xsl:if test="@href"><xsl:attribute name="path" select="f:path(base-uri(document(@href, .)))"/></xsl:if>
+  <xsl:if test="@href"><xsl:attribute name="base-uri" select="base-uri(document(@href, .))"/></xsl:if>
   <xsl:sequence select="f:followed(.)"/>
   <xsl:sequence select="f:get-description(.)"/>
 </include>
