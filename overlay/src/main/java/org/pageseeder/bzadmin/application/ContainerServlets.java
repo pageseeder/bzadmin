@@ -45,6 +45,15 @@ final class ContainerServlets {
   /** The prefix of the context parameters of Jetty's default servlet, which take precedence over its own. */
   static final String JETTY_CONTEXT_PREFIX = "org.eclipse.jetty.servlet.Default.";
 
+  /** The container name for Jetty. */
+  private static final String JETTY = "jetty";
+
+  /** The container name for Tomcat. */
+  private static final String TOMCAT = "tomcat";
+
+  /** The container name for any other container. */
+  private static final String OTHER = "other";
+
   private ContainerServlets() {
   }
 
@@ -131,15 +140,15 @@ final class ContainerServlets {
         String welcomeServlets = "exact".equals(welcome) ? "exact" : Boolean.toString(jettyBoolean(welcome, false));
         boolean redirect = jettyBoolean(jetty(context, servlet, "redirectWelcome"), false);
         // Jetty's default servlet does not handle PUT or DELETE
-        return new DefaultServlet("jetty", allowed, false, welcomeServlets, redirect);
+        return new DefaultServlet(JETTY, allowed, false, welcomeServlets, redirect);
       }
       if (TOMCAT_DEFAULT.equals(type)) {
         @Nullable String listings = servlet.getInitParameter("listings");
         @Nullable String readonly = servlet.getInitParameter("readonly");
-        return new DefaultServlet("tomcat", Boolean.parseBoolean(listings), readonly != null && !Boolean.parseBoolean(readonly),
+        return new DefaultServlet(TOMCAT, Boolean.parseBoolean(listings), readonly != null && !Boolean.parseBoolean(readonly),
             null, null);
       }
-      return new DefaultServlet("other", null, null, null, null);
+      return new DefaultServlet(OTHER, null, null, null, null);
     }
     return new DefaultServlet("none", null, null, null, null);
   }
@@ -149,11 +158,11 @@ final class ContainerServlets {
    * @return {@code jetty}, {@code tomcat} or {@code other}.
    */
   static String container(@Nullable String serverInfo) {
-    if (serverInfo == null) return "other";
+    if (serverInfo == null) return OTHER;
     String info = serverInfo.toLowerCase(Locale.ROOT);
-    if (info.startsWith("jetty")) return "jetty";
-    if (info.contains("tomcat")) return "tomcat";
-    return "other";
+    if (info.startsWith(JETTY)) return JETTY;
+    if (info.contains(TOMCAT)) return TOMCAT;
+    return OTHER;
   }
 
   private static boolean isJsp(@Nullable String name, @Nullable String type, Collection<String> patterns) {
