@@ -29,10 +29,16 @@ final class SecurityReviewTest {
   private static final String VIEW = "/bzadmin/application.src?view=security";
 
   /** The checks, in the order of the view. */
-  private static final List<String> CHECKS = List.of("environment", "access-ceiling", "admin-mappings", "fallback-login",
-      "configuration-load", "control-network", "control-key", "error-detail", "profiling", "session-tracking",
-      "session-cookie", "session-timeout", "jsp-servlet", "directory-listing", "default-servlet-writes",
-      "container-configuration", "transport");
+  private static final List<String> CHECKS = List.of("environment", "access-ceiling", "berlioz-mapping", "admin-filter",
+      "admin-filter-coverage", "admin-filter-order", "fallback-login", "local-proxy", "configuration-load", "control-network",
+      "control-key", "error-detail", "profiling", "session-tracking", "session-cookie-secure", "session-cookie-http-only",
+      "session-cookie-prefix", "session-timeout", "jsp-servlet", "directory-listing", "default-servlet-writes",
+      "server-header", "error-pages", "request-https", "https-everywhere", "proxy-restrictions", "direct-access");
+
+  /** The categories of the checks, in the same order. */
+  private static final List<String> CATEGORIES = List.of("admin", "admin", "admin", "admin", "admin", "admin", "admin", "admin",
+      "berlioz", "berlioz", "berlioz", "berlioz", "berlioz", "session", "session", "session", "session", "session",
+      "container", "container", "container", "container", "container", "transport", "transport", "transport", "transport");
 
   @ParameterizedTest
   @EnumSource(HostExample.class)
@@ -44,20 +50,24 @@ final class SecurityReviewTest {
       String original = Files.readString(config);
 
       Document review = review(admin);
-      assertEquals(CHECKS, ids(review), example.name());
+      assertEquals(CHECKS, attributes(review, "id"), example.name());
+      assertEquals(CATEGORIES, attributes(review, "category"), example.name());
       assertEquals("default", xpath(review, "//security-review/@environment-source"));
       assertEquals("", xpath(review, "//security-review/@environment"));
       assertEquals("operate", check(review, "access-ceiling", "ceiling"));
 
       // The installations of docs/access.md: Berlioz by extension, the filter declared and covering it
-      assertEquals("verify", check(review, "admin-mappings", "result"), example.name());
-      assertEquals("extension", check(review, "admin-mappings", "berlioz"));
-      assertEquals("declared", check(review, "admin-mappings", "filter"));
-      assertEquals("", check(review, "admin-mappings", "uncovered"));
+      assertEquals("observed", check(review, "berlioz-mapping", "result"), example.name());
+      assertEquals("extension", check(review, "berlioz-mapping", "value"));
+      assertEquals("true", check(review, "admin-filter", "declared"));
+      assertEquals("observed", check(review, "admin-filter-coverage", "result"));
+      assertEquals("", check(review, "admin-filter-coverage", "uncovered"));
+      assertEquals("verify", check(review, "admin-filter-order", "result"));
 
       // The configuration of the test hosts
       assertEquals(example == HostExample.FALLBACK ? "hash" : "none", check(review, "fallback-login", "password"));
       assertEquals("observed", check(review, "fallback-login", "result"));
+      assertEquals("false", check(review, "local-proxy", "active"));
       assertEquals("ready", check(review, "configuration-load", "status"));
       assertEquals("off", check(review, "control-network", "value"));
       assertEquals("true", check(review, "control-key", "configured"));
@@ -68,13 +78,15 @@ final class SecurityReviewTest {
       if (example == HostExample.CONTAINER) {
         assertEquals("COOKIE", check(review, "session-tracking", "modes"));
         assertEquals("observed", check(review, "session-tracking", "result"));
-        assertEquals("observed", check(review, "session-cookie", "result"));
-        assertEquals("__Host-FIXTURESESSION", check(review, "session-cookie", "name"));
+        assertEquals("observed", check(review, "session-cookie-secure", "result"));
+        assertEquals("observed", check(review, "session-cookie-http-only", "result"));
+        assertEquals("host", check(review, "session-cookie-prefix", "prefix"));
+        assertEquals("__Host-FIXTURESESSION", check(review, "session-cookie-prefix", "name"));
         assertEquals("20", check(review, "session-timeout", "minutes"));
       } else {
         assertTrue(check(review, "session-tracking", "modes").contains("URL"), example.name());
         assertEquals("attention", check(review, "session-tracking", "result"), "URL tracking without a hint");
-        assertEquals("", check(review, "session-cookie", "name"));
+        assertEquals("", check(review, "session-cookie-prefix", "name"));
       }
 
       // The container's servlets: Tomcat registers Jasper (on the test classpath, as a Tomcat has it)
@@ -86,19 +98,20 @@ final class SecurityReviewTest {
         assertEquals("true", check(review, "jsp-servlet", "mapped"));
         assertEquals("verify", check(review, "jsp-servlet", "result"));
         assertEquals("tomcat", check(review, "directory-listing", "servlet"));
-        assertEquals("tomcat", check(review, "container-configuration", "container"));
+        assertEquals("tomcat", check(review, "server-header", "container"));
       } else {
         assertEquals("disabled", check(review, "jsp-servlet", "servlet"));
         assertEquals("", check(review, "jsp-servlet", "mapped"));
         assertEquals("observed", check(review, "jsp-servlet", "result"));
         assertEquals("jetty", check(review, "directory-listing", "servlet"));
-        assertEquals("jetty", check(review, "container-configuration", "container"));
+        assertEquals("jetty", check(review, "server-header", "container"));
       }
       assertEquals("false", check(review, "directory-listing", "allowed"));
       assertEquals("observed", check(review, "directory-listing", "result"));
       assertEquals("false", check(review, "default-servlet-writes", "writable"));
       assertEquals("observed", check(review, "default-servlet-writes", "result"));
-      assertEquals("verify", check(review, "container-configuration", "result"));
+      assertEquals("verify", check(review, "server-header", "result"));
+      assertEquals("verify", check(review, "error-pages", "result"));
 
       // The welcome settings of Jetty's default servlet, on the Overview
       Document summary = parse(admin.get("/bzadmin/application.src").body());
@@ -108,8 +121,12 @@ final class SecurityReviewTest {
       assertEquals(!Container.tomcat(), admin.get("/bzadmin/application.html").body().contains("Welcome files: also from servlets, by forward."));
 
       // HTTPS on the container, or behind the TLS-terminating proxy; plain HTTP for the host filter
-      assertEquals(example == HostExample.FILTER ? "false" : "true", check(review, "transport", "request-secure"), example.name());
-      assertEquals("verify", check(review, "transport", "result"));
+      boolean https = example != HostExample.FILTER;
+      assertEquals(String.valueOf(https), check(review, "request-https", "secure"), example.name());
+      assertEquals(https ? "observed" : "verify", check(review, "request-https", "result"));
+      for (String id : List.of("https-everywhere", "proxy-restrictions", "direct-access")) {
+        assertEquals("verify", check(review, id, "result"), id);
+      }
 
       // Production: development settings need attention
       environment(host, config, original, "production", "<berlioz profile=\"true\">");
@@ -135,15 +152,20 @@ final class SecurityReviewTest {
         assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "No session: " + format);
       }
       String page = admin.get("/bzadmin/application.html?view=security").body();
-      assertTrue(page.contains("aria-label=\"Security checks\""));
-      assertTrue(page.contains("popovertarget=\"security-info-control-key\""), "An explanation of each check");
+      for (String category : List.of("admin", "berlioz", "session", "container", "transport")) {
+        assertTrue(page.contains("id=\"security-category-" + category + "\""), category);
+      }
+      assertTrue(page.contains("popovertarget=\"security-info-control-key\""), "Why each check matters");
+      assertTrue(page.contains("<summary>What to check</summary>"), "What to check for a check to verify");
+      assertTrue(page.contains("id=\"security-action-only\""), "Only what needs action");
       assertFalse(page.contains("github.com"), "Self-contained: no external link");
       assertTrue(page.contains("id=\"security-metrics\""), "Key metrics");
-      assertTrue(page.contains("id=\"security-container-configuration\" data-result=\"verify\""));
+      assertTrue(page.contains("id=\"security-server-header\" data-result=\"verify\""));
       if (example != HostExample.CONTAINER) {
         assertTrue(page.contains("id=\"security-session-tracking\" data-result=\"attention\""), example.name());
+        assertTrue(page.contains("<summary>How to fix</summary>"), "How to fix a check that needs attention");
       }
-      assertFalse(admin.get("/bzadmin/application.html").body().contains("aria-label=\"Security checks\""), "Only in its view");
+      assertFalse(admin.get("/bzadmin/application.html").body().contains("id=\"security-category-admin\""), "Only in its view");
 
       // A viewer can see it
       if (!example.viewers().isEmpty()) {
@@ -161,11 +183,14 @@ final class SecurityReviewTest {
     return parse(response.body());
   }
 
-  private static List<String> ids(Document review) throws Exception {
-    List<String> ids = new ArrayList<>();
+  /**
+   * @return an attribute of every check, in order.
+   */
+  private static List<String> attributes(Document review, String attribute) throws Exception {
+    List<String> values = new ArrayList<>();
     int count = Integer.parseInt(xpath(review, "count(//security-review/check)"));
-    for (int i = 1; i <= count; i++) ids.add(xpath(review, "string((//security-review/check)[" + i + "]/@id)"));
-    return ids;
+    for (int i = 1; i <= count; i++) values.add(xpath(review, "string((//security-review/check)[" + i + "]/@" + attribute + ")"));
+    return values;
   }
 
   /**

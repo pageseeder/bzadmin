@@ -179,7 +179,7 @@
   }
 }
 
-/* Security view: each check with its result; Verify is outlined, so no result reads as a pass */
+/* Security view: a table for each category of checks; Verify is outlined, so no result reads as a pass */
 .security-review {
   .tag.verify {
     background-color: transparent;
@@ -187,21 +187,67 @@
     color: var(--text);
   }
 
-  .security-results {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: var(--space-2) var(--space-4);
-    margin: 0;
+  /* The environment hint, when it needs action: a short note above the panel */
+  .security-environment {
+    padding: var(--space-3) var(--space-4);
 
-    dd {
+    &:not(.alert, .warning) {
+      background: var(--surface-accent-subtle);
+      border-color: var(--accent);
+    }
+
+    p {
       margin: 0;
     }
   }
 
-  .security-checks {
-    /* The name of the check and its info button on one line */
-    tbody th {
+  /* The filter on the left, the legend of the results on the right; stacked when narrow */
+  .security-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    align-items: center;
+    gap: var(--space-4) var(--space-5);
+    margin-block-end: var(--space-6);
+  }
+
+  .security-results {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-3) var(--space-5);
+    margin: 0;
+
+    div {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    dt,
+    dd {
+      margin: 0;
+    }
+
+    dd {
       white-space: nowrap;
+    }
+  }
+
+  /* Fixed columns, so that the tables of the categories line up */
+  .security-checks {
+    table-layout: fixed;
+    width: 100%;
+
+    thead th:nth-child(1) {
+      width: 22%;
+    }
+
+    thead th:nth-child(2) {
+      width: 8rem;
+    }
+
+    thead th:nth-child(4) {
+      width: 22%;
     }
 
     td p {
@@ -210,6 +256,68 @@
       &:last-child {
         margin-bottom: 0;
       }
+    }
+
+    .security-where {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /*
+    How to fix (attention, amber) or what to check (verify, blue): a coloured summary, and a tinted
+    panel with a coloured edge when open. The padding is the same open or closed, and the negative
+    margin keeps the summary in line with the finding, so that opening it moves nothing sideways.
+  */
+  .security-fix {
+    --fix-text: var(--accent-strong);
+    --fix-surface: var(--surface-accent-subtle);
+    font-size: 0.875rem;
+    margin: var(--space-2) calc(-1 * var(--space-3)) 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+
+    summary {
+      color: var(--fix-text);
+      font-weight: 600;
+      width: fit-content;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    &[open] {
+      background: var(--fix-surface);
+      box-shadow: inset 3px 0 0 var(--fix-text);
+      padding-block-end: var(--space-3);
+
+      summary {
+        margin-block-end: var(--space-2);
+      }
+    }
+
+    pre {
+      margin: var(--space-2) 0 0;
+      padding: var(--space-3);
+      overflow-x: auto;
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+    }
+  }
+
+  tr[data-result='attention'] .security-fix {
+    --fix-text: var(--warning-text);
+    --fix-surface: var(--warning-subtle);
+  }
+
+  /* Only what needs attention or to be verified: no observed or unavailable row, no category without one */
+  &:has(#security-action-only:checked) {
+    tr:is([data-result='observed'], [data-result='unavailable']) {
+      display: none;
+    }
+
+    .security-category:not(:has(tr:is([data-result='attention'], [data-result='verify']))) {
+      display: none;
     }
   }
 }

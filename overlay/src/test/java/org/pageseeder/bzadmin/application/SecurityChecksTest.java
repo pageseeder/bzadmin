@@ -15,6 +15,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.pageseeder.bzadmin.application.SecurityChecks.Category;
 import org.pageseeder.bzadmin.application.SecurityChecks.Check;
 import org.pageseeder.bzadmin.application.SecurityChecks.Environment;
 import org.pageseeder.bzadmin.application.SecurityChecks.Hint;
@@ -71,25 +72,34 @@ final class SecurityChecksTest {
 
   @Test
   void flagsMappingProblemsInEveryEnvironment() {
-    List<String> none = List.of();
-    assertEquals(VERIFY, SecurityChecks.adminMappings("extension", false, true, none, false).result);
-    assertEquals(ATTENTION, SecurityChecks.adminMappings("none", true, true, none, false).result);
-    assertEquals(ATTENTION, SecurityChecks.adminMappings("extension", false, false, none, false).result);
-    Check uncovered = SecurityChecks.adminMappings("prefix", false, true, List.of("/xml/bzadmin/"), false);
+    assertEquals(OBSERVED, SecurityChecks.berliozMapping("extension", false).result);
+    Check none = SecurityChecks.berliozMapping("none", true);
+    assertEquals(ATTENTION, none.result);
+    assertEquals(true, none.facts.get("servlet-problem"));
+    assertFalse(SecurityChecks.berliozMapping("prefix", false).facts.containsKey("servlet-problem"));
+    assertEquals(OBSERVED, SecurityChecks.adminFilter(true).result);
+    assertEquals(ATTENTION, SecurityChecks.adminFilter(false).result);
+    assertEquals(OBSERVED, SecurityChecks.adminFilterCoverage(List.of(), false).result);
+    Check uncovered = SecurityChecks.adminFilterCoverage(List.of("/xml/bzadmin/"), false);
     assertEquals(ATTENTION, uncovered.result);
     assertEquals(List.of("/xml/bzadmin/"), uncovered.facts.get("uncovered"));
     // Mapped to the servlets by name: covers what they serve
-    assertEquals(VERIFY, SecurityChecks.adminMappings("prefix", false, true, List.of("/xml/bzadmin/"), true).result);
+    Check byName = SecurityChecks.adminFilterCoverage(List.of("/xml/bzadmin/"), true);
+    assertEquals(OBSERVED, byName.result);
+    assertFalse(byName.facts.containsKey("uncovered"));
+    // The dispatcher types and the order cannot be read
+    assertEquals(VERIFY, SecurityChecks.adminFilterOrder().result);
   }
 
   @Test
   void flagsTheFallbackLogin() {
-    assertEveryEnvironment(OBSERVED, env -> SecurityChecks.fallbackLogin("none", false, env));
-    assertEveryEnvironment(OBSERVED, env -> SecurityChecks.fallbackLogin("hash", false, env));
-    assertEveryEnvironment(ATTENTION, env -> SecurityChecks.fallbackLogin("incomplete", false, env));
-    assertEveryEnvironment(ATTENTION, env -> SecurityChecks.fallbackLogin("invalid", false, env));
-    assertDevelopmentOnly(env -> SecurityChecks.fallbackLogin("plain", false, env));
-    assertDevelopmentOnly(env -> SecurityChecks.fallbackLogin("plain", true, env));
+    assertEveryEnvironment(OBSERVED, env -> SecurityChecks.fallbackLogin("none", env));
+    assertEveryEnvironment(OBSERVED, env -> SecurityChecks.fallbackLogin("hash", env));
+    assertEveryEnvironment(ATTENTION, env -> SecurityChecks.fallbackLogin("incomplete", env));
+    assertEveryEnvironment(ATTENTION, env -> SecurityChecks.fallbackLogin("invalid", env));
+    assertDevelopmentOnly(env -> SecurityChecks.fallbackLogin("plain", env));
+    assertDevelopmentOnly(env -> SecurityChecks.localProxy(true, env));
+    assertEveryEnvironment(OBSERVED, env -> SecurityChecks.localProxy(false, env));
   }
 
   @Test
@@ -116,8 +126,10 @@ final class SecurityChecksTest {
     assertEquals(OBSERVED, SecurityChecks.sessionTimeout(0).result);
     assertEquals(OBSERVED, SecurityChecks.sessionTimeout(600).result);
     assertEquals(OBSERVED, SecurityChecks.accessCeiling("view", "configured").result);
-    assertEquals(VERIFY, SecurityChecks.transport(true).result);
-    assertEquals(VERIFY, SecurityChecks.transport(false).result);
+    assertEquals(OBSERVED, SecurityChecks.requestHttps(true).result);
+    // Plain HTTP to the container may be HTTPS to a proxy that does not forward the scheme
+    assertEquals(VERIFY, SecurityChecks.requestHttps(false).result);
+    for (Check check : SecurityChecks.network()) assertEquals(VERIFY, check.result, check.id);
   }
 
   @Test
@@ -139,11 +151,12 @@ final class SecurityChecksTest {
 
   @Test
   void neverFlagsTheSessionCookie() {
-    assertEquals(OBSERVED, SecurityChecks.sessionCookie(true, true, null).result);
+    assertEquals(OBSERVED, SecurityChecks.sessionCookieSecure(true).result);
+    assertEquals(OBSERVED, SecurityChecks.sessionCookieHttpOnly(true).result);
     // false is also the value when nothing is configured
-    assertEquals(VERIFY, SecurityChecks.sessionCookie(false, true, null).result);
-    assertEquals(VERIFY, SecurityChecks.sessionCookie(true, false, null).result);
-    assertEquals(VERIFY, SecurityChecks.sessionCookie(false, false, null).result);
+    assertEquals(VERIFY, SecurityChecks.sessionCookieSecure(false).result);
+    assertEquals(VERIFY, SecurityChecks.sessionCookieHttpOnly(false).result);
+    assertEquals(OBSERVED, SecurityChecks.sessionCookiePrefix(null).result);
   }
 
   @Test
@@ -181,17 +194,31 @@ final class SecurityChecksTest {
   @Test
   void asksToVerifyTheContainerConfiguration() {
     for (String container : new String[]{"jetty", "tomcat", "other"}) {
-      Check check = SecurityChecks.containerConfiguration(container);
-      assertEquals(VERIFY, check.result, container);
-      assertEquals(container, check.facts.get("container"));
+      for (Check check : List.of(SecurityChecks.serverHeader(container), SecurityChecks.errorPages(container))) {
+        assertEquals(VERIFY, check.result, container);
+        assertEquals(container, check.facts.get("container"));
+      }
     }
   }
 
   @Test
   void showsOnlyAStandardCookiePrefix() {
-    assertEquals("__Host-JSESSIONID", SecurityChecks.sessionCookie(true, true, "__Host-JSESSIONID").facts.get("name"));
-    assertEquals("__Secure-id", SecurityChecks.sessionCookie(true, true, "__Secure-id").facts.get("name"));
-    assertFalse(SecurityChecks.sessionCookie(true, true, "MYAPPSESSION").facts.containsKey("name"));
+    Check host = SecurityChecks.sessionCookiePrefix("__Host-JSESSIONID");
+    assertEquals("host", host.facts.get("prefix"));
+    assertEquals("__Host-JSESSIONID", host.facts.get("name"));
+    assertEquals("secure", SecurityChecks.sessionCookiePrefix("__Secure-id").facts.get("prefix"));
+    Check other = SecurityChecks.sessionCookiePrefix("MYAPPSESSION");
+    assertEquals("none", other.facts.get("prefix"));
+    assertFalse(other.facts.containsKey("name"));
+  }
+
+  @Test
+  void groupsTheChecksByCategory() {
+    assertEquals(Category.ADMIN, SecurityChecks.localProxy(false, UNSET).category);
+    assertEquals(Category.BERLIOZ, SecurityChecks.profiling(false, UNSET).category);
+    assertEquals(Category.SESSION, SecurityChecks.sessionCookieSecure(true).category);
+    assertEquals(Category.CONTAINER, SecurityChecks.errorPages("jetty").category);
+    for (Check check : SecurityChecks.network()) assertEquals(Category.TRANSPORT, check.category, check.id);
   }
 
 }

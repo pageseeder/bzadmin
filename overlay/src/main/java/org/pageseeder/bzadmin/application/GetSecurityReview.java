@@ -33,8 +33,8 @@ import org.pageseeder.bzadmin.application.SecurityChecks.Hint;
 
 /**
  * The checks of the Security view of the Application page ({@code docs/design/security.md}): what
- * the application can observe of its own deployment, each with the result {@code attention},
- * {@code observed} or {@code verify}.
+ * the application can observe of its own deployment, each with its category and the result
+ * {@code attention}, {@code observed} or {@code verify}.
  *
  * <p>It only reads settings and the servlet context: it changes nothing, sends no request, opens no
  * file and does not create a session. It never writes a password, hash, key or user name. A check
@@ -42,7 +42,7 @@ import org.pageseeder.bzadmin.application.SecurityChecks.Hint;
  *
  * <pre>{@code
  * <security-review environment="production" environment-source="configured">
- *   <check id="control-network" result="attention" value="lan"/>
+ *   <check id="control-network" category="berlioz" result="attention" value="lan"/>
  * </security-review>
  * }</pre>
  *
@@ -63,7 +63,8 @@ public final class GetSecurityReview implements Generator {
     if (ceiling != null) checks.add(SecurityChecks.accessCeiling(ceiling.ceiling().value(), ceiling.source().value()));
     @Nullable ServletContext context = AdminGuard.context(req);
     if (context != null) adminMappings(context, checks);
-    checks.add(fallbackLogin(env));
+    checks.add(SecurityChecks.adminFilterOrder());
+    fallbackLogin(env, checks);
     checks.add(SecurityChecks.configurationLoad(GlobalSettings.getLoadDiagnostics().status()));
     checks.add(SecurityChecks.controlNetwork(ControlNetwork.parse(GlobalSettings.get(BerliozOption.CONTROL_NETWORK))
         .name().toLowerCase(Locale.ROOT), env));
@@ -73,30 +74,44 @@ public final class GetSecurityReview implements Generator {
     checks.add(SecurityChecks.profiling(GlobalSettings.has(BerliozOption.PROFILE), env));
     if (context != null) sessions(context, env, checks);
     if (context != null) containerServlets(context, checks);
-    checks.add(SecurityChecks.containerConfiguration(ContainerServlets.container(req.getEnvironment().getServerInfo())));
-    checks.add(SecurityChecks.transport("https".equalsIgnoreCase(req.getLocation().scheme())));
+    String container = ContainerServlets.container(req.getEnvironment().getServerInfo());
+    checks.add(SecurityChecks.serverHeader(container));
+    checks.add(SecurityChecks.errorPages(container));
+    checks.add(SecurityChecks.requestHttps("https".equalsIgnoreCase(req.getLocation().scheme())));
+    checks.addAll(SecurityChecks.network());
     write(hint, checks, out);
     return Response.ok();
   }
 
+  /**
+   * The mapping checks, all or none: a container that does not report its registrations leaves them out.
+   */
   private static void adminMappings(ServletContext context, List<Check> checks) {
     try {
       Set<String> mappings = BerliozMappings.of(context);
       String berlioz = mappings.contains(BerliozMappings.HTML_EXTENSION) ? "extension"
           : mappings.contains(BerliozMappings.HTML_PREFIX) ? "prefix" : "none";
-      checks.add(SecurityChecks.adminMappings(berlioz, !InstallationCheck.servletProblems(context).isEmpty(),
-          InstallationCheck.isFilterDeclared(context), InstallationCheck.uncoveredRoots(context),
-          InstallationCheck.isMappedByServletName(context)));
+      boolean declared = InstallationCheck.isFilterDeclared(context);
+      List<Check> found = new ArrayList<>();
+      found.add(SecurityChecks.berliozMapping(berlioz, !InstallationCheck.servletProblems(context).isEmpty()));
+      found.add(SecurityChecks.adminFilter(declared));
+      // The coverage of a filter that is not declared says nothing more
+      if (declared) {
+        found.add(SecurityChecks.adminFilterCoverage(InstallationCheck.uncoveredRoots(context),
+            InstallationCheck.isMappedByServletName(context)));
+      }
+      checks.addAll(found);
     } catch (RuntimeException ex) {
       // A container that does not report its registrations: left out
     }
   }
 
-  private static Check fallbackLogin(Environment env) {
+  private static void fallbackLogin(Environment env, List<Check> checks) {
     String status = GetAdminLogin.status(GlobalSettings.get(AdminFilter.USERNAME), GlobalSettings.get(AdminFilter.PASSWORD));
     // As the filter: the option applies with a plain password only
     boolean localProxy = "plain".equals(status) && "true".equals(GlobalSettings.get(AdminFilter.LOCAL_PROXY));
-    return SecurityChecks.fallbackLogin(status, localProxy, env);
+    checks.add(SecurityChecks.fallbackLogin(status, env));
+    checks.add(SecurityChecks.localProxy(localProxy, env));
   }
 
   /**
@@ -115,7 +130,12 @@ public final class GetSecurityReview implements Generator {
     }
     try {
       SessionCookieConfig cookie = context.getSessionCookieConfig();
-      checks.add(SecurityChecks.sessionCookie(cookie.isSecure(), cookie.isHttpOnly(), cookie.getName()));
+      boolean secure = cookie.isSecure();
+      boolean httpOnly = cookie.isHttpOnly();
+      @Nullable String name = cookie.getName();
+      checks.add(SecurityChecks.sessionCookieSecure(secure));
+      checks.add(SecurityChecks.sessionCookieHttpOnly(httpOnly));
+      checks.add(SecurityChecks.sessionCookiePrefix(name));
     } catch (RuntimeException | LinkageError ex) {
       // Not available
     }
@@ -158,6 +178,7 @@ public final class GetSecurityReview implements Generator {
     for (Check check : checks) {
       out.startObject("check");
       out.field("id", check.id);
+      out.field("category", check.category.value());
       out.field("result", check.result.value());
       for (Map.Entry<String, Object> fact : check.facts.entrySet()) {
         field(out, fact.getKey(), fact.getValue());

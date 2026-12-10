@@ -947,92 +947,107 @@
 </xsl:function>
 
 <!--
-  The security checks (docs/design/security.md): key metrics, then each check with its result
-  (attention, observed, verify), a sentence and an explanation in a popover, in the order of the
-  generator; no score.
+  The security checks (docs/design/security.md): key metrics, then a table for each category, with
+  for each check its result, a short finding, what to do when it needs attention or to be verified,
+  and where it is set; why it matters is in the popover of its name. No score.
 -->
 <xsl:template match="content[@name='security']" mode="bzadmin-application">
 <xsl:for-each select="security-review">
 <xsl:variable name="security" select="."/>
-<xsl:variable name="config" select="f:to-path('/bzadmin/config')"/>
 <section id="security" class="security-review">
-  <h2>Security</h2>
+  <h2>Security <button type="button" class="info-button link-button" popovertarget="security-info" aria-label="About the security checks"><svg-icon name="info-circle"/></button></h2>
+  <p id="security-info" class="info-popover" popover="">Checks of what this application can observe of its own deployment, to encourage good practice.
+    They do not establish that the application is secure, and some settings can only be verified on the host. Opening this view changes nothing.</p>
   <xsl:apply-templates select="." mode="bzadmin-security-key-metrics"/>
-  <div class="panel">
-  <p>Checks of what this application can observe of its own deployment, to encourage good practice.
-    They do not establish that the application is secure, and some settings can only be verified on the host.</p>
+  <!-- The environment hint, only when it needs action: the key metric shows it otherwise -->
   <xsl:choose>
     <xsl:when test="@environment-source = 'invalid'">
-      <div class="alert callout" role="alert">
-        <p><svg-icon name="warning"/> The environment hint <code>berlioz.admin.environment</code> is not <code>development</code> or <code>production</code>: it is treated as not set.</p>
-      </div>
-    </xsl:when>
-    <xsl:when test="@environment = 'production'">
-      <div class="callout security-environment">
-        <p>Environment hint: <strong>production</strong> (<code>berlioz.admin.environment</code>). Settings meant for development need attention.</p>
+      <div class="alert callout security-environment" role="alert">
+        <p><svg-icon name="warning"/> <code>berlioz.admin.environment</code> is not <code>development</code> or <code>production</code>: treated as not set.</p>
       </div>
     </xsl:when>
     <xsl:when test="@environment = 'development'">
       <div class="warning callout security-environment">
-        <p><svg-icon name="warning"/> Environment hint: <strong>development</strong> (<code>berlioz.admin.environment</code>). Diagnostic and local settings are shown as expected.
-          If this host is not used for development, change the hint: it makes these settings look acceptable.</p>
+        <p><svg-icon name="warning"/> Development hint: diagnostic and local settings are shown as expected. Change it if this host is not used for development.</p>
       </div>
     </xsl:when>
-    <xsl:otherwise>
+    <xsl:when test="not(@environment)">
       <div class="callout security-environment">
-        <p>No environment hint. Settings acceptable only in development are marked Verify. Set <code>berlioz.admin.environment</code>
-          to <code>production</code> or <code>development</code> in the configuration of this mode to check them.</p>
+        <p>No environment hint: development-only settings are marked Verify. Set <code>berlioz.admin.environment</code> to <code>production</code> or <code>development</code>.</p>
       </div>
-    </xsl:otherwise>
+    </xsl:when>
   </xsl:choose>
-  <dl class="security-results">
-    <dt><span class="tag warning">Attention</span></dt><dd>A setting that should change, for the environment shown.</dd>
-    <dt><span class="tag">Observed</span></dt><dd>A fact, or a setting as expected.</dd>
-    <dt><span class="tag verify">Verify</span></dt><dd>Something the application cannot establish: check it on the host.</dd>
-  </dl>
+  <div class="panel security-controls">
+    <label class="security-filter"><input type="checkbox" id="security-action-only"/> Only what needs attention or to be verified</label>
+    <dl class="security-results" aria-label="Results">
+      <div><dt><span class="tag warning">Attention</span></dt><dd>Should change</dd></div>
+      <div><dt><span class="tag verify">Verify</span></dt><dd>Check on the host</dd></div>
+      <div><dt><span class="tag">Observed</span></dt><dd>As expected</dd></div>
+    </dl>
   </div>
-  <div class="table-scroll" tabindex="0" role="group" aria-label="Security checks"><sortable-table>
-  <table class="basic-table security-checks is-panel" aria-label="Security checks">
-    <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col" data-sort="none">Finding</th></tr></thead>
-    <tbody>
-      <xsl:for-each select="('environment', 'access-ceiling', 'admin-mappings', 'fallback-login', 'configuration-load', 'control-network',
-                             'control-key', 'error-detail', 'profiling', 'session-tracking', 'session-cookie', 'session-timeout',
-                             'jsp-servlet', 'directory-listing', 'default-servlet-writes', 'container-configuration', 'transport')">
-        <xsl:variable name="id" select="."/>
-        <xsl:variable name="check" select="$security/check[@id = $id]"/>
-        <xsl:variable name="label" select="f:security-label($id)"/>
-        <xsl:variable name="result" select="string(($check/@result, 'unavailable')[1])"/>
-        <tr id="security-{$id}" data-result="{$result}">
-          <th scope="row" data-sort="{$label}">
-            <xsl:value-of select="$label"/>
-            <xsl:text> </xsl:text>
-            <button type="button" class="info-button link-button" popovertarget="security-info-{$id}" aria-label="About {$label}"><svg-icon name="info-circle"/></button>
-            <p id="security-info-{$id}" class="info-popover" popover=""><xsl:copy-of select="$security-explanations/explanation[@name = $id]/node()"/></p>
-          </th>
-          <!-- Sorted by need for action: attention, verify, observed, then unavailable -->
-          <td data-sort="{index-of(('attention', 'verify', 'observed', 'unavailable'), $result)}">
-            <xsl:choose>
-              <xsl:when test="$result = 'attention'"><span class="tag warning">Attention</span></xsl:when>
-              <xsl:when test="$result = 'verify'"><span class="tag verify">Verify</span></xsl:when>
-              <xsl:when test="$check"><span class="tag">Observed</span></xsl:when>
-              <xsl:otherwise><xsl:sequence select="f:not-available()"/></xsl:otherwise>
-            </xsl:choose>
-          </td>
-          <td>
-            <xsl:choose>
-              <xsl:when test="$check">
-                <xsl:apply-templates select="$check" mode="bzadmin-security">
-                  <xsl:with-param name="config" select="$config" tunnel="yes"/>
-                </xsl:apply-templates>
-              </xsl:when>
-              <xsl:otherwise><p class="muted">Not available: the container does not report it.</p></xsl:otherwise>
-            </xsl:choose>
-          </td>
-        </tr>
-      </xsl:for-each>
-    </tbody>
-  </table>
-  </sortable-table></div>
+  <xsl:for-each select="$security-categories/category">
+    <xsl:variable name="category" select="."/>
+    <section id="security-category-{@name}" class="security-category">
+      <h3><xsl:value-of select="@title"/></h3>
+      <div class="table-scroll" tabindex="0" role="group" aria-label="{@title}">
+      <table class="basic-table security-checks is-panel" aria-label="Security checks: {@title}">
+        <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Finding</th><th scope="col">Where</th></tr></thead>
+        <tbody>
+          <xsl:for-each select="check">
+            <xsl:variable name="definition" select="."/>
+            <xsl:variable name="id" select="string(@id)"/>
+            <xsl:variable name="check" select="$security/check[@id = $id]"/>
+            <xsl:variable name="result" select="string(($check/@result, 'unavailable')[1])"/>
+            <tr id="security-{$id}" data-result="{$result}">
+              <th scope="row">
+                <xsl:value-of select="@label"/>
+                <xsl:text> </xsl:text>
+                <button type="button" class="info-button link-button" popovertarget="security-info-{$id}" aria-label="Why {@label} matters"><svg-icon name="info-circle"/></button>
+                <p id="security-info-{$id}" class="info-popover" popover=""><xsl:copy-of select="why/node()"/></p>
+              </th>
+              <td>
+                <xsl:choose>
+                  <xsl:when test="$result = 'attention'"><span class="tag warning">Attention</span></xsl:when>
+                  <xsl:when test="$result = 'verify'"><span class="tag verify">Verify</span></xsl:when>
+                  <xsl:when test="$check"><span class="tag">Observed</span></xsl:when>
+                  <xsl:otherwise><xsl:sequence select="f:not-available()"/></xsl:otherwise>
+                </xsl:choose>
+              </td>
+              <td>
+                <xsl:choose>
+                  <xsl:when test="$check">
+                    <p><xsl:apply-templates select="$check" mode="bzadmin-security"/></p>
+                    <xsl:if test="$result = ('attention', 'verify')">
+                      <details class="security-fix">
+                        <xsl:if test="$result = 'attention'"><xsl:attribute name="open" select="'open'"/></xsl:if>
+                        <summary><xsl:value-of select="if ($result = 'attention') then 'How to fix' else 'What to check'"/></summary>
+                        <xsl:apply-templates select="$check" mode="bzadmin-security-fix"/>
+                      </details>
+                    </xsl:if>
+                  </xsl:when>
+                  <xsl:when test="$id = 'admin-filter-coverage' and $security/check[@id = 'admin-filter']/@declared = 'false'">
+                    <p class="muted">Not applicable: AdminFilter is not declared.</p>
+                  </xsl:when>
+                  <xsl:otherwise><p class="muted">Not available: the container does not report it.</p></xsl:otherwise>
+                </xsl:choose>
+              </td>
+              <td class="security-where">
+                <xsl:choose>
+                  <xsl:when test="$check"><xsl:apply-templates select="$check" mode="bzadmin-security-where"/></xsl:when>
+                  <xsl:otherwise><xsl:copy-of select="location/node()"/></xsl:otherwise>
+                </xsl:choose>
+                <xsl:if test="@link">
+                  <br/>
+                  <a href="{f:to-path('/bzadmin/config')}{if (@link = 'login') then '?view=login' else ''}"><xsl:value-of select="if (@link = 'login') then 'Login view' else 'Config'"/></a>
+                </xsl:if>
+              </td>
+            </tr>
+          </xsl:for-each>
+        </tbody>
+      </table>
+      </div>
+    </section>
+  </xsl:for-each>
 </section>
 </xsl:for-each>
 </xsl:template>
@@ -1079,216 +1094,456 @@
         else if ($login/@password = 'incomplete') then 'Incomplete'
         else if ($login) then 'Not configured' else ()"/>
       <xsl:with-param name="zero-muted" select="false()"/>
-      <xsl:with-param name="detail" select="if ($login/@local-proxy = 'true') then 'Accepts a local proxy over HTTP' else ()"/>
-      <xsl:with-param name="warning" select="$login/@result = 'attention'"/>
+      <xsl:with-param name="detail" select="if (check[@id = 'local-proxy']/@active = 'true') then 'Accepts a local proxy over HTTP' else ()"/>
+      <xsl:with-param name="warning" select="$login/@result = 'attention' or check[@id = 'local-proxy']/@result = 'attention'"/>
     </xsl:call-template>
   </dl>
 </xsl:template>
 
 <!--
-  What each security check is about and what to do: the explanation in the popover of its row, so
-  that the view is self-contained (docs/guides/security.md has the same guidance)
+  The categories and checks of the view, in order: the label of each check, why it matters (the
+  popover of its name, the same guidance as docs/guides/security.md, so that the view is
+  self-contained), where it is set, and the admin view where it can be seen or changed, if any.
+  A check that the output does not have is shown as not available.
 -->
-<xsl:variable name="security-explanations">
-  <explanation name="environment">Set <code>berlioz.admin.environment</code> to <code>production</code> or <code>development</code> in the configuration of each mode, so that this view knows which settings to expect. It changes this view only: not permissions, the access ceiling or any operation. It is never inferred from the mode or the host name, so set it where it is true.</explanation>
-  <explanation name="access-ceiling"><code>berlioz.admin.access</code> limits what the host grants in this mode: <code>operate</code>, <code>view</code> or <code>off</code>. Use <code>view</code> where the admin pages should be read-only.</explanation>
-  <explanation name="admin-mappings">Berlioz must be mapped to <code>*.html</code> and <code>*.xml</code>, or to <code>/html/*</code> and <code>/xml/*</code>, and <code>AdminFilter</code> must be declared and cover the admin services. The application cannot read the dispatcher types of the filter or its order: check in <code>web.xml</code> that it comes after the host's authentication, for <code>REQUEST</code> and the <code>FORWARD</code> and <code>ERROR</code> dispatches the host uses.</explanation>
-  <explanation name="fallback-login">Outside local development, the fallback login needs a password hash, made in the Login view of the Config page, and <code>berlioz.admin.local-proxy</code> must not be set. An incomplete or invalid configuration denies access.</explanation>
-  <explanation name="configuration-load">When the global configuration fails to load, Berlioz keeps the last valid settings (a reload) or uses its defaults (at startup), so security settings may not be the ones in the file. The Config page shows the cause.</explanation>
-  <explanation name="control-network"><code>berlioz.control.network</code> lets requests from a network position use Berlioz control parameters (<code>berlioz-reload</code>, <code>berlioz-profile</code>) without a key. <code>loopback</code> and <code>lan</code> are for development: behind a proxy on the same machine, every request comes from loopback. Use <code>off</code> elsewhere, the default, with a control key or the admin pages for reloads.</explanation>
-  <explanation name="control-key"><code>berlioz.control.key</code> accepts control parameters on any URL with <code>Authorization: Berlioz &lt;key&gt;</code>. This view only says whether one is set. Keep it in configuration that is not shared, and block control parameters at the proxy if they are not needed from outside.</explanation>
-  <explanation name="error-detail"><code>berlioz.errors.detail=full</code> puts exception details in error responses, for development. Use <code>minimal</code>, the default, or <code>standard</code> elsewhere.</explanation>
-  <explanation name="profiling"><code>berlioz.profile=true</code> records the time of each generator and transformation, for development. Leave it off elsewhere.</explanation>
-  <explanation name="session-tracking">Session IDs in URLs (URL rewriting) leak through logs, browser history and the <code>Referer</code> header. Limit tracking to cookies in <code>web.xml</code>, with <code>&lt;tracking-mode&gt;COOKIE&lt;/tracking-mode&gt;</code> in <code>&lt;session-config&gt;</code>.</explanation>
-  <explanation name="session-cookie">The <code>Secure</code> and <code>HttpOnly</code> attributes configured in <code>web.xml</code> (<code>&lt;cookie-config&gt;</code>). Unset attributes read as no, and containers can add them themselves, so check the <code>Set-Cookie</code> header that browsers receive over HTTPS. A <code>__Host-</code> name also restricts the cookie to the host and HTTPS.</explanation>
-  <explanation name="session-timeout">How long a session lasts without a request, from <code>web.xml</code> or the container. No value is recommended: choose one for the application's users and risks.</explanation>
-  <explanation name="jsp-servlet">The container's default descriptor usually registers a JSP engine and maps it to <code>*.jsp</code>. Many Berlioz applications use no JSP, and an unused engine compiles and runs any <code>.jsp</code> file that reaches the web application. If the application does not use JSP, remove the engine from the container or the mapping from its default descriptor. Jetty without a JSP engine registers a servlet that does not run JSP.</explanation>
-  <explanation name="directory-listing">The container's default servlet can list the files of a folder that has no welcome file. No Berlioz application needs it, and the setting is shared by every mode. On Jetty, it is on by default: Berlioz Kickstart turns it off; without Kickstart, set the context parameter <code>org.eclipse.jetty.servlet.Default.dirAllowed</code> to <code>false</code> in <code>web.xml</code>. On Tomcat, it is off unless <code>listings</code> is <code>true</code>.</explanation>
-  <explanation name="default-servlet-writes">On Tomcat, the default servlet with <code>readonly</code> set to <code>false</code> accepts <code>PUT</code> and <code>DELETE</code>, which write into the web application, including JSP files that then run. Remove the parameter, or set it to <code>true</code>. Jetty's default servlet does not accept them.</explanation>
-  <explanation name="container-configuration">Some settings are in the container's own configuration (<code>jetty.xml</code>, <code>server.xml</code>), which the application cannot read. Check that responses do not show the server's version in the <code>Server</code> header, and that the container's error pages do not show its version, server information or stack traces.</explanation>
-  <explanation name="transport">The application cannot see what is in front of it. Check that every user reaches it over HTTPS (with HSTS), that the proxy restricts <code>/bzadmin</code> and Berlioz control parameters, and that the container cannot be reached without the proxy.</explanation>
+<xsl:variable name="security-categories">
+  <category name="admin" title="Admin access">
+    <check id="environment" label="Environment hint" link="config">
+      <why>Tells this view which settings to expect: with <code>production</code>, settings meant for development need attention; with <code>development</code>, they are shown as expected; without a hint, they are marked Verify. Set it in the configuration of each mode. It changes this view only: not permissions, the access ceiling or any operation. It is never inferred from the mode or the host name, so set it where it is true.</why>
+      <location><code>berlioz.admin.environment</code></location>
+    </check>
+    <check id="access-ceiling" label="Access ceiling" link="config">
+      <why>Limits what the host grants in this mode, whatever the permissions: <code>view</code> keeps the admin pages read-only, <code>off</code> denies them.</why>
+      <location><code>berlioz.admin.access</code></location>
+    </check>
+    <check id="berlioz-mapping" label="Berlioz mapping">
+      <why>The admin pages and their operations need Berlioz to be mapped to <code>*.html</code> and <code>*.xml</code>, or to <code>/html/*</code> and <code>/xml/*</code>.</why>
+      <location><code>web.xml</code> servlet mappings</location>
+    </check>
+    <check id="admin-filter" label="AdminFilter">
+      <why><code>AdminFilter</code> grants the admin permissions to the users the host authenticates: without it, the admin services are denied.</why>
+      <location><code>web.xml</code> filter</location>
+    </check>
+    <check id="admin-filter-coverage" label="AdminFilter coverage">
+      <why>Every root of the admin services that Berlioz serves must go through <code>AdminFilter</code>: those it does not cover are denied.</why>
+      <location><code>web.xml</code> filter mapping</location>
+    </check>
+    <check id="admin-filter-order" label="AdminFilter order">
+      <why><code>AdminFilter</code> needs the user that the host's authentication establishes, so it must run after it, for every dispatch that reaches the admin services. The Servlet API does not tell the application the order of filters or their dispatcher types.</why>
+      <location><code>web.xml</code> filter mapping</location>
+    </check>
+    <check id="fallback-login" label="Fallback login" link="login">
+      <why>The fallback login lets a user name and password from the configuration open the admin pages. A plain password can be read by anyone who can read the configuration; a hash does not reveal it.</why>
+      <location><code>berlioz.admin.password</code></location>
+    </check>
+    <check id="local-proxy" label="Local proxy" link="config">
+      <why>With a plain password, <code>berlioz.admin.local-proxy</code> lets the fallback login work over plain HTTP through a proxy on the same machine, for local development. Elsewhere, the password would cross the network unencrypted.</why>
+      <location><code>berlioz.admin.local-proxy</code></location>
+    </check>
+  </category>
+  <category name="berlioz" title="Berlioz configuration">
+    <check id="configuration-load" label="Configuration load" link="config">
+      <why>When the global configuration fails to load, Berlioz keeps the last valid settings (a reload) or uses its defaults (at startup), so the security settings in effect may not be the ones in the file.</why>
+      <location>Global configuration</location>
+    </check>
+    <check id="control-network" label="Control network" link="config">
+      <why>Lets requests from a network position use Berlioz control parameters (<code>berlioz-reload</code>, <code>berlioz-profile</code>) without a key. Behind a proxy on the same machine, every request comes from loopback, so <code>loopback</code> opens them to everyone.</why>
+      <location><code>berlioz.control.network</code></location>
+    </check>
+    <check id="control-key" label="Control key" link="config">
+      <why>Accepts control parameters on any URL with <code>Authorization: Berlioz &lt;key&gt;</code>: anyone who has the key can reload the application. This view only says whether one is set.</why>
+      <location><code>berlioz.control.key</code></location>
+    </check>
+    <check id="error-detail" label="Error detail" link="config">
+      <why><code>full</code> puts exception details in error responses, which tell an attacker about the code, its libraries and its files.</why>
+      <location><code>berlioz.errors.detail</code></location>
+    </check>
+    <check id="profiling" label="Profiling" link="config">
+      <why>Records the time of each generator and transformation, for development: a cost on every request, and timings in responses.</why>
+      <location><code>berlioz.profile</code></location>
+    </check>
+  </category>
+  <category name="session" title="Sessions">
+    <check id="session-tracking" label="Tracking mode">
+      <why>Session IDs in URLs (URL rewriting) leak through logs, browser history and the <code>Referer</code> header: anyone who sees one can take over the session.</why>
+      <location><code>&lt;tracking-mode&gt;</code> in <code>web.xml</code></location>
+    </check>
+    <check id="session-cookie-secure" label="Cookie Secure">
+      <why>A session cookie without <code>Secure</code> can be sent over plain HTTP, where it can be read on the network.</why>
+      <location><code>&lt;cookie-config&gt;</code> in <code>web.xml</code></location>
+    </check>
+    <check id="session-cookie-http-only" label="Cookie HttpOnly">
+      <why>A session cookie without <code>HttpOnly</code> can be read by scripts, so an injected script can steal the session.</why>
+      <location><code>&lt;cookie-config&gt;</code> in <code>web.xml</code></location>
+    </check>
+    <check id="session-cookie-prefix" label="Cookie name prefix">
+      <why>Browsers only accept a cookie named with <code>__Host-</code> when it is <code>Secure</code>, without a domain and for the path <code>/</code>, so another site or subdomain cannot set it; <code>__Secure-</code> only requires <code>Secure</code>. Optional: no prefix is not a problem.</why>
+      <location><code>&lt;cookie-config&gt;</code> in <code>web.xml</code></location>
+    </check>
+    <check id="session-timeout" label="Timeout">
+      <why>How long a session lasts without a request: the longer, the longer a stolen or forgotten session can be used. No value is recommended: choose one for the application's users and risks.</why>
+      <location><code>&lt;session-timeout&gt;</code> in <code>web.xml</code></location>
+    </check>
+  </category>
+  <category name="container" title="Container">
+    <check id="jsp-servlet" label="JSP servlet">
+      <why>The container's default descriptor usually registers a JSP engine mapped to <code>*.jsp</code>. Many Berlioz applications use no JSP, and an unused engine compiles and runs any <code>.jsp</code> file that reaches the web application.</why>
+      <location>Container's default descriptor</location>
+    </check>
+    <check id="directory-listing" label="Directory listings">
+      <why>The container's default servlet can list the files of a folder that has no welcome file, which shows files that were not meant to be found. No Berlioz application needs it, and the setting is shared by every mode.</why>
+      <location>Default servlet</location>
+    </check>
+    <check id="default-servlet-writes" label="Default servlet writes">
+      <why>A default servlet that accepts <code>PUT</code> and <code>DELETE</code> lets anyone write into the web application, including JSP files that then run.</why>
+      <location>Default servlet</location>
+    </check>
+    <check id="server-header" label="Server header">
+      <why>A <code>Server</code> header with the container's name and version tells an attacker which known vulnerabilities to try. It is set in the container's own configuration, which the application cannot read.</why>
+      <location>Container configuration</location>
+    </check>
+    <check id="error-pages" label="Error pages">
+      <why>The container's own error pages, for errors that do not reach the application, can show its version, server information or stack traces. They are set in the container's own configuration, which the application cannot read.</why>
+      <location>Container configuration</location>
+    </check>
+  </category>
+  <category name="transport" title="Network and transport">
+    <check id="request-https" label="This request">
+      <why>Whether this admin request reached the container over HTTPS, as the container sees it, after any forwarded headers it applies. Behind a proxy that terminates HTTPS and does not forward the scheme, it reads as plain HTTP.</why>
+      <location>Proxy or connector</location>
+    </check>
+    <check id="https-everywhere" label="HTTPS and HSTS">
+      <why>Over plain HTTP, passwords, session cookies and pages can be read and changed on the network. HSTS tells browsers to never use plain HTTP for the site. The application cannot see what is in front of it.</why>
+      <location>Proxy</location>
+    </check>
+    <check id="proxy-restrictions" label="Proxy restrictions">
+      <why>Restricting <code>/bzadmin</code> and Berlioz control parameters at the proxy keeps them away from the internet, whatever the application's own checks.</why>
+      <location>Proxy</location>
+    </check>
+    <check id="direct-access" label="Direct access">
+      <why>If the container can be reached without the proxy, every restriction, header and HTTPS that the proxy adds can be bypassed.</why>
+      <location>Network, firewall</location>
+    </check>
+  </category>
 </xsl:variable>
 
 <!-- The label of a security check -->
 <xsl:function name="f:security-label" as="xs:string">
   <xsl:param name="id" as="xs:string"/>
-  <xsl:sequence select="if ($id = 'environment') then 'Environment hint'
-    else if ($id = 'access-ceiling') then 'Access ceiling'
-    else if ($id = 'admin-mappings') then 'Admin mappings'
-    else if ($id = 'fallback-login') then 'Fallback login'
-    else if ($id = 'configuration-load') then 'Configuration load'
-    else if ($id = 'control-network') then 'Control network'
-    else if ($id = 'control-key') then 'Control key'
-    else if ($id = 'error-detail') then 'Error detail'
-    else if ($id = 'profiling') then 'Profiling'
-    else if ($id = 'session-tracking') then 'Session tracking'
-    else if ($id = 'session-cookie') then 'Session cookie'
-    else if ($id = 'session-timeout') then 'Session timeout'
-    else if ($id = 'jsp-servlet') then 'JSP servlet'
-    else if ($id = 'directory-listing') then 'Directory listings'
-    else if ($id = 'default-servlet-writes') then 'Default servlet writes'
-    else if ($id = 'container-configuration') then 'Container configuration'
-    else if ($id = 'transport') then 'Transport'
-    else $id"/>
+  <xsl:sequence select="string(($security-categories/category/check[@id = $id]/@label, $id)[1])"/>
 </xsl:function>
 
+<!-- Where a check is set: from the categories, unless it depends on the facts -->
+<xsl:template match="check" mode="bzadmin-security-where">
+  <xsl:variable name="id" select="@id"/>
+  <xsl:copy-of select="$security-categories/category/check[@id = $id]/location/node()"/>
+</xsl:template>
+
+<xsl:template match="check[@id = ('directory-listing', 'default-servlet-writes')]" mode="bzadmin-security-where">
+  <xsl:choose>
+    <xsl:when test="@servlet = 'jetty' and @id = 'directory-listing'"><code>web.xml</code> context parameter</xsl:when>
+    <xsl:when test="@servlet = 'tomcat'">Tomcat's <code>conf/web.xml</code></xsl:when>
+    <xsl:otherwise>Default servlet</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template match="check[@id = ('server-header', 'error-pages')]" mode="bzadmin-security-where">
+  <xsl:choose>
+    <xsl:when test="@container = 'jetty'"><code>jetty.xml</code></xsl:when>
+    <xsl:when test="@container = 'tomcat'"><code>server.xml</code></xsl:when>
+    <xsl:otherwise>Container configuration</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<!-- The findings: a short fact for each check -->
+
 <xsl:template match="check[@id = 'environment']" mode="bzadmin-security">
-  <p>
-    <xsl:choose>
-      <xsl:when test="@value"><code><xsl:value-of select="@value"/></code>, from <code>berlioz.admin.environment</code>.</xsl:when>
-      <xsl:when test="@source = 'invalid'">Not a recognized value: treated as not set.</xsl:when>
-      <xsl:otherwise>Not set: no warning depends on the environment.</xsl:otherwise>
-    </xsl:choose>
-    The hint only changes this view: not permissions or operations.
-  </p>
+  <xsl:choose>
+    <xsl:when test="@value"><code><xsl:value-of select="@value"/></code></xsl:when>
+    <xsl:when test="@source = 'invalid'">Not a recognized value: treated as not set</xsl:when>
+    <xsl:otherwise>Not set</xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
 <xsl:template match="check[@id = 'access-ceiling']" mode="bzadmin-security">
-  <p><code><xsl:value-of select="@ceiling"/></code><xsl:if test="@source = 'default'">, the default</xsl:if>
-    <xsl:if test="@source = 'configured'">, from <code>berlioz.admin.access</code></xsl:if>.
-    <xsl:value-of select="if (@ceiling = 'view') then 'Operations are disabled in this mode.' else 'The permissions the application grants apply.'"/>
-    <xsl:text> </xsl:text><a href="{f:to-path('/bzadmin/application')}">See the overview</a>.</p>
+  <code><xsl:value-of select="@ceiling"/></code><xsl:if test="@source = 'default'"> (default)</xsl:if>
+  <xsl:if test="@ceiling = 'view'">: operations are disabled in this mode</xsl:if>
 </xsl:template>
 
-<xsl:template match="check[@id = 'admin-mappings']" mode="bzadmin-security">
-  <p>Berlioz is mapped
-    <xsl:choose>
-      <xsl:when test="@berlioz = 'extension'">by extension (<code>*.html</code>, <code>*.xml</code>)</xsl:when>
-      <xsl:when test="@berlioz = 'prefix'">by prefix (<code>/html/*</code>, <code>/xml/*</code>)</xsl:when>
-      <xsl:otherwise>neither by extension nor by prefix</xsl:otherwise>
-    </xsl:choose>;
-    <xsl:value-of select="if (@filter = 'declared') then 'AdminFilter is declared' else 'AdminFilter is not declared'"/><xsl:if test="@by-servlet-name = 'true'">, mapped to servlets by name</xsl:if>.</p>
-  <xsl:if test="@servlet-problem = 'true'"><p>The servlet mappings do not let the admin pages and their operations run: the console shows the details at startup.</p></xsl:if>
-  <xsl:if test="@uncovered"><p>AdminFilter does not cover <xsl:value-of select="string-join(for $r in tokenize(@uncovered, ' ') return concat($r, '*'), ', ')"/>: those admin services are denied.</p></xsl:if>
-  <p>Check that AdminFilter runs after the host's authentication, for the dispatches the host uses (<code>REQUEST</code>, <code>FORWARD</code>, <code>ERROR</code>): the application cannot read these.</p>
+<xsl:template match="check[@id = 'berlioz-mapping']" mode="bzadmin-security">
+  <xsl:choose>
+    <xsl:when test="@value = 'extension'">By extension (<code>*.html</code><xsl:if test="not(@servlet-problem = 'true')">, <code>*.xml</code></xsl:if>)<xsl:if test="@servlet-problem = 'true'">, without <code>*.xml</code></xsl:if></xsl:when>
+    <xsl:when test="@value = 'prefix'">By prefix (<code>/html/*</code><xsl:if test="not(@servlet-problem = 'true')">, <code>/xml/*</code></xsl:if>)<xsl:if test="@servlet-problem = 'true'">, without <code>/xml/*</code></xsl:if></xsl:when>
+    <xsl:otherwise>Neither by extension nor by prefix</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template match="check[@id = 'admin-filter']" mode="bzadmin-security">
+  <xsl:value-of select="if (@declared = 'true') then 'Declared' else 'Not declared: the admin services are denied'"/>
+</xsl:template>
+
+<xsl:template match="check[@id = 'admin-filter-coverage']" mode="bzadmin-security">
+  <xsl:choose>
+    <xsl:when test="@uncovered">Does not cover <xsl:value-of select="string-join(for $r in tokenize(@uncovered, ' ') return concat($r, '*'), ', ')"/>: those admin services are denied</xsl:when>
+    <xsl:when test="@by-servlet-name = 'true'">Mapped to the Berlioz servlets by name</xsl:when>
+    <xsl:otherwise>Covers every admin service</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template match="check[@id = 'admin-filter-order']" mode="bzadmin-security">
+  <xsl:text>Cannot be read by the application</xsl:text>
 </xsl:template>
 
 <xsl:template match="check[@id = 'fallback-login']" mode="bzadmin-security">
-  <xsl:param name="config" tunnel="yes"/>
-  <p>
-    <xsl:choose>
-      <xsl:when test="@password = 'hash'">The fallback login has a password hash.</xsl:when>
-      <xsl:when test="@password = 'plain'">The fallback login has the password itself, not a hash: use it for local development only.</xsl:when>
-      <xsl:when test="@password = 'invalid'">The password of the fallback login looks like a hash but is not valid: the fallback login denies access.</xsl:when>
-      <xsl:when test="@password = 'incomplete'">The fallback login is not used: it needs a user name without <code>:</code> and a password.</xsl:when>
-      <xsl:otherwise>No fallback login is configured.</xsl:otherwise>
-    </xsl:choose>
-    <xsl:if test="@local-proxy = 'true'"> It accepts plain HTTP through a proxy on this machine (<code>berlioz.admin.local-proxy</code>), for local development.</xsl:if>
-    <xsl:text> </xsl:text><a href="{$config}?view=login">See the Login view</a>.</p>
+  <xsl:choose>
+    <xsl:when test="@password = 'hash'">Password hash</xsl:when>
+    <xsl:when test="@password = 'plain'">Plain password, not a hash</xsl:when>
+    <xsl:when test="@password = 'invalid'">Not a valid hash: the fallback login denies access</xsl:when>
+    <xsl:when test="@password = 'incomplete'">Incomplete: the fallback login is not used</xsl:when>
+    <xsl:otherwise>Not configured</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template match="check[@id = 'local-proxy']" mode="bzadmin-security">
+  <xsl:value-of select="if (@active = 'true') then 'Active: accepts plain HTTP through a proxy on this machine' else 'Not active'"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'configuration-load']" mode="bzadmin-security">
-  <xsl:param name="config" tunnel="yes"/>
-  <p>
-    <xsl:choose>
-      <xsl:when test="@status = 'reload-failed'">The last reload of the global configuration failed: Berlioz keeps the last valid settings.</xsl:when>
-      <xsl:when test="@status = 'startup-failed'">The global configuration failed to load at startup: Berlioz uses its defaults.</xsl:when>
-      <xsl:when test="@status = 'pending'">The global configuration has not been loaded yet.</xsl:when>
-      <xsl:otherwise>The global configuration is loaded.</xsl:otherwise>
-    </xsl:choose>
-    <xsl:text> </xsl:text><a href="{$config}">See the configuration</a>.</p>
+  <xsl:choose>
+    <xsl:when test="@status = 'reload-failed'">The last reload failed: Berlioz keeps the last valid settings</xsl:when>
+    <xsl:when test="@status = 'startup-failed'">Failed at startup: Berlioz uses its defaults</xsl:when>
+    <xsl:when test="@status = 'pending'">Not loaded yet</xsl:when>
+    <xsl:otherwise>Loaded</xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
 <xsl:template match="check[@id = 'control-network']" mode="bzadmin-security">
-  <p><code>berlioz.control.network</code> is <code><xsl:value-of select="@value"/></code>:
-    <xsl:choose>
-      <xsl:when test="@value = 'off'">Berlioz control parameters are never accepted by network position alone.</xsl:when>
-      <xsl:when test="@value = 'loopback'">Berlioz control parameters are accepted from this machine without a key. Behind a proxy on the same machine, that includes every request.</xsl:when>
-      <xsl:otherwise>Berlioz control parameters are accepted from this machine and private networks without a key.</xsl:otherwise>
-    </xsl:choose>
-  </p>
+  <code><xsl:value-of select="@value"/></code>
+  <xsl:choose>
+    <xsl:when test="@value = 'off'">: no control parameter without a key</xsl:when>
+    <xsl:when test="@value = 'loopback'">: control parameters from this machine without a key</xsl:when>
+    <xsl:otherwise>: control parameters from this machine and private networks without a key</xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
 <xsl:template match="check[@id = 'control-key']" mode="bzadmin-security">
-  <p>
-    <xsl:choose>
-      <xsl:when test="@configured = 'true'">A control key is configured: Berlioz control parameters are accepted on any URL with the key. Keep it out of shared configuration.</xsl:when>
-      <xsl:otherwise>No control key is configured.</xsl:otherwise>
-    </xsl:choose>
-  </p>
+  <xsl:value-of select="if (@configured = 'true') then 'Configured' else 'Not configured'"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'error-detail']" mode="bzadmin-security">
-  <p><code>berlioz.errors.detail</code> is <code><xsl:value-of select="@value"/></code><xsl:if test="@value = 'full'">: error responses include exception details, for development</xsl:if>.</p>
+  <code><xsl:value-of select="@value"/></code><xsl:if test="@value = 'full'">: error responses include exception details</xsl:if>
 </xsl:template>
 
 <xsl:template match="check[@id = 'profiling']" mode="bzadmin-security">
-  <p><xsl:value-of select="if (@enabled = 'true') then 'Berlioz records the time taken by each generator and transformation (berlioz.profile), for development.' else 'Berlioz profiling is off.'"/></p>
+  <xsl:value-of select="if (@enabled = 'true') then 'On' else 'Off'"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'session-tracking']" mode="bzadmin-security">
-  <p>Sessions are tracked by <xsl:value-of select="if (normalize-space(@modes) = '') then 'no mode' else string-join(for $m in tokenize(@modes, ' ') return if ($m = 'URL') then 'URL rewriting' else if ($m = 'COOKIE') then 'cookie' else $m, ', ')"/>.
-    <xsl:if test="contains(@modes, 'URL')"> Session IDs in URLs leak through logs, browser history and the <code>Referer</code> header.</xsl:if></p>
+  <xsl:value-of select="if (normalize-space(@modes) = '') then 'No mode' else string-join(for $m in tokenize(@modes, ' ') return if ($m = 'URL') then 'URL rewriting' else if ($m = 'COOKIE') then 'Cookie' else $m, ', ')"/>
 </xsl:template>
 
-<xsl:template match="check[@id = 'session-cookie']" mode="bzadmin-security">
-  <p>Configured: <code>Secure</code><xsl:text> </xsl:text><xsl:value-of select="if (@secure = 'true') then 'yes' else 'no'"/>, <code>HttpOnly</code><xsl:text> </xsl:text><xsl:value-of select="if (@http-only = 'true') then 'yes' else 'no'"/><xsl:if test="@name">, name <code><xsl:value-of select="@name"/></code></xsl:if>.
-    <xsl:if test="@result = 'verify'"> No means not configured here; the container can still set the attribute: check the <code>Set-Cookie</code> header.</xsl:if></p>
+<xsl:template match="check[@id = ('session-cookie-secure', 'session-cookie-http-only')]" mode="bzadmin-security">
+  <xsl:value-of select="if (@configured = 'true') then 'Configured' else 'Not configured in the application'"/>
+</xsl:template>
+
+<xsl:template match="check[@id = 'session-cookie-prefix']" mode="bzadmin-security">
+  <xsl:choose>
+    <xsl:when test="@name"><code><xsl:value-of select="@name"/></code></xsl:when>
+    <xsl:otherwise>No <code>__Host-</code> or <code>__Secure-</code> prefix</xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
 <xsl:template match="check[@id = 'session-timeout']" mode="bzadmin-security">
-  <p><xsl:value-of select="if (xs:integer(@minutes) le 0) then 'Sessions do not expire.' else concat('Sessions expire after ', @minutes, ' minute', if (@minutes = '1') then '' else 's', ' without a request.')"/></p>
+  <xsl:value-of select="if (xs:integer(@minutes) le 0) then 'Sessions do not expire' else concat(@minutes, ' minute', if (@minutes = '1') then '' else 's', ' without a request')"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'jsp-servlet']" mode="bzadmin-security">
-  <p>
-    <xsl:choose>
-      <xsl:when test="@servlet = 'active' and @mapped = 'true'">A JSP engine is registered and mapped: it runs any <code>.jsp</code> file that reaches the application. Check whether the application uses JSP.</xsl:when>
-      <xsl:when test="@servlet = 'active'">A JSP engine is registered, without URL patterns.</xsl:when>
-      <xsl:when test="@servlet = 'disabled'">No JSP engine: the container's JSP servlet does not run JSP.</xsl:when>
-      <xsl:otherwise>No JSP servlet is registered.</xsl:otherwise>
-    </xsl:choose>
-  </p>
+  <xsl:choose>
+    <xsl:when test="@servlet = 'active' and @mapped = 'true'">A JSP engine is registered and mapped</xsl:when>
+    <xsl:when test="@servlet = 'active'">A JSP engine is registered, without URL patterns</xsl:when>
+    <xsl:when test="@servlet = 'disabled'">No JSP engine: the JSP servlet does not run JSP</xsl:when>
+    <xsl:otherwise>No JSP servlet</xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
 <xsl:template match="check[@id = 'directory-listing']" mode="bzadmin-security">
-  <p>
-    <xsl:value-of select="f:default-servlet(@servlet)"/>
-    <xsl:choose>
-      <xsl:when test="@servlet = 'other'"> its defaults are unknown: check that it does not list directories.</xsl:when>
-      <xsl:when test="@servlet = 'none'"> folders are not listed.</xsl:when>
-      <xsl:when test="@allowed = 'true'"> it lists the files of folders without a welcome file.
-        <xsl:if test="@servlet = 'jetty'">Set <code>org.eclipse.jetty.servlet.Default.dirAllowed</code> to <code>false</code>.</xsl:if>
-        <xsl:if test="@servlet = 'tomcat'">Remove <code>listings</code> or set it to <code>false</code>.</xsl:if></xsl:when>
-      <xsl:otherwise> it does not list directories.</xsl:otherwise>
-    </xsl:choose>
-  </p>
+  <xsl:choose>
+    <xsl:when test="@servlet = 'other'">Unknown: the servlet mapped to <code>/</code> is not Jetty's or Tomcat's</xsl:when>
+    <xsl:when test="@servlet = 'none'">No default servlet: folders are not listed</xsl:when>
+    <xsl:otherwise><xsl:value-of select="if (@allowed = 'true') then 'On' else 'Off'"/> (<xsl:value-of select="f:container-name(@servlet)"/>)</xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
 <xsl:template match="check[@id = 'default-servlet-writes']" mode="bzadmin-security">
-  <p>
-    <xsl:value-of select="f:default-servlet(@servlet)"/>
-    <xsl:choose>
-      <xsl:when test="@servlet = 'other'"> its defaults are unknown: check that it does not accept <code>PUT</code> or <code>DELETE</code>.</xsl:when>
-      <xsl:when test="@servlet = 'none'"> no file can be written through it.</xsl:when>
-      <xsl:when test="@writable = 'true'"> it accepts <code>PUT</code> and <code>DELETE</code> (<code>readonly</code> is not <code>true</code>), which write into the web application.</xsl:when>
-      <xsl:otherwise> it does not accept <code>PUT</code> or <code>DELETE</code>.</xsl:otherwise>
-    </xsl:choose>
-  </p>
+  <xsl:choose>
+    <xsl:when test="@servlet = 'other'">Unknown: the servlet mapped to <code>/</code> is not Jetty's or Tomcat's</xsl:when>
+    <xsl:when test="@servlet = 'none'">No default servlet</xsl:when>
+    <xsl:when test="@writable = 'true'">Accepts <code>PUT</code> and <code>DELETE</code> (<xsl:value-of select="f:container-name(@servlet)"/>)</xsl:when>
+    <xsl:otherwise>Read-only (<xsl:value-of select="f:container-name(@servlet)"/>)</xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
-<xsl:template match="check[@id = 'container-configuration']" mode="bzadmin-security">
-  <p>Check that responses do not show the server's version and that error pages from the container do not show server information or stack traces:
-    <xsl:choose>
-      <xsl:when test="@container = 'jetty'">in Jetty, <code>sendServerVersion</code> of the HTTP configuration and the error handler (<code>jetty.xml</code>).</xsl:when>
-      <xsl:when test="@container = 'tomcat'">in Tomcat, the <code>server</code> attribute of each connector and the <code>ErrorReportValve</code> (<code>showReport</code>, <code>showServerInfo</code>) in <code>server.xml</code>.</xsl:when>
-      <xsl:otherwise>in the container's own configuration.</xsl:otherwise>
-    </xsl:choose>
-  </p>
+<xsl:template match="check[@id = ('server-header', 'error-pages', 'https-everywhere', 'proxy-restrictions', 'direct-access')]" mode="bzadmin-security">
+  <xsl:text>Cannot be seen by the application</xsl:text>
 </xsl:template>
 
-<!-- The start of a sentence about the default servlet, followed by what it does -->
-<xsl:function name="f:default-servlet" as="xs:string">
-  <xsl:param name="servlet" as="xs:string?"/>
-  <xsl:sequence select="if ($servlet = 'jetty') then 'Jetty''s default servlet:'
-    else if ($servlet = 'tomcat') then 'Tomcat''s default servlet:'
-    else if ($servlet = 'none') then 'No servlet is mapped to /:'
-    else 'The servlet mapped to / is not Jetty''s or Tomcat''s;'"/>
+<xsl:template match="check[@id = 'request-https']" mode="bzadmin-security">
+  <xsl:value-of select="if (@secure = 'true') then 'Reached the container over HTTPS' else 'Reached the container over plain HTTP'"/>
+</xsl:template>
+
+<!-- The name of a container, from the facts of a check -->
+<xsl:function name="f:container-name" as="xs:string">
+  <xsl:param name="container" as="xs:string?"/>
+  <xsl:sequence select="if ($container = 'jetty') then 'Jetty' else if ($container = 'tomcat') then 'Tomcat' else 'other container'"/>
 </xsl:function>
 
-<xsl:template match="check[@id = 'transport']" mode="bzadmin-security">
-  <p>This request reached the container <xsl:value-of select="if (@request-secure = 'true') then 'over HTTPS' else 'over plain HTTP'"/>.
-    Check that every user reaches the application over HTTPS, that a proxy in front restricts <code>/bzadmin</code> and Berlioz control parameters, and that the container cannot be reached without it.</p>
+<!--
+  What to do: for a check that needs attention, how to fix it; for one to verify, what to check.
+  A setting acceptable in development only is marked Verify without an environment hint.
+-->
+
+<xsl:template match="check" mode="bzadmin-security-fix"/>
+
+<!-- The start of what to do with a setting acceptable in development only, without a hint -->
+<xsl:template name="bzadmin-security-unless-development">
+  <xsl:if test="@result = 'verify'">Unless this host is used for development: </xsl:if>
+</xsl:template>
+
+<xsl:template match="check[@id = 'environment']" mode="bzadmin-security-fix">
+  <p>Set <code>berlioz.admin.environment</code> to <code>production</code> or <code>development</code> in the configuration of this mode.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'berlioz-mapping']" mode="bzadmin-security-fix">
+  <p>In <code>web.xml</code>, map the Berlioz servlets to <code>*.html</code> and <code>*.xml</code>, or to <code>/html/*</code> and <code>/xml/*</code>.
+    The console shows the details at startup.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'admin-filter']" mode="bzadmin-security-fix">
+  <p>In <code>web.xml</code>, declare <code>org.pageseeder.bzadmin.access.AdminFilter</code> and map it to the admin services, after the host's authentication.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'admin-filter-coverage']" mode="bzadmin-security-fix">
+  <p>In <code>web.xml</code>, map <code>AdminFilter</code> to <xsl:value-of select="string-join(for $r in tokenize(@uncovered, ' ') return concat($r, '*'), ' and ')"/>, or to the Berlioz servlets by name.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'admin-filter-order']" mode="bzadmin-security-fix">
+  <p>In <code>web.xml</code>, check that the mapping of <code>AdminFilter</code> comes after the host's authentication,
+    for <code>REQUEST</code> and the <code>FORWARD</code> and <code>ERROR</code> dispatches the host uses.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'fallback-login']" mode="bzadmin-security-fix">
+  <p>
+    <xsl:choose>
+      <xsl:when test="@password = 'incomplete'">Set both <code>berlioz.admin.username</code>, without <code>:</code>, and <code>berlioz.admin.password</code>, or remove both.</xsl:when>
+      <xsl:when test="@password = 'invalid'">Make a new password hash in the Login view and set it as <code>berlioz.admin.password</code>.</xsl:when>
+      <xsl:otherwise><xsl:call-template name="bzadmin-security-unless-development"/>replace the password with a hash, made in the Login view.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'local-proxy']" mode="bzadmin-security-fix">
+  <p><xsl:call-template name="bzadmin-security-unless-development"/>remove <code>berlioz.admin.local-proxy</code>, and use a password hash over HTTPS.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'configuration-load']" mode="bzadmin-security-fix">
+  <p>Fix the cause shown on the Config page, then reload the configuration.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'control-network']" mode="bzadmin-security-fix">
+  <p><xsl:call-template name="bzadmin-security-unless-development"/>set <code>berlioz.control.network</code> to <code>off</code>, the default,
+    and reload with a control key or from the admin pages.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'error-detail']" mode="bzadmin-security-fix">
+  <p><xsl:call-template name="bzadmin-security-unless-development"/>set <code>berlioz.errors.detail</code> to <code>minimal</code>, the default, or <code>standard</code>.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'profiling']" mode="bzadmin-security-fix">
+  <p><xsl:call-template name="bzadmin-security-unless-development"/>remove <code>berlioz.profile</code>, or set it to <code>false</code>.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'session-tracking']" mode="bzadmin-security-fix">
+  <p>Limit tracking to cookies in <code>web.xml</code>:</p>
+  <pre><code>&lt;session-config&gt;
+  &lt;tracking-mode&gt;COOKIE&lt;/tracking-mode&gt;
+&lt;/session-config&gt;</code></pre>
+</xsl:template>
+
+<xsl:template match="check[@id = ('session-cookie-secure', 'session-cookie-http-only')]" mode="bzadmin-security-fix">
+  <xsl:variable name="attribute" select="if (@id = 'session-cookie-secure') then 'Secure' else 'HttpOnly'"/>
+  <xsl:variable name="element" select="if (@id = 'session-cookie-secure') then 'secure' else 'http-only'"/>
+  <p>The container can set <code><xsl:value-of select="$attribute"/></code> itself: check the <code>Set-Cookie</code> header of the session cookie that browsers receive over HTTPS.
+    To set it in the application, in <code>web.xml</code>:</p>
+  <pre><code>&lt;session-config&gt;
+  &lt;cookie-config&gt;
+    &lt;<xsl:value-of select="$element"/>&gt;true&lt;/<xsl:value-of select="$element"/>&gt;
+  &lt;/cookie-config&gt;
+&lt;/session-config&gt;</code></pre>
+</xsl:template>
+
+<xsl:template match="check[@id = 'jsp-servlet']" mode="bzadmin-security-fix">
+  <p>Check whether the application uses JSP. If it does not, remove the JSP engine from the container (on Tomcat, Jasper), or its mapping from the container's default descriptor.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'directory-listing']" mode="bzadmin-security-fix">
+  <xsl:choose>
+    <xsl:when test="@servlet = 'jetty'">
+      <p>Use Berlioz Kickstart, whose web fragment turns listings off, or set the context parameter in <code>web.xml</code>:</p>
+      <pre><code>&lt;context-param&gt;
+  &lt;param-name&gt;org.eclipse.jetty.servlet.Default.dirAllowed&lt;/param-name&gt;
+  &lt;param-value&gt;false&lt;/param-value&gt;
+&lt;/context-param&gt;</code></pre>
+    </xsl:when>
+    <xsl:when test="@servlet = 'tomcat'"><p>Remove the <code>listings</code> parameter of the default servlet, or set it to <code>false</code>.</p></xsl:when>
+    <xsl:otherwise><p>Check that the servlet mapped to <code>/</code> does not list the files of a folder.</p></xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template match="check[@id = 'default-servlet-writes']" mode="bzadmin-security-fix">
+  <p>
+    <xsl:choose>
+      <xsl:when test="@servlet = 'tomcat'">Remove the <code>readonly</code> parameter of the default servlet, or set it to <code>true</code>.</xsl:when>
+      <xsl:otherwise>Check that the servlet mapped to <code>/</code> does not accept <code>PUT</code> or <code>DELETE</code>.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'server-header']" mode="bzadmin-security-fix">
+  <p>Check that responses have no <code>Server</code> header with the server's version:
+    <xsl:choose>
+      <xsl:when test="@container = 'jetty'">in Jetty, set <code>sendServerVersion</code> of the HTTP configuration to <code>false</code>.</xsl:when>
+      <xsl:when test="@container = 'tomcat'">in Tomcat, set the <code>server</code> attribute of each connector.</xsl:when>
+      <xsl:otherwise>see the container's own configuration.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'error-pages']" mode="bzadmin-security-fix">
+  <p>Check that the container's error pages do not show its version, server information or stack traces:
+    <xsl:choose>
+      <xsl:when test="@container = 'jetty'">in Jetty, the error handler.</xsl:when>
+      <xsl:when test="@container = 'tomcat'">in Tomcat, set <code>showReport</code> and <code>showServerInfo</code> of the <code>ErrorReportValve</code> to <code>false</code>.</xsl:when>
+      <xsl:otherwise>see the container's own configuration.</xsl:otherwise>
+    </xsl:choose>
+  </p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'request-https']" mode="bzadmin-security-fix">
+  <p>If a proxy terminates HTTPS, check that it forwards the scheme (<code>X-Forwarded-Proto</code> or <code>Forwarded</code>) and that the container applies it.
+    Otherwise, serve the application over HTTPS.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'https-everywhere']" mode="bzadmin-security-fix">
+  <p>Check that every user reaches the application over HTTPS, that plain HTTP redirects to it, and that responses have a <code>Strict-Transport-Security</code> header.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'proxy-restrictions']" mode="bzadmin-security-fix">
+  <p>Check that the proxy restricts <code>/bzadmin</code> to the administrators' networks or users, and blocks the Berlioz control parameters
+    (<code>berlioz-reload</code>, <code>berlioz-profile</code>) unless they are needed from outside.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'direct-access']" mode="bzadmin-security-fix">
+  <p>Check that the container's port cannot be reached without the proxy: bind it to the loopback or a private interface, or block it with a firewall.</p>
 </xsl:template>
 
 </xsl:stylesheet>
