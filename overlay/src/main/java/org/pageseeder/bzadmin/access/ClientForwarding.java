@@ -84,7 +84,11 @@ public final class ClientForwarding {
       addForwardedFor(forwardedFor, listed);
       addForwarded(forwarded, listed);
       // Not listed: the proxy's address, unless the client is direct and sent the header itself
-      applied = listed(remote, listed) ? Boolean.TRUE : isInternal(remote) ? Boolean.FALSE : null;
+      if (listed(remote, listed)) {
+        applied = Boolean.TRUE;
+      } else if (isInternal(remote)) {
+        applied = Boolean.FALSE;
+      }
     }
     return new ClientForwarding(remote, header, applied);
   }
