@@ -1638,19 +1638,59 @@
 <xsl:template name="bzadmin-security-outside">
 <section id="security-outside" class="security-outside">
   <h3>Test from outside</h3>
-  <p>Most of what is marked Verify is in front of the application: these tools request the public site from the internet and check part of it.
-    They cannot reach a site on a private network, and they see only what the site sends to them.</p>
-  <ul>
-    <li><a href="https://www.ssllabs.com/ssltest/" rel="noreferrer">Qualys SSL Labs</a>: the TLS configuration and certificate of the site, and HSTS.
-      Tick "Do not show the results on the boards" to keep the host off its public lists.</li>
-    <li><a href="https://developer.mozilla.org/en-US/observatory" rel="noreferrer">Mozilla HTTP Observatory</a>: the security headers of a page,
-      including <code>Content-Security-Policy</code> and <code>Strict-Transport-Security</code>, and its cookies.</li>
-    <li><a href="https://csp-evaluator.withgoogle.com/" rel="noreferrer">CSP Evaluator</a>: a closer look at a <code>Content-Security-Policy</code>.</li>
-  </ul>
-  <p>Or with <code>curl</code>, from outside the network: the headers of a page, such as <code>Server</code> and <code>Strict-Transport-Security</code>,
-    with <code>curl -sI https://example.org/</code>; an error page with <code>curl -s https://example.org/missing-page</code>;
-    and the container's own port, which should not answer, with <code>curl -sI http://example.org:8080/</code>.</p>
+  <div class="panel">
+    <p>Most of what is marked Verify is in front of the application: these tools request the public site from the internet and check part of it.
+      They cannot reach a site on a private network, and they see only what the site sends to them.</p>
+    <ul>
+      <li><a href="https://www.ssllabs.com/ssltest/" rel="noreferrer">Qualys SSL Labs</a>: the TLS configuration and certificate of the site, and HSTS.
+        Tick "Do not show the results on the boards" to keep the host off its public lists.</li>
+      <li><a href="https://developer.mozilla.org/en-US/observatory" rel="noreferrer">Mozilla HTTP Observatory</a>: the security headers of a page,
+        including <code>Content-Security-Policy</code> and <code>Strict-Transport-Security</code>, and its cookies.</li>
+      <li><a href="https://csp-evaluator.withgoogle.com/" rel="noreferrer">CSP Evaluator</a>: a closer look at a <code>Content-Security-Policy</code>.</li>
+    </ul>
+    <p>Or with <code>curl</code>, from outside the network:</p>
+    <xsl:variable name="location" select="/root/header/location"/>
+    <!-- An IPv6 address in brackets -->
+    <xsl:variable name="host" select="if (contains($location/@host, ':') and not(starts-with($location/@host, '['))) then concat('[', $location/@host, ']') else string($location/@host)"/>
+    <xsl:variable name="default-port" select="not(string($location/@port)) or ($location/@scheme = 'http' and $location/@port = '80') or ($location/@scheme = 'https' and $location/@port = '443')"/>
+    <xsl:variable name="site" select="concat($location/@scheme, '://', $host, if ($default-port) then '' else concat(':', $location/@port), /root/header/path/@context)"/>
+    <ul class="security-commands">
+      <li>
+        <p>The headers of a page, such as <code>Server</code> and <code>Strict-Transport-Security</code>:</p>
+        <xsl:call-template name="bzadmin-security-command">
+          <xsl:with-param name="command" select="concat('curl -sI ', f:shell-quote(concat($site, '/')))"/>
+        </xsl:call-template>
+      </li>
+      <li>
+        <p>An error page, which should not name the container or its version:</p>
+        <xsl:call-template name="bzadmin-security-command">
+          <xsl:with-param name="command" select="concat('curl -s ', f:shell-quote(concat($site, '/missing-page')))"/>
+        </xsl:call-template>
+      </li>
+      <li>
+        <p>The container's own port, which should not answer: replace <code>8080</code> with the port of its connector.</p>
+        <xsl:call-template name="bzadmin-security-command">
+          <xsl:with-param name="command" select="concat('curl -sI ', f:shell-quote(concat('http://', $host, ':8080/')))"/>
+        </xsl:call-template>
+      </li>
+    </ul>
+  </div>
 </section>
 </xsl:template>
+
+<!-- A command to paste in a terminal, with a button that copies it -->
+<xsl:template name="bzadmin-security-command">
+  <xsl:param name="command" as="xs:string"/>
+  <div class="security-command">
+    <pre><code><xsl:value-of select="$command"/></code></pre>
+    <button type="button" class="button small hollow security-command-copy">Copy<span class="visually-hidden"> the command</span></button>
+  </div>
+</xsl:template>
+
+<!-- A value in single quotes for a POSIX shell, so that no character of the host name is interpreted -->
+<xsl:function name="f:shell-quote" as="xs:string">
+  <xsl:param name="value" as="xs:string"/>
+  <xsl:sequence select="concat('''', replace($value, '''', '''\\'''''), '''')"/>
+</xsl:function>
 
 </xsl:stylesheet>

@@ -1,4 +1,4 @@
-import { clearFlash, flash, on } from '../lib/dom.js';
+import { clearFlash, copy, flash, on } from '../lib/dom.js';
 import { fetchDocument, post, reloadFragment } from '../lib/http.js';
 
 const page = document.querySelector('.page-bzadmin-application');
@@ -84,6 +84,11 @@ if (page) {
     refresh.dataset.href = url;
     history.replaceState(null, '', withPackage(location.href));
   };
+  // Security view: a command to test from outside, to paste in a terminal
+  on(page, 'click', '.security-command-copy', (event, button) =>
+    copy(button, button.closest('.security-command').querySelector('code'))
+  );
+
   on(page, 'change', '#statistics-package', (event, select) => filter(select.form));
   on(page, 'submit', '#statistics-filter', (event, form) => {
     event.preventDefault();

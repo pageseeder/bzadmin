@@ -299,6 +299,47 @@
     --fix-surface: var(--warning-subtle);
   }
 
+  /* Test from outside: a panel under its heading, like the tables of the categories */
+  .security-outside .panel {
+    margin-block-start: var(--space-5);
+
+    > :first-child {
+      margin-block-start: 0;
+    }
+
+    > :last-child {
+      margin-block-end: 0;
+    }
+  }
+
+  .security-commands {
+    li + li {
+      margin-block-start: var(--space-4);
+    }
+
+    p {
+      margin-block-end: var(--space-2);
+    }
+  }
+
+  /* A command in a code block, with its copy button on the right; the message of the button wraps under it */
+  .security-command {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+
+    pre {
+      flex: 1 1 20rem;
+      min-width: 0;
+      margin: 0;
+      padding: var(--space-3);
+      overflow-x: auto;
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+    }
+  }
+
   /* Only what needs attention or to be verified: no observed or unavailable row, no category without one */
   &:has(#security-action-only:checked) {
     tr:is([data-result='observed'], [data-result='unavailable']) {

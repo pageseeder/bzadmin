@@ -235,5 +235,8 @@ curl -s https://example.org/missing-page   # an error page: no version or stack 
 curl -sI http://example.org:8080/          # the container's own port: should not answer
 ```
 
+The view shows these commands with the scheme, host, port and context path of the admin request, each with
+a Copy button; replace `8080` with the port of the container's connector.
+
 The view links to these tools without sending them anything: nothing reaches them unless the admin opens
 a link, and never the host name.

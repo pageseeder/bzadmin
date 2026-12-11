@@ -186,6 +186,11 @@ final class SecurityReviewTest {
       assertTrue(page.contains("id=\"security-outside\""), "Test from outside");
       assertTrue(page.contains("<a href=\"https://www.ssllabs.com/ssltest/\" rel=\"noreferrer\">"), "Plain links, without the host");
       assertTrue(page.contains("<a href=\"#security-outside\">"), "Linked from the checks to verify");
+      assertTrue(page.matches("(?s).*<pre><code>curl -sI 'https?://[^'/]+/'</code></pre>.*"), "A command for the site: " + example.name());
+      assertTrue(page.contains("class=\"button small hollow security-command-copy\""), "A command to copy");
+      if (example == HostExample.FALLBACK) {
+        assertTrue(page.contains("<code>curl -sI '" + HostExample.PROXY_ORIGIN + "/'</code>"), "The site as the proxy forwards it");
+      }
       assertTrue(page.contains("id=\"security-metrics\""), "Key metrics");
       assertTrue(page.contains("id=\"security-server-header\" data-result=\"verify\""));
       if (example != HostExample.CONTAINER) {

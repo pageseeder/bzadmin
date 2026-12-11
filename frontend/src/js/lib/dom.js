@@ -108,3 +108,25 @@ export function flash(anchor, text, { type = 'ok', timeout = 3000 } = {}) {
   }
   return message;
 }
+
+/**
+ * Copies the text of an element or the value of a field, or selects it when the clipboard refuses.
+ *
+ * @param {HTMLElement} button
+ * @param {HTMLElement} source a field or an element with text
+ */
+export async function copy(button, source) {
+  const field = source instanceof HTMLInputElement;
+  try {
+    await navigator.clipboard.writeText(field ? source.value : source.textContent);
+    flash(button, 'Copied');
+  } catch {
+    // Select it instead, to copy by hand
+    if (field) {
+      source.select();
+    } else {
+      getSelection().selectAllChildren(source);
+    }
+    flash(button, 'Unable to copy: selected instead', { type: 'error' });
+  }
+}

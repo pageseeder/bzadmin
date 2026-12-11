@@ -1,5 +1,5 @@
 import { adminConfig } from '../lib/admin-login.js';
-import { clearFlash, flash, on } from '../lib/dom.js';
+import { clearFlash, copy, flash, on } from '../lib/dom.js';
 import { fetchDocument, postControl, reloadFragment } from '../lib/http.js';
 import { passwordLength, randomPassword } from '../lib/password.js';
 
@@ -173,28 +173,6 @@ function reveal(button, shown) {
   // The password can be copied while it shows
   const copier = button.parentElement.querySelector('#password-hash-copy-password');
   if (copier) copier.hidden = !shown;
-}
-
-/**
- * Copies the text of an element or the value of a field, or selects it when the clipboard refuses.
- *
- * @param {HTMLElement} button
- * @param {HTMLElement} source a field or an element with text
- */
-async function copy(button, source) {
-  const field = source instanceof HTMLInputElement;
-  try {
-    await navigator.clipboard.writeText(field ? source.value : source.textContent);
-    flash(button, 'Copied');
-  } catch {
-    // Select it instead, to copy by hand
-    if (field) {
-      source.select();
-    } else {
-      getSelection().selectAllChildren(source);
-    }
-    flash(button, 'Unable to copy: selected instead', { type: 'error' });
-  }
 }
 
 /**
