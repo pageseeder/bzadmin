@@ -216,7 +216,7 @@ final class SecurityChecks {
    */
   static Check fallbackLogin(String status, Environment env) {
     Result result;
-    if ("incomplete".equals(status) || "invalid".equals(status)) result = Result.ATTENTION;
+    if ("incomplete".equals(status) || SOURCE_INVALID.equals(status)) result = Result.ATTENTION;
     else if ("plain".equals(status)) result = env.developmentOnly(Result.ATTENTION);
     else result = Result.OBSERVED;
     return new Check("fallback-login", Category.ADMIN, result).fact("password", status);
