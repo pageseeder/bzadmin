@@ -92,18 +92,22 @@ final class ContainerServletsTest {
     return new Servlet("default", ContainerServlets.TOMCAT_DEFAULT, List.of("/"));
   }
 
+  private static final String BERLIOZ = "org.pageseeder.berlioz.servlet.BerliozServlet";
+
   @Test
   void findsNoJspServlet() {
-    Jsp jsp = ContainerServlets.jsp(context(jettyDefault(), new Servlet("berlioz", "org.pageseeder.berlioz.servlet.BerliozServlet", List.of("*.html"))));
+    Jsp jsp = ContainerServlets.jsp(context(jettyDefault(), new Servlet("berlioz", BERLIOZ, List.of("*.html"))));
+    assertEquals("default", jsp.handler, "The default servlet would serve the JSP files");
     assertEquals("none", jsp.servlet);
     assertFalse(jsp.mapped);
   }
 
   @Test
   void findsJettyWithoutJspEngine() {
-    Jsp jsp = ContainerServlets.jsp(context(new Servlet("jsp", ContainerServlets.JETTY_NO_JSP, List.of("*.jsp", "*.JSP"))));
+    Jsp jsp = ContainerServlets.jsp(context(new Servlet("jsp", ContainerServlets.JETTY_NO_JSP, ContainerServlets.JSP_EXTENSIONS)));
     assertEquals("disabled", jsp.servlet);
     assertFalse(jsp.mapped);
+    assertEquals("no-jsp", jsp.handler);
   }
 
   @Test
@@ -133,13 +137,58 @@ final class ContainerServletsTest {
 
   @Test
   void findsAnActiveJspServlet() {
-    // By name, by class, by mapping
+    // By name, by class
     assertEquals("active", ContainerServlets.jsp(context(new Servlet("jsp", "com.example.Jsp", List.of()))).servlet);
     assertEquals("active", ContainerServlets.jsp(context(new Servlet("pages", JASPER, List.of()))).servlet);
-    Jsp mapped = ContainerServlets.jsp(context(new Servlet("pages", "com.example.Jsp", List.of("*.JSPX"))));
+    Jsp mapped = ContainerServlets.jsp(context(new Servlet("pages", JASPER, List.of("*.JSPX"))));
     assertEquals("active", mapped.servlet);
     assertTrue(mapped.mapped);
+    assertEquals("engine", mapped.handler);
     assertFalse(ContainerServlets.jsp(context(new Servlet("jsp", JASPER, null))).mapped, "null mappings: none");
+  }
+
+  @Test
+  void doesNotFindAnEngineByItsMapping() {
+    Jsp jsp = ContainerServlets.jsp(context(new Servlet("pages", "com.example.Pages", List.of("*.JSPX"))));
+    assertEquals("none", jsp.servlet);
+    assertFalse(jsp.mapped);
+    assertEquals("other", jsp.handler);
+  }
+
+  @Test
+  void findsBerliozNotFoundServlet() {
+    // Kickstart 0.14.8 on Jetty: NotFoundServlet replaces the mappings of the JSP servlet without an engine
+    Servlet notFound = new Servlet("NotFound", ContainerServlets.BERLIOZ_NOT_FOUND, ContainerServlets.JSP_EXTENSIONS);
+    Jsp jetty = ContainerServlets.jsp(context(jettyDefault(), new Servlet("jsp", ContainerServlets.JETTY_NO_JSP, List.of()), notFound));
+    assertEquals("disabled", jetty.servlet);
+    assertFalse(jetty.mapped);
+    assertEquals("not-found", jetty.handler);
+    // On Tomcat: Jasper is left without URL patterns
+    Jsp tomcat = ContainerServlets.jsp(context(tomcatDefault(), new Servlet("jsp", JASPER, List.of()), notFound));
+    assertEquals("active", tomcat.servlet);
+    assertFalse(tomcat.mapped);
+    assertEquals("not-found", tomcat.handler);
+    // Even when named jsp
+    assertEquals("none", ContainerServlets.jsp(context(new Servlet("jsp", ContainerServlets.BERLIOZ_NOT_FOUND, List.of("*.jsp")))).servlet);
+  }
+
+  @Test
+  void reportsTheMostExposedHandler() {
+    // NotFoundServlet for *.jsp only: Jetty's JSP engine keeps the other extensions
+    Servlet notFound = new Servlet("NotFound", ContainerServlets.BERLIOZ_NOT_FOUND, List.of("*.jsp"));
+    Servlet engine = new Servlet("jsp", "org.eclipse.jetty.jsp.JettyJspServlet", List.of("*.jspf", "*.jspx"));
+    assertEquals("engine", ContainerServlets.jsp(context(jettyDefault(), notFound, engine)).handler);
+    // Tomcat's conf/web.xml maps *.jsp and *.jspx only: the default servlet handles *.jspf
+    Servlet jasper = new Servlet("jsp", JASPER, List.of("*.jsp", "*.jspx"));
+    assertEquals("engine", ContainerServlets.jsp(context(tomcatDefault(), jasper)).handler);
+    assertEquals("default", ContainerServlets.jsp(context(tomcatDefault(), notFound)).handler);
+    // Without a servlet mapped to "/", the container answers 404
+    assertEquals("not-found", ContainerServlets.jsp(context(notFound)).handler);
+    assertEquals("none", ContainerServlets.jsp(context(new Servlet("berlioz", BERLIOZ, List.of("*.html")))).handler);
+    // The default servlet mapped to a JSP extension
+    assertEquals("default", ContainerServlets.jsp(context(new Servlet("static", ContainerServlets.TOMCAT_DEFAULT, List.of("*.jsp")))).handler);
+    // Another servlet mapped to "/" handles the rest
+    assertEquals("default", ContainerServlets.jsp(context(new Servlet("berlioz", BERLIOZ, List.of("/")))).handler);
   }
 
   @Test

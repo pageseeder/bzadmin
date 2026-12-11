@@ -316,13 +316,16 @@ final class SecurityChecks {
   /**
    * @param servlet {@code active}, {@code disabled} or {@code none}.
    * @param mapped  Whether an active JSP servlet has URL patterns.
+   * @param handler The most exposed handler of the JSP extensions ({@link ContainerServlets#HANDLERS}).
    */
-  static Check jspServlet(String servlet, boolean mapped) {
+  static Check jspServlet(String servlet, boolean mapped, String handler) {
     boolean active = "active".equals(servlet);
-    // Whether the host uses JSP cannot be established: in every environment
-    Check check = new Check("jsp-servlet", Category.CONTAINER, active && mapped ? Result.VERIFY : Result.OBSERVED).fact(FACT_SERVLET, servlet);
+    // Whether the host uses JSP, or has JSP files that the default servlet would serve, cannot be
+    // established: in every environment
+    boolean verify = active && mapped || "default".equals(handler) || "other".equals(handler);
+    Check check = new Check("jsp-servlet", Category.CONTAINER, verify ? Result.VERIFY : Result.OBSERVED).fact(FACT_SERVLET, servlet);
     if (active) check.fact("mapped", mapped);
-    return check;
+    return check.fact("handler", handler);
   }
 
   /**

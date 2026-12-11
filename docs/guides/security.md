@@ -132,9 +132,17 @@ recommended value: choose one for the application's users and risks.
 
 The container's default descriptor usually registers a JSP engine mapped to `*.jsp`. Many Berlioz applications
 use no JSP, and an unused engine compiles and runs any `.jsp` file that reaches the web application, so an
-active, mapped engine is marked Verify. If the application does not use JSP, remove the engine from the
-container (on Tomcat, Jasper), or its mapping from the container's default descriptor. Jetty without a JSP
-engine registers a servlet that does not run JSP: nothing to do.
+active, mapped engine is marked Verify. The check also reports what handles the JSP extensions (`*.jsp`,
+`*.jspf`, `*.jspx`, `*.xsp` and their upper case). When no servlet is mapped to them, the default servlet
+handles them and serves the source of a JSP file in the web application: this is marked Verify too, as is
+another servlet mapped to them.
+
+If the application does not use JSP, map the JSP extensions to a servlet that answers 404. Berlioz Kickstart
+0.14.8 maps them to `NotFoundServlet`; with an earlier version, declare it in `web.xml` (Berlioz 0.14.8) or use
+any servlet that answers 404. On Tomcat, you can also remove Jasper. Jetty without a JSP engine registers a
+servlet that does not run JSP but answers 500. That is Observed, as it runs nothing, but 404 is preferable, as
+for any other missing page: Kickstart 0.14.8 maps the JSP extensions to `NotFoundServlet` instead, and the
+finding says so.
 
 ### Directory listings
 

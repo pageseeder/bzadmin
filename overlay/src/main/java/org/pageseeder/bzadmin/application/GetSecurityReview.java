@@ -167,7 +167,7 @@ public final class GetSecurityReview implements Generator {
     try {
       ContainerServlets.Jsp jsp = ContainerServlets.jsp(context);
       ContainerServlets.DefaultServlet servlet = ContainerServlets.defaultServlet(context);
-      checks.add(SecurityChecks.jspServlet(jsp.servlet, jsp.mapped));
+      checks.add(SecurityChecks.jspServlet(jsp.servlet, jsp.mapped, jsp.handler));
       checks.add(SecurityChecks.directoryListing(servlet.servlet, servlet.allowed));
       checks.add(SecurityChecks.defaultServletWrites(servlet.servlet, servlet.writable));
     } catch (RuntimeException ex) {

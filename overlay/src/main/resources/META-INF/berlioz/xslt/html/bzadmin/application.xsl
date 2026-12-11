@@ -1199,8 +1199,8 @@
   </category>
   <category name="container" title="Container">
     <check id="jsp-servlet" label="JSP servlet">
-      <why>The container's default descriptor usually registers a JSP engine mapped to <code>*.jsp</code>. Many Berlioz applications use no JSP, and an unused engine compiles and runs any <code>.jsp</code> file that reaches the web application.</why>
-      <location>Container's default descriptor</location>
+      <why>The container's default descriptor usually registers a JSP engine mapped to <code>*.jsp</code>. Many Berlioz applications use no JSP, and an unused engine compiles and runs any <code>.jsp</code> file that reaches the web application. Without a mapping, the default servlet serves the source of a JSP file instead. Berlioz Kickstart 0.14.8 maps the JSP extensions to a servlet that answers 404.</why>
+      <location>Container's default descriptor, <code>web.xml</code></location>
     </check>
     <check id="directory-listing" label="Directory listings">
       <why>The container's default servlet can list the files of a folder that has no welcome file, which shows files that were not meant to be found. No Berlioz application needs it, and the setting is shared by every mode.</why>
@@ -1375,11 +1375,14 @@
 
 <xsl:template match="check[@id = 'jsp-servlet']" mode="bzadmin-security">
   <xsl:choose>
-    <xsl:when test="@servlet = 'active' and @mapped = 'true'">A JSP engine is registered and mapped</xsl:when>
-    <xsl:when test="@servlet = 'active'">A JSP engine is registered, without URL patterns</xsl:when>
-    <xsl:when test="@servlet = 'disabled'">No JSP engine: the JSP servlet does not run JSP</xsl:when>
-    <xsl:otherwise>No JSP servlet</xsl:otherwise>
+    <xsl:when test="@handler = 'engine'">A JSP engine runs the JSP extensions</xsl:when>
+    <xsl:when test="@handler = 'default'">The default servlet would serve the source of JSP files</xsl:when>
+    <xsl:when test="@handler = 'other'">Another servlet handles the JSP extensions</xsl:when>
+    <xsl:when test="@handler = 'no-jsp'">No JSP engine: the JSP extensions answer 500. To answer 404, use Berlioz Kickstart 0.14.8, which maps them to <code>NotFoundServlet</code></xsl:when>
+    <xsl:when test="@handler = 'not-found'">The JSP extensions answer 404 (<code>NotFoundServlet</code>)</xsl:when>
+    <xsl:otherwise>No servlet handles the JSP extensions: they answer 404</xsl:otherwise>
   </xsl:choose>
+  <xsl:if test="@servlet = 'active' and @mapped = 'true' and @handler != 'engine'">; a JSP engine is mapped to other URL patterns</xsl:if>
 </xsl:template>
 
 <xsl:template match="check[@id = 'directory-listing']" mode="bzadmin-security">
@@ -1508,7 +1511,35 @@
 </xsl:template>
 
 <xsl:template match="check[@id = 'jsp-servlet']" mode="bzadmin-security-fix">
-  <p>Check whether the application uses JSP. If it does not, remove the JSP engine from the container (on Tomcat, Jasper), or its mapping from the container's default descriptor.</p>
+  <xsl:choose>
+    <xsl:when test="@handler = ('default', 'other')">
+      <p>
+        <xsl:choose>
+          <xsl:when test="@handler = 'default'">Check that the web application has no JSP files outside <code>WEB-INF</code>.</xsl:when>
+          <xsl:otherwise>Check what the servlet mapped to the JSP extensions answers.</xsl:otherwise>
+        </xsl:choose>
+        Unless the application uses JSP, map the JSP extensions to a servlet that answers 404: Berlioz Kickstart 0.14.8 maps them to <code>NotFoundServlet</code>, or in <code>web.xml</code>:</p>
+      <pre><code>&lt;servlet&gt;
+  &lt;servlet-name&gt;NotFound&lt;/servlet-name&gt;
+  &lt;servlet-class&gt;org.pageseeder.berlioz.servlet.NotFoundServlet&lt;/servlet-class&gt;
+&lt;/servlet&gt;
+&lt;servlet-mapping&gt;
+  &lt;servlet-name&gt;NotFound&lt;/servlet-name&gt;
+  &lt;url-pattern&gt;*.jsp&lt;/url-pattern&gt;
+  &lt;url-pattern&gt;*.jspf&lt;/url-pattern&gt;
+  &lt;url-pattern&gt;*.jspx&lt;/url-pattern&gt;
+  &lt;url-pattern&gt;*.xsp&lt;/url-pattern&gt;
+  &lt;url-pattern&gt;*.JSP&lt;/url-pattern&gt;
+  &lt;url-pattern&gt;*.JSPF&lt;/url-pattern&gt;
+  &lt;url-pattern&gt;*.JSPX&lt;/url-pattern&gt;
+  &lt;url-pattern&gt;*.XSP&lt;/url-pattern&gt;
+&lt;/servlet-mapping&gt;</code></pre>
+      <p>With Berlioz 0.14.7 or earlier, any servlet that answers 404 does the same.</p>
+    </xsl:when>
+    <xsl:otherwise>
+      <p>Check whether the application uses JSP. If it does not, use Berlioz Kickstart 0.14.8, which maps the JSP extensions to <code>NotFoundServlet</code> (404), or remove the JSP engine from the container (on Tomcat, Jasper).</p>
+    </xsl:otherwise>
+  </xsl:choose>
 </xsl:template>
 
 <xsl:template match="check[@id = 'directory-listing']" mode="bzadmin-security-fix">

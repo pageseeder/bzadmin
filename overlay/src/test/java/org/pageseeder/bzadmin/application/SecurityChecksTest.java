@@ -181,14 +181,26 @@ final class SecurityChecksTest {
 
   @Test
   void asksToVerifyAMappedJspServlet() {
-    Check mapped = SecurityChecks.jspServlet("active", true);
+    Check mapped = SecurityChecks.jspServlet("active", true, "engine");
     assertEquals(VERIFY, mapped.result);
     assertEquals(true, mapped.facts.get("mapped"));
-    assertEquals(OBSERVED, SecurityChecks.jspServlet("active", false).result);
-    Check disabled = SecurityChecks.jspServlet("disabled", false);
+    assertEquals("engine", mapped.facts.get("handler"));
+    // Mapped to other URL patterns than the JSP extensions
+    assertEquals(VERIFY, SecurityChecks.jspServlet("active", true, "not-found").result);
+    assertEquals(OBSERVED, SecurityChecks.jspServlet("active", false, "not-found").result);
+    Check disabled = SecurityChecks.jspServlet("disabled", false, "no-jsp");
     assertEquals(OBSERVED, disabled.result);
     assertFalse(disabled.facts.containsKey("mapped"), "Only with an active servlet");
-    assertEquals(OBSERVED, SecurityChecks.jspServlet("none", false).result);
+    assertEquals(OBSERVED, SecurityChecks.jspServlet("none", false, "none").result);
+  }
+
+  @Test
+  void asksToVerifyTheJspExtensionsThatReachAnotherServlet() {
+    // The default servlet would serve the source of JSP files
+    assertEquals(VERIFY, SecurityChecks.jspServlet("none", false, "default").result);
+    assertEquals(VERIFY, SecurityChecks.jspServlet("disabled", false, "default").result);
+    assertEquals(VERIFY, SecurityChecks.jspServlet("none", false, "other").result);
+    assertEquals(OBSERVED, SecurityChecks.jspServlet("disabled", false, "not-found").result);
   }
 
   @Test

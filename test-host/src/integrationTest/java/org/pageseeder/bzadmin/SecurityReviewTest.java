@@ -96,12 +96,14 @@ final class SecurityReviewTest {
       if (Container.tomcat()) {
         assertEquals("active", check(review, "jsp-servlet", "servlet"));
         assertEquals("true", check(review, "jsp-servlet", "mapped"));
+        assertEquals("engine", check(review, "jsp-servlet", "handler"));
         assertEquals("verify", check(review, "jsp-servlet", "result"));
         assertEquals("tomcat", check(review, "directory-listing", "servlet"));
         assertEquals("tomcat", check(review, "server-header", "container"));
       } else {
         assertEquals("disabled", check(review, "jsp-servlet", "servlet"));
         assertEquals("", check(review, "jsp-servlet", "mapped"));
+        assertEquals("no-jsp", check(review, "jsp-servlet", "handler"));
         assertEquals("observed", check(review, "jsp-servlet", "result"));
         assertEquals("jetty", check(review, "directory-listing", "servlet"));
         assertEquals("jetty", check(review, "server-header", "container"));
