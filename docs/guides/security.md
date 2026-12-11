@@ -177,9 +177,15 @@ Some settings are in the container's own configuration, which the application ca
 checks are always Verify. Check that responses do not show the server's version in the `Server` header, and
 that the container's error pages do not show its version, server information or stack traces:
 
-- **Jetty:** `sendServerVersion` of the HTTP configuration and the error handler, in `jetty.xml`.
-- **Tomcat:** the `server` attribute of each connector, and the `ErrorReportValve` (`showReport`,
+- **Jetty** sends its version in the `Server` header by default: set `sendServerVersion` of the HTTP
+  configuration to `false` (with Jetty's distribution, `jetty.httpConfig.sendServerVersion=false` in
+  `start.d/server.ini`). Error pages are set by the error handler, in `jetty.xml`.
+- **Tomcat** 8.5 and later send no `Server` header unless a connector's `server` attribute is set: remove
+  it, or set it to a value without a version. Error pages are set by the `ErrorReportValve` (`showReport`,
   `showServerInfo`), in `server.xml`.
+
+The application itself can also set a `Server` header, and a proxy can add or remove one. Check the headers
+that users receive, as in [test from outside](#test-from-outside).
 
 ## Network and transport
 
@@ -208,3 +214,26 @@ application cannot see. The other checks are always Verify:
 - **Direct access:** the container cannot be reached without the proxy.
 
 See [proxies](../access.md#proxies-and-context-paths).
+
+## Test from outside
+
+The Security view checks what the application can see from inside. Most of what it marks Verify is in front
+of it, and is best checked from the internet, as users reach the site. The view ends with a few tools that
+do so; they cannot reach a site on a private network.
+
+- [Qualys SSL Labs](https://www.ssllabs.com/ssltest/): the TLS configuration and certificate, and HSTS.
+  Tick "Do not show the results on the boards" to keep the host off its public lists.
+- [Mozilla HTTP Observatory](https://developer.mozilla.org/en-US/observatory): the security headers of a
+  page, including `Content-Security-Policy` and `Strict-Transport-Security`, and its cookies.
+- [CSP Evaluator](https://csp-evaluator.withgoogle.com/): a closer look at a `Content-Security-Policy`.
+
+Or with `curl`, from outside the network:
+
+```sh
+curl -sI https://example.org/              # headers: Server, Strict-Transport-Security, Set-Cookie
+curl -s https://example.org/missing-page   # an error page: no version or stack trace
+curl -sI http://example.org:8080/          # the container's own port: should not answer
+```
+
+The view links to these tools without sending them anything: nothing reaches them unless the admin opens
+a link, and never the host name.

@@ -183,6 +183,9 @@ final class SecurityReviewTest {
       assertTrue(page.contains("<summary>What to check</summary>"), "What to check for a check to verify");
       assertTrue(page.contains("id=\"security-action-only\""), "Only what needs action");
       assertFalse(page.contains("github.com"), "Self-contained: no external link");
+      assertTrue(page.contains("id=\"security-outside\""), "Test from outside");
+      assertTrue(page.contains("<a href=\"https://www.ssllabs.com/ssltest/\" rel=\"noreferrer\">"), "Plain links, without the host");
+      assertTrue(page.contains("<a href=\"#security-outside\">"), "Linked from the checks to verify");
       assertTrue(page.contains("id=\"security-metrics\""), "Key metrics");
       assertTrue(page.contains("id=\"security-server-header\" data-result=\"verify\""));
       if (example != HostExample.CONTAINER) {

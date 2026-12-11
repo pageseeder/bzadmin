@@ -1060,6 +1060,7 @@
       </div>
     </section>
   </xsl:for-each>
+  <xsl:call-template name="bzadmin-security-outside"/>
 </section>
 </xsl:for-each>
 </xsl:template>
@@ -1566,13 +1567,16 @@
 </xsl:template>
 
 <xsl:template match="check[@id = 'server-header']" mode="bzadmin-security-fix">
-  <p>Check that responses have no <code>Server</code> header with the server's version:
+  <p>Check that responses have no <code>Server</code> header with the server's version.
     <xsl:choose>
-      <xsl:when test="@container = 'jetty'">in Jetty, set <code>sendServerVersion</code> of the HTTP configuration to <code>false</code>.</xsl:when>
-      <xsl:when test="@container = 'tomcat'">in Tomcat, set the <code>server</code> attribute of each connector.</xsl:when>
-      <xsl:otherwise>see the container's own configuration.</xsl:otherwise>
+      <xsl:when test="@container = 'jetty'">Jetty sends its version by default: set <code>sendServerVersion</code> of the HTTP configuration to <code>false</code>
+        (with Jetty's distribution, <code>jetty.httpConfig.sendServerVersion=false</code> in <code>start.d/server.ini</code>).</xsl:when>
+      <xsl:when test="@container = 'tomcat'">Tomcat 8.5 and later send none unless a connector's <code>server</code> attribute is set: remove it, or set it to a value without a version.
+        The application itself can still set the header.</xsl:when>
+      <xsl:otherwise>See the container's own configuration.</xsl:otherwise>
     </xsl:choose>
   </p>
+  <xsl:call-template name="bzadmin-security-outside-link"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'error-pages']" mode="bzadmin-security-fix">
@@ -1583,6 +1587,7 @@
       <xsl:otherwise>see the container's own configuration.</xsl:otherwise>
     </xsl:choose>
   </p>
+  <xsl:call-template name="bzadmin-security-outside-link"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'request-https']" mode="bzadmin-security-fix">
@@ -1607,6 +1612,7 @@
 
 <xsl:template match="check[@id = 'https-everywhere']" mode="bzadmin-security-fix">
   <p>Check that every user reaches the application over HTTPS, that plain HTTP redirects to it, and that responses have a <code>Strict-Transport-Security</code> header.</p>
+  <xsl:call-template name="bzadmin-security-outside-link"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'proxy-restrictions']" mode="bzadmin-security-fix">
@@ -1616,6 +1622,35 @@
 
 <xsl:template match="check[@id = 'direct-access']" mode="bzadmin-security-fix">
   <p>Check that the container's port cannot be reached without the proxy: bind it to the loopback or a private interface, or block it with a firewall.</p>
+  <xsl:call-template name="bzadmin-security-outside-link"/>
+</xsl:template>
+
+<!-- From a check to verify that tools can test from outside, to the section that lists them -->
+<xsl:template name="bzadmin-security-outside-link">
+  <p><a href="#security-outside">Test from outside</a> to check what users receive.</p>
+</xsl:template>
+
+<!--
+  Tools that test the public site from the internet, which the application cannot see: the only
+  external links of the view. Plain links: nothing is sent to them unless the admin opens one, and
+  never the host name (noreferrer).
+-->
+<xsl:template name="bzadmin-security-outside">
+<section id="security-outside" class="security-outside">
+  <h3>Test from outside</h3>
+  <p>Most of what is marked Verify is in front of the application: these tools request the public site from the internet and check part of it.
+    They cannot reach a site on a private network, and they see only what the site sends to them.</p>
+  <ul>
+    <li><a href="https://www.ssllabs.com/ssltest/" rel="noreferrer">Qualys SSL Labs</a>: the TLS configuration and certificate of the site, and HSTS.
+      Tick "Do not show the results on the boards" to keep the host off its public lists.</li>
+    <li><a href="https://developer.mozilla.org/en-US/observatory" rel="noreferrer">Mozilla HTTP Observatory</a>: the security headers of a page,
+      including <code>Content-Security-Policy</code> and <code>Strict-Transport-Security</code>, and its cookies.</li>
+    <li><a href="https://csp-evaluator.withgoogle.com/" rel="noreferrer">CSP Evaluator</a>: a closer look at a <code>Content-Security-Policy</code>.</li>
+  </ul>
+  <p>Or with <code>curl</code>, from outside the network: the headers of a page, such as <code>Server</code> and <code>Strict-Transport-Security</code>,
+    with <code>curl -sI https://example.org/</code>; an error page with <code>curl -s https://example.org/missing-page</code>;
+    and the container's own port, which should not answer, with <code>curl -sI http://example.org:8080/</code>.</p>
+</section>
 </xsl:template>
 
 </xsl:stylesheet>
