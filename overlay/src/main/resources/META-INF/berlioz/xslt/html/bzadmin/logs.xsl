@@ -1336,22 +1336,30 @@
 </xsl:template>
 
 <!--
-  The table of the requests by address range, address, User Agent or group of User Agent, with its notes
+  The table of the requests by address range, address, User Agent or group of User Agent, with its notes.
+  The first 10 values are shown, the others returned by the generator (up to 100, 50 ranges) only when
+  the checkbox under the table is checked, without script (:has in the CSS); the Other row of each
+  state counts what it does not show, so that the shares add up.
 -->
 <xsl:template match="ranges|addresses|agents|agent-groups" mode="bzadmin-request-count-table">
   <xsl:param name="log" as="element(request-log)"/>
   <xsl:variable name="kind" select="local-name()"/>
+  <xsl:variable name="values" select="range|address|agent|agent-group"/>
+  <xsl:variable name="shown" select="10" as="xs:integer"/>
+  <xsl:variable name="more" select="$values[position() gt $shown]"/>
   <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else if ($kind = 'agent-groups') then 'User Agent groups' else 'User Agents'"/>
   <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else if ($kind = 'agent-groups') then 'Group' else 'User Agent'"/>
+    <div class="request-count-list">
     <div class="table-scroll" tabindex="0" role="group" aria-label="{$title}"><sortable-table>
     <table class="basic-table request-counts-table" aria-label="{concat('Requests by ', lower-case($column))}">
       <thead><tr><th><xsl:value-of select="$column"/></th><th class="number">Requests</th><th class="number">Share</th></tr></thead>
       <tbody>
-        <xsl:for-each select="range|address|agent|agent-group">
+        <xsl:for-each select="$values">
           <xsl:variable name="value" select="string((@cidr, @ip, @name, text())[1])"/>
           <!-- A User Agent cut at its limit is matched by its start, within the limit of the filter -->
           <xsl:variable name="filter" select="if ($kind = 'agents') then substring(replace($value, '…$', ''), 1, 256) else $value"/>
           <tr>
+            <xsl:if test="position() gt $shown"><xsl:attribute name="class">request-more</xsl:attribute></xsl:if>
             <td class="request-value">
               <xsl:choose>
                 <xsl:when test="$value = '-' or ($kind = 'addresses' and not(matches($value, '^[0-9a-fA-F:.\[\]]+$')))"><xsl:value-of select="if ($value = '-') then '- (none)' else $value"/></xsl:when>
@@ -1363,22 +1371,63 @@
             <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
           </tr>
         </xsl:for-each>
-        <xsl:for-each select="other">
-          <tr class="request-other">
-            <td data-sort="">Other<xsl:if test="@values"> (<xsl:value-of select="f:count(@values)"/><xsl:value-of select="if (@values = '1') then ' value' else ' values'"/>)</xsl:if></td>
-            <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
-            <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
-          </tr>
-        </xsl:for-each>
+        <xsl:choose>
+          <xsl:when test="$more">
+            <!-- Other while the values after the first are hidden; values unknown after an overflow -->
+            <xsl:call-template name="bzadmin-request-other">
+              <xsl:with-param name="log" select="$log"/>
+              <xsl:with-param name="class" select="'request-other request-other-shown'"/>
+              <xsl:with-param name="count" select="sum(for $c in ($more/@count, other/@count) return xs:integer($c))"/>
+              <xsl:with-param name="values" select="if (other and not(other/@values)) then () else count($more) + sum(for $v in other/@values return xs:integer($v))"/>
+            </xsl:call-template>
+            <xsl:for-each select="other">
+              <xsl:call-template name="bzadmin-request-other">
+                <xsl:with-param name="log" select="$log"/>
+                <xsl:with-param name="class" select="'request-other request-other-all'"/>
+                <xsl:with-param name="count" select="@count"/>
+                <xsl:with-param name="values" select="@values"/>
+              </xsl:call-template>
+            </xsl:for-each>
+          </xsl:when>
+          <xsl:otherwise>
+            <xsl:for-each select="other">
+              <xsl:call-template name="bzadmin-request-other">
+                <xsl:with-param name="log" select="$log"/>
+                <xsl:with-param name="class" select="'request-other'"/>
+                <xsl:with-param name="count" select="@count"/>
+                <xsl:with-param name="values" select="@values"/>
+              </xsl:call-template>
+            </xsl:for-each>
+          </xsl:otherwise>
+        </xsl:choose>
       </tbody>
     </table>
     </sortable-table></div>
+    <xsl:if test="$more">
+      <p class="request-more-toggle"><label><input type="checkbox"/> Show the top <xsl:value-of select="f:count(count($values))"/></label></p>
+    </xsl:if>
+    </div>
     <xsl:if test="number(@not-ip) gt 0">
       <p class="muted"><xsl:value-of select="f:count(@not-ip)"/> requests from clients logged by name, not address, are not in a range.</p>
     </xsl:if>
     <xsl:if test="@overflow = 'true'">
       <p class="muted">Too many different values to count each of them: the counts of the values shown may be low, and the others are counted together.</p>
     </xsl:if>
+</xsl:template>
+
+<!--
+  The row of the requests not shown in a table of counts: their count, share and number of values when known
+-->
+<xsl:template name="bzadmin-request-other">
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:param name="class" as="xs:string"/>
+  <xsl:param name="count"/>
+  <xsl:param name="values"/>
+  <tr class="{$class}">
+    <td data-sort="">Other<xsl:if test="exists($values)"> (<xsl:value-of select="f:count($values)"/><xsl:value-of select="if (number($values) = 1) then ' value' else ' values'"/>)</xsl:if></td>
+    <td class="number" data-sort="{$count}"><xsl:value-of select="f:count($count)"/></td>
+    <td class="number" data-sort="{$count}"><xsl:value-of select="f:request-share($count, $log)"/></td>
+  </tr>
 </xsl:template>
 
 <!--

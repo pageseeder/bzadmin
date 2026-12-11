@@ -463,6 +463,22 @@
   .request-agents:has(#show-agent-strings:checked) .request-agent-groups {
     display: none;
   }
+  /*
+    The values of a table of counts after the first, shown by the checkbox under the table, without
+    script; each state has its Other row, counting the values it does not show
+  */
+  .request-more-toggle {
+    margin-block: var(--space-2) 0;
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+  }
+  .request-count-list:not(:has(.request-more-toggle input:checked)) :is(.request-more, .request-other-all),
+  .request-count-list:has(.request-more-toggle input:checked) .request-other-shown {
+    display: none;
+  }
   /* The referrer and User Agent, shown as columns by the checkbox above the table, without script */
   .request-details-toggle label {
     display: inline-flex;

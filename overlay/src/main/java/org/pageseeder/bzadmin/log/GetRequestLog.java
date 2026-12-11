@@ -104,13 +104,18 @@ public final class GetRequestLog implements Generator {
   /** The most bytes of a text file read: the last ones. */
   static final long MAX_TEXT_BYTES = 128L * 1024 * 1024;
 
-  static final int TOP_RANGES = 10;
+  /*
+   * The most values written of each grouping, by count: the page shows the first 10 and the others
+   * on demand, without reading the file again.
+   */
 
-  static final int TOP_ADDRESSES = 20;
+  static final int TOP_RANGES = 50;
 
-  static final int TOP_AGENTS = 10;
+  static final int TOP_ADDRESSES = 100;
 
-  static final int TOP_AGENT_GROUPS = 15;
+  static final int TOP_AGENTS = 100;
+
+  static final int TOP_AGENT_GROUPS = 100;
 
   private static final String STATUS = "status";
 

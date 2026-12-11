@@ -753,6 +753,34 @@ final class LogsXsltTest {
   }
 
   @Test
+  void showsTheFirstCountsUntilAskedForMore() throws Exception {
+    // 25 addresses returned of 30, the first 10 shown; 12 ranges without Other, the first 10 shown
+    StringBuilder addresses = new StringBuilder("<addresses overflow='false'>");
+    for (int i = 1; i <= 25; i++) addresses.append("<address count='").append(1000 + 30 - i).append("' ip='203.0.113.").append(i).append("'/>");
+    addresses.append("<other count='5' values='5'/></addresses>");
+    StringBuilder ranges = new StringBuilder("<ranges overflow='false' not-ip='0'>");
+    for (int i = 1; i <= 12; i++) ranges.append("<range count='").append(13 - i).append("' cidr='198.51.").append(i).append(".0/24'/>");
+    ranges.append("</ranges>");
+    String log = REQUESTS
+        .replaceFirst("<ranges .*?</ranges>", ranges.toString())
+        .replaceFirst("<addresses .*?</addresses>", addresses.toString());
+    String html = requests("", content("logs-requests", "ok", log));
+    // The 11th address is hidden until the checkbox is checked
+    assertTrue(html.contains("<tr><td class=\"request-value\"><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;ip=203.0.113.10\""), html);
+    assertTrue(html.contains("<tr class=\"request-more\"><td class=\"request-value\"><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;ip=203.0.113.11\""), html);
+    assertTrue(html.contains("<label><input type=\"checkbox\"> Show the top 25</label>"), html);
+    assertTrue(html.contains("<label><input type=\"checkbox\"> Show the top 12</label>"), html);
+    // Other while hidden counts the 15 hidden addresses (1019 down to 1005) and the others
+    assertTrue(html.contains("<tr class=\"request-other request-other-shown\"><td data-sort=\"\">Other (20 values)</td><td class=\"number\" data-sort=\"15185\">15,185</td>"), html);
+    assertTrue(html.contains("<tr class=\"request-other request-other-all\"><td data-sort=\"\">Other (5 values)</td><td class=\"number\" data-sort=\"5\">5</td>"), html);
+    // Ranges have no Other of their own: only the one of the hidden ranges (2 + 1)
+    assertTrue(html.contains("<tr class=\"request-other request-other-shown\"><td data-sort=\"\">Other (2 values)</td><td class=\"number\" data-sort=\"3\">3</td>"), html);
+    // A table with no more values than shown has no checkbox and one Other
+    assertFalse(html.contains("Show the top 3<"), "Not for the groups: " + html);
+    assertTrue(html.contains("<tr class=\"request-other\"><td data-sort=\"\">Other (1 value)</td>"), html);
+  }
+
+  @Test
   void showsTheRequestsOfARequestLog() throws Exception {
     String html = requestLog();
     // Rows, most recent first
