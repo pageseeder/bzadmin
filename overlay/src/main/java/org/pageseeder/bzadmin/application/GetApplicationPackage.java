@@ -77,7 +77,8 @@ public final class GetApplicationPackage implements Generator, Cacheable {
    */
   private static boolean isPackageName(String name) {
     boolean start = true;
-    for (int i = 0; i < name.length(); ) {
+    int i = 0;
+    while (i < name.length()) {
       int cp = name.codePointAt(i);
       if (cp == '.') {
         if (start) return false;
