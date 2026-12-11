@@ -55,12 +55,21 @@ final class ContainerServlets {
    */
   static final List<String> JSP_EXTENSIONS = List.of("*.jsp", "*.jspf", "*.jspx", "*.xsp", "*.JSP", "*.JSPF", "*.JSPX", "*.XSP");
 
+  /** The container name for any other container, and the handler of a JSP extension by another servlet. */
+  private static final String OTHER = "other";
+
+  /** The handler of a JSP extension by the servlet mapped to {@code /}. */
+  private static final String DEFAULT = "default";
+
+  /** The state of a JSP servlet that is registered. */
+  private static final String ACTIVE = "active";
+
   /**
    * What handles a JSP extension, the most exposed first: a JSP engine, the servlet mapped to
    * {@code /} (Jetty's and Tomcat's serve the file's source), another servlet, Jetty's servlet without
    * a JSP engine (500), Berlioz's {@code NotFoundServlet} (404), or nothing (the container answers 404).
    */
-  static final List<String> HANDLERS = List.of("engine", "default", "other", "no-jsp", "not-found", "none");
+  static final List<String> HANDLERS = List.of("engine", DEFAULT, OTHER, "no-jsp", "not-found", "none");
 
   /** The prefix of the context parameters of Jetty's default servlet, which take precedence over its own. */
   static final String JETTY_CONTEXT_PREFIX = "org.eclipse.jetty.servlet.Default.";
@@ -70,9 +79,6 @@ final class ContainerServlets {
 
   /** The container name for Tomcat. */
   private static final String TOMCAT = "tomcat";
-
-  /** The container name for any other container. */
-  private static final String OTHER = "other";
 
   private ContainerServlets() {
   }
@@ -142,8 +148,8 @@ final class ContainerServlets {
       Collection<String> patterns = mappings(registration);
       if (patterns.contains("/")) root = true;
       if (isEngine(registration.getName(), type)) {
-        if (!"active".equals(servlet) || !patterns.isEmpty()) mapped = !patterns.isEmpty();
-        servlet = "active";
+        if (!ACTIVE.equals(servlet) || !patterns.isEmpty()) mapped = !patterns.isEmpty();
+        servlet = ACTIVE;
       } else if (isNoJsp(type) && "none".equals(servlet)) {
         servlet = "disabled";
       }
@@ -155,7 +161,7 @@ final class ContainerServlets {
       String found = handler(owner(servlets, extension), root);
       if (HANDLERS.indexOf(found) < HANDLERS.indexOf(handler)) handler = found;
     }
-    return new Jsp(servlet, "active".equals(servlet) && mapped, handler);
+    return new Jsp(servlet, ACTIVE.equals(servlet) && mapped, handler);
   }
 
   /**
@@ -173,13 +179,13 @@ final class ContainerServlets {
    * @param root    Whether a servlet is mapped to {@code /}: it handles the extensions that no servlet is mapped to.
    */
   private static String handler(@Nullable ServletRegistration servlet, boolean root) {
-    if (servlet == null) return root ? "default" : "none";
+    if (servlet == null) return root ? DEFAULT : "none";
     String type = servlet.getClassName();
     if (isNoJsp(type)) return "no-jsp";
     if (BERLIOZ_NOT_FOUND.equals(type)) return "not-found";
     if (isEngine(servlet.getName(), type)) return "engine";
-    if (mappings(servlet).contains("/") || isDefault(type)) return "default";
-    return "other";
+    if (mappings(servlet).contains("/") || isDefault(type)) return DEFAULT;
+    return OTHER;
   }
 
   /**
