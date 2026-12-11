@@ -1,7 +1,5 @@
 package org.pageseeder.bzadmin.cache;
 
-import org.jspecify.annotations.Nullable;
-
 import org.pageseeder.berlioz.content.Generator;
 import org.pageseeder.berlioz.content.Request;
 import org.pageseeder.berlioz.content.Response;
