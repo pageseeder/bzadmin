@@ -207,7 +207,7 @@ final class RequestFilterTest {
   @Test
   void filtersByHourInTheZoneOnAnyDay() {
     ZoneId sydney = ZoneId.of("Australia/Sydney");
-    RequestFilter filter = RequestFilter.of(null, null, null, null, null, null, "09", sydney);
+    RequestFilter filter = RequestFilter.builder().hour("09").zone(sydney).build();
     assertEquals(9, filter.hour());
     assertEquals(List.of("hour"), filter.parameters().stream().map(p -> p[0]).collect(Collectors.toList()));
     assertEquals("9", filter.parameters().get(0)[1], "Without its leading zero");
@@ -217,14 +217,14 @@ final class RequestFilterTest {
     assertTrue(filter.matches(at("01/Dec/2026:22:59:59 +0000")), "On another day");
     assertFalse(filter.matches(at("09/Dec/2026:23:00:00 +0000")));
     assertFalse(filter.matches(at("09/Dec/2026:09:30:00 +0000")), "09:30 UTC is not 09:30 in Sydney");
-    assertTrue(RequestFilter.of(null, null, null, null, null, null, "0", sydney).matches(at("09/Dec/2026:13:00:00 +0000")), "Midnight");
-    assertTrue(RequestFilter.of(null, null, null, null, null, null, "23", sydney).matches(at("09/Dec/2026:12:59:00 +0000")));
+    assertTrue(RequestFilter.builder().hour("0").zone(sydney).build().matches(at("09/Dec/2026:13:00:00 +0000")), "Midnight");
+    assertTrue(RequestFilter.builder().hour("23").zone(sydney).build().matches(at("09/Dec/2026:12:59:00 +0000")));
   }
 
   @Test
   void matchesBothHoursRepeatedWhenClocksGoBack() {
     // Sydney goes back from 03:00 to 02:00 on 5 April 2026: 02:30 happens at 15:30 and 16:30 UTC
-    RequestFilter filter = RequestFilter.of(null, null, null, null, null, null, "2", ZoneId.of("Australia/Sydney"));
+    RequestFilter filter = RequestFilter.builder().hour("2").zone(ZoneId.of("Australia/Sydney")).build();
     assertTrue(filter.matches(at("04/Apr/2026:15:30:00 +0000")));
     assertTrue(filter.matches(at("04/Apr/2026:16:30:00 +0000")));
   }
@@ -234,14 +234,14 @@ final class RequestFilterTest {
     RequestLine untimed = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:25:56:24 +0000] \"GET / HTTP/1.1\" 200 1");
     assertNotNull(untimed);
     assertNull(untimed.time);
-    assertFalse(RequestFilter.of(null, null, null, null, null, null, "7", ZoneOffset.UTC).matches(untimed));
+    assertFalse(RequestFilter.builder().hour("7").zone(ZoneOffset.UTC).build().matches(untimed));
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"24", "-1", "1-2", "9-17", "007", "x", "1.5", "+1"})
   void refusesAnInvalidHourFilter(String value) {
     assertEquals("hour", assertThrows(RequestFilter.Invalid.class,
-        () -> RequestFilter.of(null, null, null, null, null, null, value, ZoneOffset.UTC)).parameter(), value);
+        () -> RequestFilter.builder().hour(value).zone(ZoneOffset.UTC).build()).parameter(), value);
   }
 
   @Test
@@ -359,7 +359,7 @@ final class RequestFilterTest {
   }
 
   private static RequestFilter referer(String referer, String host) {
-    return RequestFilter.of(null, null, null, null, null, null, null, referer, host, ZoneOffset.UTC);
+    return RequestFilter.builder().referer(referer).refererHost(host).build();
   }
 
   private static RequestLine referred(String referer) {

@@ -163,8 +163,7 @@ final class RequestScanTest {
   @Test
   void countsOnlyTheReferersThatMatch() throws Exception {
     String text = referred("https://www.google.com/") + "\n" + referred("https://www.google.com/search?q=x") + "\n" + referred("-") + "\n";
-    RequestStats stats = new RequestStats(RequestFilter.of(null, null, null, null, null, null, null, null, "www.google.com", ZoneOffset.UTC),
-        1000, 1_000_000);
+    RequestStats stats = new RequestStats(RequestFilter.builder().refererHost("www.google.com").build(), 1000, 1_000_000);
     text(write(text), stats, Long.MAX_VALUE);
     assertEquals(2, stats.matched());
     assertEquals(List.of(Map.entry("www.google.com", 2L)), stats.refererHosts.top(10));

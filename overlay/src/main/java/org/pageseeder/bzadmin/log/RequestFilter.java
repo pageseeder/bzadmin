@@ -49,7 +49,7 @@ final class RequestFilter {
   static final String NO_REFERER = "-";
 
   /** A filter that every request matches. */
-  static final RequestFilter NONE = new RequestFilter(null, null, null, null, null, null, -1, null, null, ZoneOffset.UTC);
+  static final RequestFilter NONE = new RequestFilter(new Builder());
 
   /** The status filter as given, normalized, or {@code null}. */
   private final @Nullable String status;
@@ -73,14 +73,8 @@ final class RequestFilter {
 
   private final AgentGroup.Cache groups = new AgentGroup.Cache();
 
-  /** The path filter as given, with its {@code *} when it has one. */
-  private final @Nullable String path;
-
-  /** The path to match, or its start when the filter ends with {@code *}. */
-  private final @Nullable String pathMatch;
-
-  /** Whether the filter ends with {@code *}: paths that start with {@link #pathMatch} match. */
-  private final boolean pathPrefix;
+  /** The path filter, or {@code null}. */
+  private final @Nullable Wildcard path;
 
   /** The method filter as given, normalized: in upper case, without spaces. */
   private final @Nullable String method;
@@ -94,47 +88,33 @@ final class RequestFilter {
   /** The time zone of the hour: that of the hours counted, the server's. */
   private final ZoneId zone;
 
-  /** The referrer filter as given, with its {@code *} when it has one. */
-  private final @Nullable String referer;
-
-  /** The referrer to match, or its start when the filter ends with {@code *}. */
-  private final @Nullable String refererMatch;
-
-  /** Whether the referrer filter ends with {@code *}: referrers that start with {@link #refererMatch} match. */
-  private final boolean refererPrefix;
+  /** The referrer filter, or {@code null}. */
+  private final @Nullable Wildcard referer;
 
   /** The host of the referrer, in lower case; {@code -} for no referrer. */
   private final @Nullable String refererHost;
 
-  private RequestFilter(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
-      @Nullable String path, @Nullable String method, int hour, @Nullable String referer, @Nullable String refererHost, ZoneId zone) {
-    this.status = status;
-    this.statuses = status != null ? statuses(status) : null;
-    this.ip = ip;
-    if (ip != null) {
-      int slash = ip.indexOf('/');
-      IpAddress parsed = IpAddress.parse(slash < 0 ? ip : ip.substring(0, slash));
-      if (parsed == null) throw new Invalid("ip");
-      this.address = parsed;
-      this.prefix = slash < 0 ? parsed.bits() : rangePrefix(ip, slash, parsed);
-    } else {
-      this.address = null;
-      this.prefix = 0;
-    }
-    this.agent = agent;
-    this.agentLower = agent != null ? agent.toLowerCase(Locale.ROOT) : null;
-    this.group = group;
-    this.path = path;
-    this.pathPrefix = path != null && path.endsWith("*");
-    this.pathMatch = path != null && this.pathPrefix ? path.substring(0, path.length() - 1) : path;
-    this.method = method;
-    this.methods = method != null ? methods(method) : null;
-    this.hour = hour;
-    this.zone = zone;
-    this.referer = referer;
-    this.refererPrefix = referer != null && referer.endsWith("*");
-    this.refererMatch = referer != null && this.refererPrefix ? referer.substring(0, referer.length() - 1) : referer;
-    this.refererHost = refererHost;
+  private RequestFilter(Builder builder) {
+    this.status = builder.status;
+    this.statuses = builder.statuses;
+    this.ip = builder.ip;
+    this.address = builder.address;
+    this.prefix = builder.prefix;
+    this.agent = builder.agent;
+    this.agentLower = builder.agent != null ? builder.agent.toLowerCase(Locale.ROOT) : null;
+    this.group = builder.group;
+    this.path = builder.path;
+    this.method = builder.method;
+    this.methods = builder.methods;
+    this.hour = builder.hour;
+    this.zone = builder.zone;
+    this.referer = builder.referer;
+    this.refererHost = builder.refererHost;
+  }
+
+  /** @return a builder of a filter; a blank parameter given to it is no filter. */
+  static Builder builder() {
+    return new Builder();
   }
 
   /**
@@ -145,7 +125,7 @@ final class RequestFilter {
    * @throws Invalid if a parameter is not valid.
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent) {
-    return of(status, ip, agent, null);
+    return builder().status(status).ip(ip).agent(agent).build();
   }
 
   /**
@@ -157,7 +137,7 @@ final class RequestFilter {
    * @throws Invalid if a parameter is not valid.
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group) {
-    return of(status, ip, agent, group, null);
+    return builder().status(status).ip(ip).agent(agent).agentGroup(group).build();
   }
 
   /**
@@ -172,7 +152,7 @@ final class RequestFilter {
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
       @Nullable String path) {
-    return of(status, ip, agent, group, path, null);
+    return builder().status(status).ip(ip).agent(agent).agentGroup(group).path(path).build();
   }
 
   /**
@@ -189,83 +169,7 @@ final class RequestFilter {
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
       @Nullable String path, @Nullable String method) {
-    return of(status, ip, agent, group, path, method, null, ZoneOffset.UTC);
-  }
-
-  /**
-   * @param status Status codes or classes, comma-separated: {@code 404}, {@code 4xx,500}.
-   * @param ip     A client address, or a range in CIDR notation.
-   * @param agent  Text that the User Agent contains, ignoring case.
-   * @param group  The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
-   * @param path   The path of the target, as logged and without its query: {@code /index.html}; or,
-   *               ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
-   * @param method Methods, comma-separated, ignoring case: {@code POST}, {@code GET,HEAD}; {@code -}
-   *               for a request line without a method.
-   * @param hour   The hour of the requests in the zone, from {@code 0} to {@code 23}, on any day.
-   * @param zone   The time zone of the hour: that of the hours counted.
-   * @return the filter; a blank parameter is no filter.
-   * @throws Invalid if a parameter is not valid.
-   */
-  static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
-      @Nullable String path, @Nullable String method, @Nullable String hour, ZoneId zone) {
-    return of(status, ip, agent, group, path, method, hour, null, null, zone);
-  }
-
-  /**
-   * @param status      Status codes or classes, comma-separated: {@code 404}, {@code 4xx,500}.
-   * @param ip          A client address, or a range in CIDR notation.
-   * @param agent       Text that the User Agent contains, ignoring case.
-   * @param group       The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
-   * @param path        The path of the target, as logged and without its query: {@code /index.html}; or,
-   *                    ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
-   * @param method      Methods, comma-separated, ignoring case: {@code POST}, {@code GET,HEAD}; {@code -}
-   *                    for a request line without a method.
-   * @param hour        The hour of the requests in the zone, from {@code 0} to {@code 23}, on any day.
-   * @param referer     The referrer, as logged: {@code https://example.org/a}; or, ending with {@code *},
-   *                    the start of the referrers: {@code https://example.org/*}; {@code -} for none.
-   * @param refererHost The host of the referrer, ignoring case: {@code www.google.com}; {@code -} for none.
-   * @param zone        The time zone of the hour: that of the hours counted.
-   * @return the filter; a blank parameter is no filter.
-   * @throws Invalid if a parameter is not valid.
-   */
-  static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
-      @Nullable String path, @Nullable String method, @Nullable String hour, @Nullable String referer, @Nullable String refererHost,
-      ZoneId zone) {
-    String s = blank(status) ? null : status.trim().toLowerCase(Locale.ROOT).replace(" ", "");
-    String i = blank(ip) ? null : ip.trim();
-    if (i != null && i.length() > MAX_IP) throw new Invalid("ip");
-    String a = blank(agent) ? null : agent.trim();
-    if (a != null && a.length() > MAX_AGENT) throw new Invalid("agent");
-    String g = blank(group) ? null : group.trim();
-    if (g != null && g.length() > MAX_AGENT) throw new Invalid("agent-group");
-    String p = blank(path) ? null : path.trim();
-    if (p != null && p.length() > MAX_PATH) throw new Invalid("path");
-    String m = blank(method) ? null : method.trim().toUpperCase(Locale.ROOT).replace(" ", "");
-    if (m != null && m.length() > MAX_METHOD) throw new Invalid("method");
-    int h = blank(hour) ? -1 : hour(hour.trim());
-    String r = blank(referer) ? null : referer.trim();
-    if (r != null && r.length() > MAX_REFERER) throw new Invalid("referer");
-    String rh = blank(refererHost) ? null : refererHost.trim().toLowerCase(Locale.ROOT);
-    if (rh != null && rh.length() > MAX_REFERER_HOST) throw new Invalid("referer-host");
-    return s == null && i == null && a == null && g == null && p == null && m == null && h < 0 && r == null && rh == null ? NONE
-        : new RequestFilter(s, i, a, g, p, m, h, r, rh, zone);
-  }
-
-  /**
-   * @param value One or two digits.
-   * @return the hour, from 0 to 23.
-   * @throws Invalid otherwise.
-   */
-  private static int hour(String value) {
-    if (value.isEmpty() || value.length() > 2) throw new Invalid("hour");
-    int h = 0;
-    for (int i = 0; i < value.length(); i++) {
-      char c = value.charAt(i);
-      if (c < '0' || c > '9') throw new Invalid("hour");
-      h = h * 10 + (c - '0');
-    }
-    if (h > 23) throw new Invalid("hour");
-    return h;
+    return builder().status(status).ip(ip).agent(agent).agentGroup(group).path(path).method(method).build();
   }
 
   private static boolean blank(@Nullable String value) {
@@ -273,32 +177,46 @@ final class RequestFilter {
   }
 
   boolean matches(RequestLine request) {
-    if (this.statuses != null && !this.statuses[request.status]) return false;
-    if (this.address != null) {
-      IpAddress client = IpAddress.parse(request.address);
-      if (client == null || !client.samePrefix(this.address, this.prefix)) return false;
-    }
-    if (this.agentLower != null
-        && (request.agent == null || !request.agent.toLowerCase(Locale.ROOT).contains(this.agentLower))) return false;
-    if (this.methods != null && !this.methods.contains(request.method != null ? request.method.toUpperCase(Locale.ROOT) : NO_METHOD)) {
-      return false;
-    }
+    // The group last: the slowest to match
+    return matchesStatus(request) && matchesAddress(request) && matchesAgent(request) && matchesMethod(request)
+        && matchesHour(request) && matchesPath(request) && matchesReferer(request) && matchesGroup(request);
+  }
+
+  private boolean matchesStatus(RequestLine request) {
+    return this.statuses == null || this.statuses[request.status];
+  }
+
+  private boolean matchesAddress(RequestLine request) {
+    if (this.address == null) return true;
+    IpAddress client = IpAddress.parse(request.address);
+    return client != null && client.samePrefix(this.address, this.prefix);
+  }
+
+  private boolean matchesAgent(RequestLine request) {
+    return this.agentLower == null || (request.agent != null && request.agent.toLowerCase(Locale.ROOT).contains(this.agentLower));
+  }
+
+  private boolean matchesMethod(RequestLine request) {
+    return this.methods == null || this.methods.contains(request.method != null ? request.method.toUpperCase(Locale.ROOT) : NO_METHOD);
+  }
+
+  private boolean matchesHour(RequestLine request) {
     // A time that does not parse is not in an hour; the hour repeated when clocks go back is the hour twice
-    if (this.hour >= 0 && (request.time == null || request.time.atZoneSameInstant(this.zone).getHour() != this.hour)) return false;
-    if (this.pathMatch != null) {
-      String p = path(request.target);
-      if (this.pathPrefix ? !p.startsWith(this.pathMatch) : !p.equals(this.pathMatch)) return false;
-    }
+    return this.hour < 0 || (request.time != null && request.time.atZoneSameInstant(this.zone).getHour() == this.hour);
+  }
+
+  private boolean matchesPath(RequestLine request) {
+    return this.path == null || this.path.matches(path(request.target));
+  }
+
+  private boolean matchesReferer(RequestLine request) {
     // A line without a referrer (the NCSA format) matches no referrer filter
-    if (this.refererMatch != null
-        && (request.referer == null || (this.refererPrefix ? !request.referer.startsWith(this.refererMatch) : !request.referer.equals(this.refererMatch)))) {
-      return false;
-    }
-    if (this.refererHost != null && (request.referer == null || !this.refererHost.equals(refererHost(request.referer)))) return false;
-    if (this.group != null) {
-      return request.agent != null && this.groups.of(request.agent).label.equalsIgnoreCase(this.group);
-    }
-    return true;
+    if (this.referer != null && (request.referer == null || !this.referer.matches(request.referer))) return false;
+    return this.refererHost == null || (request.referer != null && this.refererHost.equals(refererHost(request.referer)));
+  }
+
+  private boolean matchesGroup(RequestLine request) {
+    return this.group == null || (request.agent != null && this.groups.of(request.agent).label.equalsIgnoreCase(this.group));
   }
 
   /**
@@ -373,7 +291,7 @@ final class RequestFilter {
   }
 
   @Nullable String path() {
-    return this.path;
+    return this.path != null ? this.path.text : null;
   }
 
   @Nullable String method() {
@@ -381,7 +299,7 @@ final class RequestFilter {
   }
 
   @Nullable String referer() {
-    return this.referer;
+    return this.referer != null ? this.referer.text : null;
   }
 
   @Nullable String refererHost() {
@@ -394,112 +312,318 @@ final class RequestFilter {
   }
 
   /**
-   * @param filter Methods, comma-separated, in upper case: {@code GET,HEAD}, {@code -}.
-   * @return the methods.
-   * @throws Invalid unless each is letters, or {@code -}.
-   */
-  private static Set<String> methods(String filter) {
-    String[] values = filter.split(",", -1);
-    if (values.length > MAX_METHODS) throw new Invalid("method");
-    Set<String> methods = new HashSet<>();
-    for (String value : values) {
-      if (!NO_METHOD.equals(value) && !isMethod(value)) throw new Invalid("method");
-      methods.add(value);
-    }
-    return methods;
-  }
-
-  /** @return whether the value is letters only, as the method of a request line ({@link RequestLine}). */
-  private static boolean isMethod(String value) {
-    if (value.isEmpty()) return false;
-    for (int i = 0; i < value.length(); i++) {
-      char c = value.charAt(i);
-      if (c < 'A' || c > 'Z') return false;
-    }
-    return true;
-  }
-
-  private static boolean[] statuses(String filter) {
-    boolean[] statuses = new boolean[1000];
-    String[] values = filter.split(",", -1);
-    if (values.length > MAX_STATUSES) throw new Invalid("status");
-    for (String value : values) {
-      if (value.length() != 3) throw new Invalid("status");
-      if (value.endsWith("xx")) {
-        int c = statusClass(value);
-        Arrays.fill(statuses, c * 100, c * 100 + 100, true);
-      } else {
-        statuses[statusCode(value)] = true;
-      }
-    }
-    return statuses;
-  }
-
-  /**
-   * @param value A class of status: {@code 4xx}.
-   * @return the class, from 1 to 9.
-   */
-  private static int statusClass(String value) {
-    int c = value.charAt(0) - '0';
-    if (c < 1 || c > 9) throw new Invalid("status");
-    return c;
-  }
-
-  /**
-   * @param value Three digits.
-   * @return the status.
-   */
-  private static int statusCode(String value) {
-    int s = 0;
-    for (int i = 0; i < 3; i++) {
-      char c = value.charAt(i);
-      if (c < '0' || c > '9') throw new Invalid("status");
-      s = s * 10 + (c - '0');
-    }
-    return s;
-  }
-
-  /**
-   * @param ip      A range in CIDR notation.
-   * @param slash   The index of the slash.
-   * @param address The address before the slash.
-   * @return the length of the prefix of the range.
-   * @throws Invalid if it is not a length for the address.
-   */
-  private static int rangePrefix(String ip, int slash, IpAddress address) {
-    int length = parsePrefix(ip.substring(slash + 1));
-    // An IPv4-mapped IPv6 range is an IPv4 range
-    if (address.isIpv4() && ip.indexOf(':') >= 0) length -= 96;
-    if (length < 0 || length > address.bits()) throw new Invalid("ip");
-    return length;
-  }
-
-  private static int parsePrefix(String text) {
-    if (text.isEmpty() || text.length() > 3) return -1;
-    int value = 0;
-    for (int i = 0; i < text.length(); i++) {
-      char c = text.charAt(i);
-      if (c < '0' || c > '9') return -1;
-      value = value * 10 + (c - '0');
-    }
-    return value;
-  }
-
-  /**
    * @return the parameters given, for the output.
    */
   List<String[]> parameters() {
     List<String[]> parameters = new ArrayList<>();
     if (this.status != null) parameters.add(new String[]{"status", this.status});
     if (this.ip != null) parameters.add(new String[]{"ip", this.ip});
-    if (this.path != null) parameters.add(new String[]{"path", this.path});
+    if (this.path != null) parameters.add(new String[]{"path", this.path.text});
     if (this.method != null) parameters.add(new String[]{"method", this.method});
     if (this.hour >= 0) parameters.add(new String[]{"hour", Integer.toString(this.hour)});
     if (this.agent != null) parameters.add(new String[]{"agent", this.agent});
     if (this.group != null) parameters.add(new String[]{"agent-group", this.group});
     if (this.refererHost != null) parameters.add(new String[]{"referer-host", this.refererHost});
-    if (this.referer != null) parameters.add(new String[]{"referer", this.referer});
+    if (this.referer != null) parameters.add(new String[]{"referer", this.referer.text});
     return parameters;
+  }
+
+  /**
+   * Builds a filter: each parameter is checked when it is given; a blank parameter is no filter.
+   */
+  static final class Builder {
+
+    private @Nullable String status;
+
+    private boolean @Nullable [] statuses;
+
+    private @Nullable String ip;
+
+    private @Nullable IpAddress address;
+
+    private int prefix;
+
+    private @Nullable String agent;
+
+    private @Nullable String group;
+
+    private @Nullable Wildcard path;
+
+    private @Nullable String method;
+
+    private @Nullable Set<String> methods;
+
+    private int hour = -1;
+
+    private ZoneId zone = ZoneOffset.UTC;
+
+    private @Nullable Wildcard referer;
+
+    private @Nullable String refererHost;
+
+    private Builder() {
+    }
+
+    /**
+     * @param status Status codes or classes, comma-separated: {@code 404}, {@code 4xx,500}.
+     * @throws Invalid if it is not valid.
+     */
+    Builder status(@Nullable String status) {
+      this.status = blank(status) ? null : status.trim().toLowerCase(Locale.ROOT).replace(" ", "");
+      this.statuses = this.status != null ? statuses(this.status) : null;
+      return this;
+    }
+
+    /**
+     * @param ip A client address, or a range in CIDR notation.
+     * @throws Invalid if it is not valid.
+     */
+    Builder ip(@Nullable String ip) {
+      this.ip = trimmed(ip, MAX_IP, "ip");
+      this.address = null;
+      this.prefix = 0;
+      if (this.ip != null) {
+        int slash = this.ip.indexOf('/');
+        IpAddress parsed = IpAddress.parse(slash < 0 ? this.ip : this.ip.substring(0, slash));
+        if (parsed == null) throw new Invalid("ip");
+        this.address = parsed;
+        this.prefix = slash < 0 ? parsed.bits() : rangePrefix(this.ip, slash, parsed);
+      }
+      return this;
+    }
+
+    /**
+     * @param agent Text that the User Agent contains, ignoring case.
+     * @throws Invalid if it is too long.
+     */
+    Builder agent(@Nullable String agent) {
+      this.agent = trimmed(agent, MAX_AGENT, "agent");
+      return this;
+    }
+
+    /**
+     * @param group The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
+     * @throws Invalid if it is too long.
+     */
+    Builder agentGroup(@Nullable String group) {
+      this.group = trimmed(group, MAX_AGENT, "agent-group");
+      return this;
+    }
+
+    /**
+     * @param path The path of the target, as logged and without its query: {@code /index.html}; or,
+     *             ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
+     * @throws Invalid if it is too long.
+     */
+    Builder path(@Nullable String path) {
+      this.path = Wildcard.of(trimmed(path, MAX_PATH, "path"));
+      return this;
+    }
+
+    /**
+     * @param method Methods, comma-separated, ignoring case: {@code POST}, {@code GET,HEAD}; {@code -}
+     *               for a request line without a method.
+     * @throws Invalid if it is not valid.
+     */
+    Builder method(@Nullable String method) {
+      this.method = blank(method) ? null : method.trim().toUpperCase(Locale.ROOT).replace(" ", "");
+      if (this.method != null && this.method.length() > MAX_METHOD) throw new Invalid("method");
+      this.methods = this.method != null ? methods(this.method) : null;
+      return this;
+    }
+
+    /**
+     * @param hour The hour of the requests in the zone of the hour, from {@code 0} to {@code 23}, on any day.
+     * @throws Invalid if it is not valid.
+     */
+    Builder hour(@Nullable String hour) {
+      this.hour = blank(hour) ? -1 : parseHour(hour.trim());
+      return this;
+    }
+
+    /** @param zone The time zone of the hour: that of the hours counted; UTC by default. */
+    Builder zone(ZoneId zone) {
+      this.zone = zone;
+      return this;
+    }
+
+    /**
+     * @param referer The referrer, as logged: {@code https://example.org/a}; or, ending with {@code *},
+     *                the start of the referrers: {@code https://example.org/*}; {@code -} for none.
+     * @throws Invalid if it is too long.
+     */
+    Builder referer(@Nullable String referer) {
+      this.referer = Wildcard.of(trimmed(referer, MAX_REFERER, "referer"));
+      return this;
+    }
+
+    /**
+     * @param refererHost The host of the referrer, ignoring case: {@code www.google.com}; {@code -} for none.
+     * @throws Invalid if it is too long.
+     */
+    Builder refererHost(@Nullable String refererHost) {
+      String host = trimmed(refererHost, MAX_REFERER_HOST, "referer-host");
+      this.refererHost = host != null ? host.toLowerCase(Locale.ROOT) : null;
+      return this;
+    }
+
+    /** @return the filter; {@link #NONE} when no filter is given. */
+    RequestFilter build() {
+      RequestFilter filter = new RequestFilter(this);
+      return filter.isEmpty() ? NONE : filter;
+    }
+
+    /**
+     * @param value One or two digits.
+     * @return the hour, from 0 to 23.
+     * @throws Invalid otherwise.
+     */
+    private static int parseHour(String value) {
+      if (value.isEmpty() || value.length() > 2) throw new Invalid("hour");
+      int h = 0;
+      for (int i = 0; i < value.length(); i++) {
+        char c = value.charAt(i);
+        if (c < '0' || c > '9') throw new Invalid("hour");
+        h = h * 10 + (c - '0');
+      }
+      if (h > 23) throw new Invalid("hour");
+      return h;
+    }
+
+    /**
+     * @param value     A parameter.
+     * @param max       The most characters of the parameter, trimmed.
+     * @param parameter The name of the parameter, if it is not valid.
+     * @return the parameter trimmed; {@code null} if it is blank.
+     * @throws Invalid if it is longer than the most characters.
+     */
+    private static @Nullable String trimmed(@Nullable String value, int max, String parameter) {
+      if (blank(value)) return null;
+      String trimmed = value.trim();
+      if (trimmed.length() > max) throw new Invalid(parameter);
+      return trimmed;
+    }
+
+    /**
+     * @param filter Methods, comma-separated, in upper case: {@code GET,HEAD}, {@code -}.
+     * @return the methods.
+     * @throws Invalid unless each is letters, or {@code -}.
+     */
+    private static Set<String> methods(String filter) {
+      String[] values = filter.split(",", -1);
+      if (values.length > MAX_METHODS) throw new Invalid("method");
+      Set<String> methods = new HashSet<>();
+      for (String value : values) {
+        if (!NO_METHOD.equals(value) && !isMethod(value)) throw new Invalid("method");
+        methods.add(value);
+      }
+      return methods;
+    }
+
+    /** @return whether the value is letters only, as the method of a request line ({@link RequestLine}). */
+    private static boolean isMethod(String value) {
+      if (value.isEmpty()) return false;
+      for (int i = 0; i < value.length(); i++) {
+        char c = value.charAt(i);
+        if (c < 'A' || c > 'Z') return false;
+      }
+      return true;
+    }
+
+    private static boolean[] statuses(String filter) {
+      boolean[] statuses = new boolean[1000];
+      String[] values = filter.split(",", -1);
+      if (values.length > MAX_STATUSES) throw new Invalid("status");
+      for (String value : values) {
+        if (value.length() != 3) throw new Invalid("status");
+        if (value.endsWith("xx")) {
+          int c = statusClass(value);
+          Arrays.fill(statuses, c * 100, c * 100 + 100, true);
+        } else {
+          statuses[statusCode(value)] = true;
+        }
+      }
+      return statuses;
+    }
+
+    /**
+     * @param value A class of status: {@code 4xx}.
+     * @return the class, from 1 to 9.
+     */
+    private static int statusClass(String value) {
+      int c = value.charAt(0) - '0';
+      if (c < 1 || c > 9) throw new Invalid("status");
+      return c;
+    }
+
+    /**
+     * @param value Three digits.
+     * @return the status.
+     */
+    private static int statusCode(String value) {
+      int s = 0;
+      for (int i = 0; i < 3; i++) {
+        char c = value.charAt(i);
+        if (c < '0' || c > '9') throw new Invalid("status");
+        s = s * 10 + (c - '0');
+      }
+      return s;
+    }
+
+    /**
+     * @param ip      A range in CIDR notation.
+     * @param slash   The index of the slash.
+     * @param address The address before the slash.
+     * @return the length of the prefix of the range.
+     * @throws Invalid if it is not a length for the address.
+     */
+    private static int rangePrefix(String ip, int slash, IpAddress address) {
+      int length = parsePrefix(ip.substring(slash + 1));
+      // An IPv4-mapped IPv6 range is an IPv4 range
+      if (address.isIpv4() && ip.indexOf(':') >= 0) length -= 96;
+      if (length < 0 || length > address.bits()) throw new Invalid("ip");
+      return length;
+    }
+
+    private static int parsePrefix(String text) {
+      if (text.isEmpty() || text.length() > 3) return -1;
+      int value = 0;
+      for (int i = 0; i < text.length(); i++) {
+        char c = text.charAt(i);
+        if (c < '0' || c > '9') return -1;
+        value = value * 10 + (c - '0');
+      }
+      return value;
+    }
+  }
+
+  /**
+   * Text to match exactly, or, ending with {@code *}, the start of the text to match.
+   */
+  private static final class Wildcard {
+
+    /** The filter as given, with its {@code *} when it has one. */
+    private final String text;
+
+    /** The text to match, or its start when the filter ends with {@code *}. */
+    private final String match;
+
+    /** Whether the filter ends with {@code *}: text that starts with {@link #match} matches. */
+    private final boolean prefix;
+
+    private Wildcard(String text) {
+      this.text = text;
+      this.prefix = text.endsWith("*");
+      this.match = this.prefix ? text.substring(0, text.length() - 1) : text;
+    }
+
+    static @Nullable Wildcard of(@Nullable String text) {
+      return text != null ? new Wildcard(text) : null;
+    }
+
+    boolean matches(String value) {
+      return this.prefix ? value.startsWith(this.match) : value.equals(this.match);
+    }
   }
 
   /**

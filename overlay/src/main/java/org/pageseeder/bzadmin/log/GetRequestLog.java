@@ -157,9 +157,18 @@ public final class GetRequestLog implements Generator {
     ZoneId zone = ZoneId.systemDefault();
     RequestFilter filter;
     try {
-      filter = RequestFilter.of(req.getParameter(STATUS), req.getParameter("ip"), req.getParameter(AGENT), req.getParameter("agent-group"),
-          req.getParameter("path"), req.getParameter(METHOD), req.getParameter("hour"), req.getParameter(REFERER),
-          req.getParameter("referer-host"), zone);
+      filter = RequestFilter.builder()
+          .status(req.getParameter(STATUS))
+          .ip(req.getParameter("ip"))
+          .agent(req.getParameter(AGENT))
+          .agentGroup(req.getParameter("agent-group"))
+          .path(req.getParameter("path"))
+          .method(req.getParameter(METHOD))
+          .hour(req.getParameter("hour"))
+          .zone(zone)
+          .referer(req.getParameter(REFERER))
+          .refererHost(req.getParameter("referer-host"))
+          .build();
     } catch (RequestFilter.Invalid ex) {
       out.startObject("no-log");
       if (id != null) out.field("id", id);
