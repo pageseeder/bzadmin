@@ -11,6 +11,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -96,7 +97,9 @@ final class StorageInfoTest {
     assertEquals(1, xml.split("<volume", -1).length - 1, xml);
     assertTrue(xml.contains("<location role=\"application\"/><location role=\"logs\"/></volume>"), xml);
     assertTrue(xml.contains("<location role=\"temp\" status=\"unavailable\"/>"), xml);
-    assertTrue(xml.matches(".*<volume[^>]* usable=\"\\d+\".*"), xml);
+    int volume = xml.indexOf("<volume");
+    String tag = xml.substring(volume, xml.indexOf('>', volume));
+    assertTrue(Pattern.compile(" usable=\"\\d+\"").matcher(tag).find(), xml);
     assertFalse(xml.contains(dir.toString()), xml);
   }
 
