@@ -150,6 +150,21 @@ The thread list is no longer part of the page: it loads on demand ("Show threads
 | `@system-load` | `CpuLoad`, `SystemCpuLoad` before Java 14 (not cumulative) | absent |
 | `@load-average` | `OperatingSystemMXBean.getSystemLoadAverage()` | absent (Windows) |
 
+### Storage
+
+Content `storage` from bzadmin `GetStorageInfo` (Storage view, `?view=storage`): the volumes the application writes to, each once, with the roles of the locations on it, then the roles not on a volume. Sizes in bytes; no path or device name.
+
+| Field | Source | Absent when |
+| --- | --- | --- |
+| `volume/location/@role` | `application` (`Environment.getPublicFolder()`), `appdata` (`GlobalSettings.getAppData()`), `logs` (`LogFiles` sources: `berlioz.admin.logs`, else the logback file appenders), `temp` (`java.io.tmpdir`); locations on the same `FileStore` (of the real path) share a volume, each role once | — |
+| `volume/@type` | `FileStore.type()` | empty |
+| `volume/@total` | `getTotalSpace()` | 0, 1 EiB or more, or less than the usable or free space |
+| `volume/@usable` | `getUsableSpace()`: what the JVM can write; the key metric and the warning | negative or 1 EiB or more |
+| `volume/@free` | `getUnallocatedSpace()`, with the space reserved for the system | as `usable` |
+| `location/@role`, `@status` | A role not on a volume: `not-configured` (no app data folder, no `java.io.tmpdir`), `unknown` (no log sources), `unavailable` (missing or unreadable) | — |
+
+In JSON, `volumes` and `locations` are arrays (each volume with its `locations`). Berlioz's `GetFileSystemInfo` (`filesystem`) is still used for the sizes of the public and private files, on demand; its `free-space` and `total-space` (of the public folder, without the reserved space) are no longer shown.
+
 ### System properties
 
 Content `sysproperties` from Berlioz's `GetSystemProperties` (`@Beta`), through the guard delegate `org.pageseeder.bzadmin.guard.berlioz.system.GetSystemProperties`: `system/property/@name`, `@value`, sorted by name, string entries only. Since Berlioz 0.14.6, each value is redacted (`Redaction.redact`, and `sun.java.command` on its own) by these rules:

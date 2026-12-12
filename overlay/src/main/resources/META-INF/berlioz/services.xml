@@ -105,6 +105,8 @@
     <generator class="org.pageseeder.bzadmin.system.GetSystemSummary"                name="system-summary" target="main"/>
     <generator class="org.pageseeder.bzadmin.guard.berlioz.system.GetRuntimeInfo"    name="runtime"     target="main"/>
     <generator class="org.pageseeder.bzadmin.guard.berlioz.system.GetFileSystemInfo" name="filesystem"  target="main"/>
+    <!-- The space on the volumes of the application, app data, logs and temporary folders -->
+    <generator class="org.pageseeder.bzadmin.system.GetStorageInfo"                  name="storage"     target="main"/>
     <!-- Sensitive values redacted by Berlioz, by name and by value (since 0.14.6) -->
     <generator class="org.pageseeder.bzadmin.guard.berlioz.system.GetSystemProperties" name="sysproperties" target="main"/>
   </service>

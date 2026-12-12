@@ -640,21 +640,72 @@ final class DiagnosticsXsltTest {
 
   @Test
   void showsTheFileSystem() throws Exception {
+    String html = storageView("<storage>"
+        + "<volume type='ext4' total='32000000000' usable='12000000000' free='13600000000'><location role='application'/><location role='temp'/></volume>"
+        + "<volume type='overlay' total='1000000000000' usable='50000000000' free='60000000000'><location role='logs'/></volume>"
+        + "<location role='appdata' status='not-configured'/>"
+        + "</storage>");
+    assertTrue(html.contains("class=\"choice active\" aria-current=\"page\">Storage</a>"), html);
+    assertTrue(html.contains("href=\"/ctx/bzadmin/x.html?view=storage\""), html);
+    // The lowest first, each named by what it holds
+    String metrics = metrics(html);
+    assertTrue(metrics.startsWith("<div class=\"key-metric warning\" id=\"metric-volume-1\"><dt>Logs</dt>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-value\">5.0%</dd>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-detail\">50 GB usable of 1 TB · overlay</dd>"), metrics);
+    assertTrue(metrics.contains("<div class=\"key-metric\" id=\"metric-volume-2\"><dt>Application · Temp</dt>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-detail\">12 GB usable of 32 GB · ext4</dd>"), metrics);
+    // The panel: every volume, its type, and the locations not on a volume
+    assertTrue(html.contains("<td class=\"roles\">Application, Temp</td><td class=\"type\"><code>ext4</code></td>"), html);
+    assertTrue(html.contains("Container layer: the space of the host"), html);
+    assertTrue(html.contains("50 GB (5.0%) <span class=\"tag warning\">Low</span>"), html);
+    assertTrue(html.contains("<td class=\"roles\">App data</td><td colspan=\"4\">No application data folder</td>"), html);
+    assertTrue(html.contains("<h2>Application files</h2>"), html);
+    assertTrue(html.contains("Show details</button>"), html);
+  }
+
+  @Test
+  void showsTheVolumesWithoutTotalOrNone() throws Exception {
+    String html = storageView("<storage><volume type='nfs' usable='500000000'><location role='appdata'/></volume>"
+        + "<location role='logs' status='unknown'/></storage>");
+    String metrics = metrics(html);
+    // Under 1 GB with no total to compare with: low
+    assertTrue(metrics.contains("<div class=\"key-metric warning\" id=\"metric-volume-1\"><dt>App data</dt>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-value\">500 MB</dd>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-detail\">Total not reported · nfs</dd>"), metrics);
+    assertFalse(metrics.contains("<meter"), metrics);
+    assertTrue(html.contains("Network volume"), html);
+    assertTrue(html.contains("Unknown: the logging framework does not tell where its files are"), html);
+
+    String none = metrics(storageView("<storage><location role='application' status='unavailable'/></storage>"));
+    assertTrue(none.contains("<dt>Usable space</dt>"), none);
+    assertTrue(none.contains("aria-label=\"Not available\""), none);
+
+    // A small volume is not low for being under 1 GB
+    String small = metrics(storageView("<storage><volume type='tmpfs' total='1000000000' usable='600000000'><location role='temp'/></volume></storage>"));
+    assertTrue(small.startsWith("<div class=\"key-metric\" id=\"metric-volume-1\">"), small);
+  }
+
+  @Test
+  void opensTheStorageViewFromItsFormerName() throws Exception {
+    String html = systemView("files", "<storage><volume type='ext4' total='2000000000' usable='1500000000'><location role='application'/></volume></storage>");
+    assertTrue(html.contains("aria-current=\"page\">Storage</a>"), html);
+    assertTrue(html.contains("<h2>Storage "), html);
+  }
+
+  private static String storageView(String storage) throws Exception {
+    return systemView("storage", storage);
+  }
+
+  private static String systemView(String view, String storage) throws Exception {
     String xml = "<root service='bzadmin-system' group='bzadmin'>"
         + "<header><location path='/ctx/bzadmin/x.html'/><path context='/ctx' info='/bzadmin/x' extension='.html'/>"
-        + "<http-parameters><parameter name='view'>files</parameter></http-parameters>"
+        + "<http-parameters><parameter name='view'>" + view + "</parameter></http-parameters>"
         + "<berlioz version='0.14.4' mode='test'/></header>"
         + "<content generator='org.pageseeder.bzadmin.X' name='system-summary' target='main' status='ok'>" + JVM_SUMMARY + "</content>"
         + "<content generator='org.pageseeder.bzadmin.X' name='filesystem' target='main' status='ok'><file-system free-space='50000000000' total-space='1000000000000'/></content>"
+        + "<content generator='org.pageseeder.bzadmin.X' name='storage' target='main' status='ok'>" + storage + "</content>"
         + "</root>";
-    String html = OverlayXslt.transform(new StreamSource(new StringReader(xml)));
-    assertTrue(html.contains("class=\"choice active\" aria-current=\"page\">File system</a>"), html);
-    assertEquals("<div class=\"key-metric warning\"><dt>Free space</dt><dd class=\"key-metric-value\">5.0%</dd>"
-        + "<dd class=\"key-metric-meter\"><meter min=\"0\" max=\"1\" low=\"0.1\" high=\"0.2\" optimum=\"1\" value=\"0.05\"></meter></dd>"
-        + "<dd class=\"key-metric-detail\">50 GB free of 1 TB</dd></div>", metrics(html));
-    assertFalse(html.contains("diskspace"), html);
-    assertTrue(html.contains("<h2>Application files</h2>"), html);
-    assertTrue(html.contains("Show details</button>"), html);
+    return OverlayXslt.transform(new StreamSource(new StringReader(xml)));
   }
 
   @Test

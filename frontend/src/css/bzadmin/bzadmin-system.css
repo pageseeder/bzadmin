@@ -103,6 +103,18 @@
   }
 }
 
+/* Storage: one row per volume, then the locations not on a volume */
+.storage-table {
+  .size {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .type small {
+    display: inline-block;
+    max-width: 22rem;
+  }
+}
+
 /* Threads: the panel with their states and origins, then the filters, above the table */
 .threads-panel {
   h2 {

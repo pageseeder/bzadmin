@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
   Display the system information in five views, each with its key metrics: CPU, threads, memory,
-  file system, system properties.
+  storage, system properties.
 -->
 <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                               xmlns:f="http://pageseeder.org/berlioz/xslt/function"
@@ -38,7 +38,8 @@
   <explanation name="pool-metaspace">The metadata of the loaded classes, in native memory outside the heap, including the Compressed Class Space. It grows as classes load, mostly at startup, and shrinks only when their class loader is collected. No maximum by default (<code>-XX:MaxMetaspaceSize</code>). Usage that keeps growing once the application has started, such as after each reload, points to a class loader leak, until an <code>OutOfMemoryError: Metaspace</code>.</explanation>
   <explanation name="pool-compressed-class-space">The part of Metaspace that holds the class structures referred to by compressed pointers, also counted in Metaspace. Its maximum is reserved at startup (<code>-XX:CompressedClassSpaceSize</code>, 1 GB by default) and depends on the number of classes, not on their size: reaching it causes an <code>OutOfMemoryError: Compressed class space</code>.</explanation>
   <explanation name="pool-code-cache">Native code compiled by the JIT compiler, in segments: <b>non-nmethods</b> (code of the JVM itself, such as the interpreter), <b>profiled nmethods</b> (code compiled with profiling, short-lived, replaced as it is optimized) and <b>non-profiled nmethods</b> (fully optimized code, long-lived). A single <b>CodeCache</b> when it is not segmented. It fills as code warms up, then levels off. When it is full, the JVM stops compiling and the application slows down, with the warning “CodeCache is full” in the log: raise <code>-XX:ReservedCodeCacheSize</code>.</explanation>
-  <explanation name="disk-free">Free space of the volume that holds the application, as the JVM reports it for the application folder.</explanation>
+  <explanation name="disk-free">Space this JVM can write on each volume that holds the application, the application data, the logs or the temporary folder, as the operating system reports it. Folders on the same volume share its space, so each volume is shown once, with what it holds. <b>Usable</b> excludes the space the system reserves for itself (on Linux, often 5% of the volume for the root user); <b>free</b> includes it. Quotas, such as those of NFS or XFS, are not visible to the JVM, so less may be writable than shown.</explanation>
+  <explanation name="storage">The volumes where the application writes, each once with the folders it holds: the <b>application</b> (the web application, with <code>WEB-INF</code>), the <b>app data</b> (the application data folder of Berlioz), the <b>logs</b> (the folders of the log files) and <b>temp</b> (the temporary folder of the JVM, <code>java.io.tmpdir</code>, for uploads and temporary files). The type is the file system as the operating system reports it. A total that the file system does not report, or reports implausibly, is not shown.</explanation>
 </xsl:variable>
 
 <!--
@@ -67,25 +68,28 @@
 <xsl:template match="content[@name='system-summary']" mode="bzadmin-secondary-nav">
   <xsl:variable name="view" select="f:system-view(.)"/>
   <xsl:variable name="path" select="string(/root/header/location/@path)"/>
-  <xsl:for-each select="('cpu', 'threads', 'memory', 'files', 'properties')">
+  <xsl:for-each select="('cpu', 'threads', 'memory', 'storage', 'properties')">
     <xsl:call-template name="bzadmin-secondary-link">
       <xsl:with-param name="href"   select="concat($path, '?view=', .)"/>
-      <xsl:with-param name="label"  select="if (. = 'cpu') then 'CPU' else if (. = 'threads') then 'Threads' else if (. = 'memory') then 'Memory' else if (. = 'files') then 'File system' else 'Properties'"/>
+      <xsl:with-param name="label"  select="if (. = 'cpu') then 'CPU' else if (. = 'threads') then 'Threads' else if (. = 'memory') then 'Memory' else if (. = 'storage') then 'Storage' else 'Properties'"/>
       <xsl:with-param name="active" select=". = $view"/>
     </xsl:call-template>
   </xsl:for-each>
 </xsl:template>
 
-<!-- The view of the system page: 'threads', 'memory', 'files', 'properties', or 'cpu' by default -->
+<!--
+  The view of the system page: 'threads', 'memory', 'storage', 'properties', or 'cpu' by default;
+  'files', the name of the storage view before 0.14.2, for saved links
+-->
 <xsl:function name="f:system-view" as="xs:string">
   <xsl:param name="content" as="element(content)"/>
   <xsl:variable name="view" select="string($content/root()/root/header/http-parameters/parameter[@name = 'view'][1])"/>
-  <xsl:sequence select="if ($view = ('threads', 'memory', 'files', 'properties')) then $view else 'cpu'"/>
+  <xsl:sequence select="if ($view = ('threads', 'memory', 'storage', 'properties')) then $view else if ($view = 'files') then 'storage' else 'cpu'"/>
 </xsl:function>
 
 <!--
   Display the view of the system selected by the 'view' parameter, each with its key metrics: the
-  CPU by default, the threads, the memory, the file system, or the system properties.
+  CPU by default, the threads, the memory, the storage, or the system properties.
 -->
 <xsl:template match="content[@name='system-summary']" mode="bzadmin-content">
   <xsl:variable name="view" select="f:system-view(.)"/>
@@ -101,7 +105,8 @@
         <xsl:apply-templates select="../content[@name='runtime']" mode="bzadmin-system"/>
         <xsl:apply-templates select="system-summary" mode="system-memory"/>
       </xsl:when>
-      <xsl:when test="$view = 'files'">
+      <xsl:when test="$view = 'storage'">
+        <xsl:apply-templates select="../content[@name='storage']/storage" mode="bzadmin-system"/>
         <xsl:apply-templates select="../content[@name='filesystem']" mode="bzadmin-system"/>
       </xsl:when>
       <xsl:when test="$view = 'properties'">
@@ -114,8 +119,8 @@
   </div>
 </xsl:template>
 
-<!-- The memory, the file system and the properties are only shown on their own, or in their view of the system -->
-<xsl:template match="content[@name='runtime' or @name='filesystem' or @name='sysproperties']" mode="bzadmin-content">
+<!-- The memory, the file system, the storage and the properties are only shown on their own, or in their view of the system -->
+<xsl:template match="content[@name='runtime' or @name='filesystem' or @name='storage' or @name='sysproperties']" mode="bzadmin-content">
   <xsl:if test="not(../content[@name='system-summary'])">
     <xsl:apply-templates select="." mode="bzadmin-system"/>
   </xsl:if>
@@ -126,7 +131,7 @@
   threads view, it reads the threads too). A value that the JVM does not
   report is shown as unavailable.
 
-  @param view The view: 'cpu', 'threads', 'memory', 'files' or 'properties'
+  @param view The view: 'cpu', 'threads', 'memory', 'storage' or 'properties'
 -->
 <xsl:template match="system-summary" mode="system-key-metrics">
   <xsl:param name="view" as="xs:string"/>
@@ -136,7 +141,7 @@
       <xsl:choose>
         <xsl:when test="$view = 'threads'"><xsl:apply-templates select="threads" mode="system-key-metrics"/></xsl:when>
         <xsl:when test="$view = 'memory'"><xsl:apply-templates select="." mode="system-memory-metrics"/></xsl:when>
-        <xsl:when test="$view = 'files'"><xsl:apply-templates select="../../content[@name='filesystem']/file-system" mode="system-key-metrics"/></xsl:when>
+        <xsl:when test="$view = 'storage'"><xsl:apply-templates select="../../content[@name='storage']/storage" mode="system-key-metrics"/></xsl:when>
         <xsl:when test="$view = 'properties'"><xsl:apply-templates select="../../content[@name='sysproperties']/system" mode="system-key-metrics"/></xsl:when>
         <xsl:otherwise><xsl:apply-templates select="." mode="system-cpu-metrics"/></xsl:otherwise>
       </xsl:choose>
@@ -271,21 +276,68 @@
   <xsl:apply-templates select="." mode="system-gc-metric"/>
 </xsl:template>
 
-<!-- The file system: free space of the volume of the application -->
-<xsl:template match="file-system" mode="system-key-metrics">
-  <xsl:variable name="free" select="number(@free-space) div number(@total-space)"/>
-  <xsl:call-template name="bzadmin-key-metric">
-    <xsl:with-param name="label" select="'Free space'"/>
-    <xsl:with-param name="value" select="if (number(@total-space) gt 0) then f:to-percent($free) else ()"/>
-    <xsl:with-param name="zero-muted" select="false()"/>
-    <xsl:with-param name="warning" select="$free lt 0.1"/>
-    <xsl:with-param name="meter" as="element()?">
-      <xsl:if test="number(@total-space) gt 0"><meter min="0" max="1" low="0.1" high="0.2" optimum="1" value="{$free}"/></xsl:if>
-    </xsl:with-param>
-    <xsl:with-param name="detail" select="if (number(@total-space) gt 0) then concat(f:size(@free-space), ' free of ', f:size(@total-space)) else ()"/>
-    <xsl:with-param name="info" as="node()*"><xsl:call-template name="system-info"><xsl:with-param name="name" select="'disk-free'"/><xsl:with-param name="label" select="'Free space'"/></xsl:call-template></xsl:with-param>
-  </xsl:call-template>
+<!--
+  The usable space of each volume, the lowest first, at most four (the Storage panel lists them all);
+  a warning under 10% of the volume, or under 1 GB on a volume of 2 GB or more.
+-->
+<xsl:template match="storage" mode="system-key-metrics">
+  <xsl:variable name="volumes" as="element(volume)*">
+    <xsl:perform-sort select="volume">
+      <xsl:sort select="if (@total and @usable) then number(@usable) div number(@total) else 2" data-type="number"/>
+    </xsl:perform-sort>
+  </xsl:variable>
+  <xsl:for-each select="$volumes[position() le 4]">
+    <xsl:variable name="ratio" select="if (@total and @usable) then number(@usable) div number(@total) else ()" as="xs:double?"/>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="id" select="concat('metric-volume-', position())"/>
+      <xsl:with-param name="label" select="string-join(location/f:storage-role(@role), ' · ')"/>
+      <xsl:with-param name="value" select="if (exists($ratio)) then f:to-percent($ratio) else if (@usable) then f:size(@usable) else ()"/>
+      <xsl:with-param name="zero-muted" select="false()"/>
+      <xsl:with-param name="warning" select="f:storage-low(.)"/>
+      <xsl:with-param name="meter" as="element()?">
+        <xsl:if test="exists($ratio)"><meter min="0" max="1" low="0.1" high="0.2" optimum="1" value="{$ratio}"/></xsl:if>
+      </xsl:with-param>
+      <xsl:with-param name="detail" select="f:system-join((
+          if (exists($ratio)) then concat(f:size(@usable), ' usable of ', f:size(@total)) else if (@usable) then 'Total not reported' else (),
+          @type/string()))"/>
+      <xsl:with-param name="info" as="node()*"><xsl:call-template name="system-info"><xsl:with-param name="name" select="'disk-free'"/><xsl:with-param name="label" select="'Usable space'"/></xsl:call-template></xsl:with-param>
+    </xsl:call-template>
+  </xsl:for-each>
+  <xsl:if test="empty($volumes)">
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Usable space'"/>
+      <xsl:with-param name="value" select="()"/>
+      <xsl:with-param name="info" as="node()*"><xsl:call-template name="system-info"><xsl:with-param name="name" select="'disk-free'"/><xsl:with-param name="label" select="'Usable space'"/></xsl:call-template></xsl:with-param>
+    </xsl:call-template>
+  </xsl:if>
 </xsl:template>
+
+<!-- Whether a volume is low on space: under 10%, or under 1 GB unless the volume is smaller than 2 GB -->
+<xsl:function name="f:storage-low" as="xs:boolean">
+  <xsl:param name="volume" as="element(volume)"/>
+  <xsl:sequence select="exists($volume/@usable) and (
+      ($volume/@total and number($volume/@usable) div number($volume/@total) lt 0.1)
+      or (number($volume/@usable) lt 1e9 and not(number($volume/@total) lt 2e9)))"/>
+</xsl:function>
+
+<!-- The name of the role of a location of the storage -->
+<xsl:function name="f:storage-role" as="xs:string">
+  <xsl:param name="role" as="xs:string"/>
+  <xsl:sequence select="if ($role = 'application') then 'Application' else if ($role = 'appdata') then 'App data'
+      else if ($role = 'logs') then 'Logs' else if ($role = 'temp') then 'Temp' else $role"/>
+</xsl:function>
+
+<!-- What the type of a file system implies for its space, or nothing -->
+<xsl:function name="f:storage-note" as="xs:string?">
+  <xsl:param name="type" as="xs:string"/>
+  <xsl:variable name="t" select="lower-case($type)"/>
+  <xsl:sequence select="
+      if ($t = 'overlay') then 'Container layer: the space of the host, shared with its other containers'
+      else if ($t = ('tmpfs', 'ramfs')) then 'In memory: uses RAM, emptied when the machine restarts'
+      else if ($t = ('nfs', 'nfs4', 'cifs', 'smbfs', 'smb2', 'smb3', 'afpfs', 'webdav')) then 'Network volume: may be shared with other machines'
+      else if (starts-with($t, 'fuse')) then 'FUSE volume: its space may not be reported accurately'
+      else ()"/>
+</xsl:function>
 
 <!--
   The system properties: how many (with how many values Berlioz redacted), the operating system,
@@ -528,7 +580,62 @@
 </xsl:template>
 
 <!--
-  The size of the public and private files, on demand (the key metrics have the disk space)
+  The volumes where the application writes, each with what it holds, then the locations not on a
+  volume (not configured, unknown or unavailable)
+-->
+<xsl:template match="storage" mode="bzadmin-system">
+<section class="panel storage-panel">
+  <h2>Storage <xsl:call-template name="system-info"><xsl:with-param name="name" select="'storage'"/><xsl:with-param name="label" select="'Storage'"/></xsl:call-template></h2>
+  <div class="table-scroll" tabindex="0" role="group" aria-label="Volumes"><table class="basic-table storage-table" aria-label="Volumes">
+    <thead>
+      <tr><th class="roles">Holds</th><th class="type">File system</th><th class="size">Usable</th><th class="size">Free</th><th class="size">Total</th></tr>
+    </thead>
+    <tbody>
+    <xsl:for-each select="volume">
+      <xsl:variable name="note" select="f:storage-note(string(@type))"/>
+      <tr class="volume">
+        <td class="roles"><xsl:value-of select="string-join(location/f:storage-role(@role), ', ')"/></td>
+        <td class="type">
+          <xsl:choose>
+            <xsl:when test="@type"><code><xsl:value-of select="@type"/></code></xsl:when>
+            <xsl:otherwise><span class="muted">Not reported</span></xsl:otherwise>
+          </xsl:choose>
+          <xsl:if test="$note"><br/><small class="muted"><xsl:value-of select="$note"/></small></xsl:if>
+        </td>
+        <td class="size">
+          <xsl:choose>
+            <xsl:when test="@usable">
+              <xsl:value-of select="f:size(@usable)"/>
+              <xsl:if test="@total"> (<xsl:value-of select="f:to-percent(number(@usable) div number(@total))"/>)</xsl:if>
+              <xsl:if test="f:storage-low(.)"><xsl:text> </xsl:text><span class="tag warning">Low</span></xsl:if>
+            </xsl:when>
+            <xsl:otherwise><span class="muted">Not reported</span></xsl:otherwise>
+          </xsl:choose>
+        </td>
+        <td class="size"><xsl:value-of select="if (@free) then f:size(@free) else ()"/><xsl:if test="not(@free)"><span class="muted">Not reported</span></xsl:if></td>
+        <td class="size"><xsl:value-of select="if (@total) then f:size(@total) else ()"/><xsl:if test="not(@total)"><span class="muted">Not reported</span></xsl:if></td>
+      </tr>
+    </xsl:for-each>
+    <xsl:for-each select="location">
+      <tr class="location muted">
+        <td class="roles"><xsl:value-of select="f:storage-role(@role)"/></td>
+        <td colspan="4">
+          <xsl:choose>
+            <xsl:when test="@status = 'not-configured' and @role = 'appdata'">No application data folder</xsl:when>
+            <xsl:when test="@status = 'not-configured'">Not configured</xsl:when>
+            <xsl:when test="@status = 'unknown'">Unknown: the logging framework does not tell where its files are (see the property <code>berlioz.admin.logs</code>)</xsl:when>
+            <xsl:otherwise>Unavailable: missing, or cannot be read</xsl:otherwise>
+          </xsl:choose>
+        </td>
+      </tr>
+    </xsl:for-each>
+    </tbody>
+  </table></div>
+</section>
+</xsl:template>
+
+<!--
+  The size of the public and private files, on demand (the key metrics have the space of the volumes)
 -->
 <xsl:template match="content[@name='filesystem']" mode="bzadmin-system">
 <section class="panel">

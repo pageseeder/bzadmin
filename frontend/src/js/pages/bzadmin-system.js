@@ -224,7 +224,7 @@ if (page) {
     lastRefresh = now;
   };
 
-  // When switching between the overview, the CPU and threads, the memory and the file system
+  // When switching between the overview, the CPU and threads, the memory and the storage
   on(page, 'click', '.secondary-nav a', async (event, link) => {
     event.preventDefault();
     const doc = await reloadFragment(link.href, '#system-details', details, {

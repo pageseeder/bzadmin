@@ -149,6 +149,14 @@ public final class LogFiles {
   }
 
   /**
+   * @return the directories and files where the log files are, absolute and normalized, in display
+   *   order; empty when the property is not set and the logging framework does not list its files.
+   */
+  public List<Path> sources() {
+    return this.sources;
+  }
+
+  /**
    * @return where the sources come from.
    */
   Origin origin() {
