@@ -1601,7 +1601,10 @@
               <xsl:otherwise>—</xsl:otherwise>
             </xsl:choose></td>
             <td class="request-client"><xsl:value-of select="@ip"/><xsl:if test="@user != '-'"><span class="muted"> (<xsl:value-of select="@user"/>)</span></xsl:if></td>
-            <td class="request-value"><xsl:if test="@method"><b><xsl:value-of select="@method"/></b><xsl:text> </xsl:text></xsl:if><xsl:value-of select="@target"/></td>
+            <td class="request-value"><xsl:if test="@method"><b><xsl:value-of select="@method"/></b><xsl:text> </xsl:text></xsl:if><xsl:choose>
+              <xsl:when test="contains(@target, '?')"><xsl:value-of select="substring-before(@target, '?')"/><span class="muted">?<xsl:value-of select="substring-after(@target, '?')"/></span></xsl:when>
+              <xsl:otherwise><xsl:value-of select="@target"/></xsl:otherwise>
+            </xsl:choose></td>
             <td class="number" data-sort="{@status}"><span class="tag request-status slot-{f:status-slot(@status)}"><xsl:value-of select="@status"/></span></td>
             <td class="number" data-sort="{(@bytes, -1)[1]}"><xsl:value-of select="if (@bytes) then f:count(@bytes) else '—'"/></td>
             <td class="request-detail request-value"><xsl:value-of select="@referer"/></td>
