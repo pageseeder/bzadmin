@@ -104,6 +104,8 @@ class BarChart extends HTMLElement {
   #svg = null;
   #tip = null;
   #active = -1;
+  /** The type of the pointer that pressed the chart last, for the click that follows */
+  #pressedBy = '';
 
   #onDocumentPointer = (event) => {
     if (!this.contains(event.target)) this.#hide();
@@ -318,9 +320,15 @@ class BarChart extends HTMLElement {
     svg.addEventListener('pointerleave', (event) => {
       if (event.pointerType !== 'touch') this.#hide();
     });
+    // Some versions of iOS Safari give a tap's click the pointer type "mouse", or none: the press
+    // that starts it tells the truth
+    svg.addEventListener('pointerdown', (event) => {
+      this.#pressedBy = event.pointerType;
+    });
     svg.addEventListener('click', (event) => {
       const i = this.#slotAt(event);
-      const touch = event.pointerType === 'touch';
+      const touch = (this.#pressedBy || event.pointerType) === 'touch';
+      this.#pressedBy = '';
       // A click selects at once; a tap shows the tooltip first, and selects when it is shown
       if (i >= 0 && this.#links[i] && (!touch || i === this.#active)) this.#follow(i);
       else this.#show(i, touch);
