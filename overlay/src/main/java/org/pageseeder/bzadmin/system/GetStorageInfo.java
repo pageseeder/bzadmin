@@ -121,23 +121,30 @@ public final class GetStorageInfo implements Generator {
     out.startObject("storage");
     out.startArray("volumes", ContextOption.JSON_ONLY);
     for (Volume volume : found.values()) {
-      out.startObject("volume");
-      if (!volume.type.isEmpty()) out.field("type", volume.type);
-      boolean total = volume.total > 0 && volume.total < IMPLAUSIBLE;
-      boolean consistent = !total || (volume.usable <= volume.total && volume.free <= volume.total);
-      if (total && consistent) out.field("total", volume.total);
-      if (plausible(volume.usable)) out.field("usable", volume.usable);
-      if (plausible(volume.free)) out.field("free", volume.free);
-      out.startArray("locations", ContextOption.JSON_ONLY);
-      for (String role : roles.get(volume.key)) {
-        out.startObject("location");
-        out.field("role", role);
-        out.endObject();
-      }
-      out.endArray();
+      writeVolume(volume, roles.get(volume.key), out);
+    }
+    out.endArray();
+    writeMissing(missing, out);
+    out.endObject();
+  }
+
+  private static void writeVolume(Volume volume, Set<String> roles, OutputWriter out) {
+    out.startObject("volume");
+    if (!volume.type.isEmpty()) out.field("type", volume.type);
+    if (hasConsistentTotal(volume)) out.field("total", volume.total);
+    if (plausible(volume.usable)) out.field("usable", volume.usable);
+    if (plausible(volume.free)) out.field("free", volume.free);
+    out.startArray("locations", ContextOption.JSON_ONLY);
+    for (String role : roles) {
+      out.startObject("location");
+      out.field("role", role);
       out.endObject();
     }
     out.endArray();
+    out.endObject();
+  }
+
+  private static void writeMissing(Map<String, Set<String>> missing, OutputWriter out) {
     out.startArray("locations", ContextOption.JSON_ONLY);
     for (Map.Entry<String, Set<String>> role : missing.entrySet()) {
       for (String status : role.getValue()) {
@@ -148,7 +155,12 @@ public final class GetStorageInfo implements Generator {
       }
     }
     out.endArray();
-    out.endObject();
+  }
+
+  /** A total is written when plausible and no smaller than the usable and free space. */
+  private static boolean hasConsistentTotal(Volume volume) {
+    return volume.total > 0 && volume.total < IMPLAUSIBLE
+        && volume.usable <= volume.total && volume.free <= volume.total;
   }
 
   private static boolean plausible(long bytes) {
