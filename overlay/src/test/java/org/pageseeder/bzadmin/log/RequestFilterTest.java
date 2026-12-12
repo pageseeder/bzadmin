@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -118,6 +121,50 @@ final class RequestFilterTest {
   }
 
   @Test
+  void filtersByPathWithoutTheQuery() {
+    RequestFilter filter = RequestFilter.of(null, null, null, null, " /wp-login.php ");
+    assertEquals("/wp-login.php", filter.path());
+    assertEquals(List.of("path"), filter.parameters().stream().map(p -> p[0]).collect(Collectors.toList()));
+    assertTrue(filter.matches(request("/wp-login.php")));
+    assertTrue(filter.matches(request("/wp-login.php?redirect_to=%2F")), "The query is not part of the path");
+    assertFalse(filter.matches(request("/WP-LOGIN.PHP")), "Paths are case-sensitive");
+    assertFalse(filter.matches(request("/blog/wp-login.php")), "An exact path, not a part of one");
+    assertFalse(filter.matches(request("/wp-login.php/")));
+    assertFalse(filter.matches(request("/wp-login%2Ephp")), "Paths are compared as logged, not decoded");
+  }
+
+  @Test
+  void filtersByTheStartOfThePath() {
+    RequestFilter filter = RequestFilter.of(null, null, null, null, "/wp-admin/*");
+    assertEquals("/wp-admin/*", filter.path());
+    assertTrue(filter.matches(request("/wp-admin/")));
+    assertTrue(filter.matches(request("/wp-admin/install.php?step=1")));
+    assertFalse(filter.matches(request("/wp-admin")));
+    assertFalse(filter.matches(request("/index.html?next=/wp-admin/")), "The query is not part of the path");
+    assertTrue(RequestFilter.of(null, null, null, null, "*").matches(request("/anything")), "Every path");
+    assertFalse(RequestFilter.of(null, null, null, null, "/a*b").matches(request("/axb")), "A '*' only at the end is a wildcard");
+    assertTrue(RequestFilter.of(null, null, null, null, "/a*b").matches(request("/a*b")));
+  }
+
+  @Test
+  void filtersTargetsThatAreNotPathsAsText() {
+    assertTrue(RequestFilter.of(null, null, null, null, "*").matches(request("*")));
+    assertTrue(RequestFilter.of(null, null, null, null, "http://example.org/*").matches(request("http://example.org/a?b")));
+    RequestLine invalid = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"\\x16\\x03\" 400 1");
+    assertNotNull(invalid);
+    assertNull(invalid.method);
+    assertTrue(RequestFilter.of(null, null, null, null, "\\x16*").matches(invalid), "The whole request line is the target");
+  }
+
+  @Test
+  void refusesALongPathFilter() {
+    assertEquals("path", assertThrows(RequestFilter.Invalid.class,
+        () -> RequestFilter.of(null, null, null, null, "/" + "x".repeat(RequestFilter.MAX_PATH))).parameter());
+    assertNotNull(RequestFilter.of(null, null, null, null, "/" + "x".repeat(RequestFilter.MAX_PATH - 1)));
+    assertSame(RequestFilter.NONE, RequestFilter.of(null, null, null, null, " "));
+  }
+
+  @Test
   void ignoresBlankParameters() {
     assertSame(RequestFilter.NONE, RequestFilter.of("", " ", null));
     assertTrue(RequestFilter.NONE.isEmpty());
@@ -139,6 +186,13 @@ final class RequestFilterTest {
   void refusesALongUserAgentFilter() {
     assertEquals("agent", assertThrows(RequestFilter.Invalid.class, () -> RequestFilter.of(null, null, "x".repeat(257))).parameter());
     assertNotNull(RequestFilter.of(null, null, "x".repeat(256)));
+  }
+
+  private static RequestLine request(String target) {
+    RequestLine line = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"GET " + target + " HTTP/1.1\" 200 1");
+    assertNotNull(line);
+    assertEquals(target, line.target);
+    return line;
   }
 
   private static RequestLine line(String address, int status, String agent) {

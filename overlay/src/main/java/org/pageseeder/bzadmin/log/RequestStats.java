@@ -42,6 +42,9 @@ final class RequestStats {
   static final int REFERER_LENGTH = 1024;
   static final int AGENT_LENGTH = 512;
 
+  /** The most characters kept of a path or a directory counted. */
+  static final int PATH_LENGTH = 512;
+
   private final RequestFilter filter;
 
   private final int maxRows;
@@ -75,6 +78,15 @@ final class RequestStats {
 
   /** The requests whose address is not an IP address, which are not in a range. */
   private long notIp = 0;
+
+  /** The requests by the path of their target, without its query. */
+  final Counts paths = new Counts();
+
+  /** The requests by the first segment of their path, such as {@code /wp-admin/}. */
+  final Counts directories = new Counts();
+
+  /** The requests whose target is not a path, which are not in a directory. */
+  private long notPath = 0;
 
   /** The time zone of the hours: that of the server, in which the log files are rotated and named. */
   private final ZoneId zone;
@@ -148,6 +160,7 @@ final class RequestStats {
     this.statuses[request.status]++;
     countAddress(request.address);
     if (request.agent != null) countAgent(request.agent);
+    countPath(RequestFilter.path(request.target));
     if (request.time != null) countTime(request.time, request.status);
     keep(new Row(n, request));
   }
@@ -157,6 +170,25 @@ final class RequestStats {
     if (ip != null) this.ranges.add(ip.range());
     else this.notIp++;
     this.addresses.add(cut(address, FIELD_LENGTH));
+  }
+
+  private void countPath(String path) {
+    this.paths.add(cut(path, PATH_LENGTH));
+    String directory = directory(path);
+    if (directory != null) this.directories.add(cut(directory, PATH_LENGTH));
+    else this.notPath++;
+  }
+
+  /**
+   * @param path The path of a target.
+   * @return its first segment with the slashes around it: {@code /wp-admin/} for
+   *   {@code /wp-admin/login.php}; {@code /} for a path without a second slash; {@code null} when it
+   *   does not start with a slash, such as {@code *} or an absolute URL.
+   */
+  static @Nullable String directory(String path) {
+    if (path.isEmpty() || path.charAt(0) != '/') return null;
+    int slash = path.indexOf('/', 1);
+    return slash < 0 ? "/" : path.substring(0, slash + 1);
   }
 
   private void countAgent(String agent) {
@@ -231,6 +263,10 @@ final class RequestStats {
 
   long notIp() {
     return this.notIp;
+  }
+
+  long notPath() {
+    return this.notPath;
   }
 
   @Nullable OffsetDateTime first() {

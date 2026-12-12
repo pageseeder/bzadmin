@@ -160,8 +160,9 @@ Parameters of `GetRequestLog`, kept in the page's address, apply to the counts a
 | `ip` | A client address, or a CIDR range of IPv4 or IPv6 addresses; an address must be in it | `203.0.113.7`, `203.0.113.0/24`, `2001:db8::/48` |
 | `agent` | Text in the User Agent, ignoring case, at most 256 characters; a line without a User Agent does not match | `bot` |
 | `agent-group` | The group of the User Agent (see Counts), ignoring case, at most 256 characters; a line without a User Agent does not match | `Chrome 120 on macOS`, `Googlebot` |
+| `path` | The path of the target: the target up to its first `?`, as logged. Exact match, case-sensitive; a trailing `*` matches every path that starts with the text before it. At most 1024 characters | `/index.html`, `/wp-admin/*` |
 
-A blank parameter is no filter. A status filter is valid with codes of three digits or classes from `1xx` to `9xx`; an address filter with an address or a range whose prefix fits the address, an IPv4-mapped IPv6 range (`::ffff:192.0.2.0/120`) being the IPv4 range. Addresses are read as literals, never resolved as names. An invalid filter is not ignored: the response is `no-log` with `reason="invalid-filter"` (400), naming the parameter, so the page never shows unfiltered counts as filtered ones. The counts by address range give the CIDR of each range, so a range can be selected as a filter from the page.
+A blank parameter is no filter. A status filter is valid with codes of three digits or classes from `1xx` to `9xx`; an address filter with an address or a range whose prefix fits the address, an IPv4-mapped IPv6 range (`::ffff:192.0.2.0/120`) being the IPv4 range. Addresses are read as literals, never resolved as names. Paths are compared without percent-decoding and without normalizing `//`, `.` or `..`, so a probe stays as it was sent: `/%2e%2e/etc/passwd` is not `/../etc/passwd`. A target that is not a path, such as `*`, an absolute URL or a whole invalid request line, is compared as text, and the filter applies to the target as read, before it is cut for the rows. Only a trailing `*` is a wildcard. An invalid filter is not ignored: the response is `no-log` with `reason="invalid-filter"` (400), naming the parameter, so the page never shows unfiltered counts as filtered ones. The counts by address range give the CIDR of each range, so a range can be selected as a filter from the page.
 
 ### Counts
 
@@ -172,9 +173,12 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 | Addresses | The address as logged, cut at 256 characters | The 100 largest, then Other |
 | User Agents | The full string, cut at 512 characters; none as `-`; only the lines in the extended format | The 100 largest, then Other |
 | User Agent groups | The group of the full string (below), with its `kind`; none as `-` | The 100 largest, then Other |
+| Paths | The path of the target, without its query, cut at 512 characters | The 100 largest, then Other |
+| Directories | The path up to the end of its first segment: `/wp-admin/` for `/wp-admin/login.php`. A path without a second `/` is grouped as `/`. Targets that do not start with `/` are counted in `not-path`, outside the directories and their Other | The 50 largest, then Other |
 | Hours | The local hour of the request in the time zone of the server (the JVM default), whatever the offset logged | The 24 hours of one day, from midnight: the date in the file name when the file has requests on that day, otherwise the day of the last request |
 
 - Leading values are ordered by count, then by value. The page shows the first 10 of each and the others on demand, so the limits returned are larger than the tables shown: the values tracked are already counted, and showing more reads nothing again. Each grouping, and the hours, tracks at most 10,000 distinct values. A value first seen after that is counted only in Other, and the grouping is marked `overflow="true"`: its leading entries are then lower bounds. The page says so.
+- Directories are to paths what address ranges are to addresses. Scanners request many distinct paths, so Paths often overflows on public sites.
 - A client address that is not a valid IPv4 or IPv6 address, for example a host name when Jetty resolves names, is counted under its own text in Addresses and in `not-ip` of the ranges, outside the ranges and their Other. An IPv4-mapped IPv6 address is counted as the IPv4 address in its range.
 - User Agent groups come from `AgentGroup`, a set of rules on the tokens that browsers and robots commonly send, not a database of User Agents, so that the module keeps no dependency beyond Berlioz (Browscap and similar libraries ship large data files that need updates). In order: known robots by a token (`Googlebot`, `Bingbot`, `ClaudeBot`, `Facebook`, `UptimeRobot`…), kind `bot`; known tools and libraries (`curl`, `Wget`, `Python Requests`, `Java`, `Headless Chrome`…), kind `tool`; other robots, named by a product ending in `bot`, `spider` or `crawler` followed by `/`, or with a link (`+http`), kind `bot` (`Other bot` without a name); browsers by name, major version and system (`Chrome 120 on macOS`, `Safari 18 on iOS`, `Edge 131 on Windows`), kind `browser`; others by their first product (`MyApp`), `Other browser` for `Mozilla/…` alone, kind `other`. A string that claims to be a browser is grouped as that browser. Since Chrome's reduced User Agent, browser versions are major versions and systems carry no version. The groups of the strings met are cached, 4096 at most, for an analysis.
 - A request whose time does not parse is counted everywhere but in the hours, and its row has no time.
@@ -203,6 +207,8 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
   <agents overflow="false"><agent count="900">Mozilla/5.0 …</agent><agent count="350">-</agent></agents>
   <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/>
     <agent-group count="350" kind="none" name="-"/></agent-groups>
+  <paths overflow="false"><path count="1203">/missing.html</path><other count="47" values="12"/></paths>
+  <directories not-path="0" overflow="false"><directory count="1250">/</directory></directories>
   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
     <hour start="2026-12-09T00:00:00+11:00" count="41" count-2xx="38" count-3xx="1" count-4xx="2" count-5xx="0"/>…</hours>
   <rows requested="1000" kept="1000" dropped="0">
@@ -216,19 +222,79 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 - Statuses are in the order of their codes; the other groupings in the order of their counts. Archives add `compressed`, `stopped`, `uncompressed-size` and `reported-size`, as `log` does. `partial="true"` gives the position where the read began as `from`.
 - `other` gives the count and number of distinct values grouped there. `values` is absent after an overflow, when it is not known.
 - Absent values are left out, not written as zero: `bytes` for `-`, `first` and `last` when no time parsed.
-- JSON has the same fields, in camel case where hyphenated (`notIp`, `uncompressedSize`). Each grouping, `hours` and `rows` is an object whose `values` array holds its entries, and the unrecognized lines are the array `unrecognizedLines`; an entry's text, such as a User Agent, is its `text`.
+- JSON has the same fields, in camel case where hyphenated (`notIp`, `notPath`, `uncompressedSize`). Each grouping, `hours` and `rows` is an object whose `values` array holds its entries, and the unrecognized lines are the array `unrecognizedLines`; an entry's text, such as a User Agent, is its `text`.
 - Errors, as `no-log`: not found (404), `busy` (503), and `invalid-filter` (400) with `parameter`; without a file, `no-file` (200).
 
 ### Page
 
-- The Requests view of the Logs page, a tab after Files, at `/bzadmin/logs/requests?id=…` (service `bzadmin-logs-requests`, with `ListLogFiles` for the selector): the file selector (with the explanation of the view in an information popover), the filters form (Clear removes the filters and analyses the file again; the number of rows is kept from the address, without a control), the key metrics (requests matched of recognized, unrecognized lines, time span, coverage), then the counts and the rows.
+- The Requests view of the Logs page, a tab after Files, at `/bzadmin/logs/requests?id=…` (service `bzadmin-logs-requests`, with `ListLogFiles` for the selector): the file selector (with the explanation of the view in an information popover), the filters form (Clear removes the filters and analyses the file again; the number of rows is kept from the address, without a control; the Path field has a placeholder, `/wp-admin/*`, and a hidden hint for the query and the `*`), the key metrics (requests matched of recognized, unrecognized lines, time span, coverage), then the counts and the rows.
 - Status has a `<pie-chart>` of the classes `2xx` to `5xx`, then the other classes together, beside a table of the codes with their class. Each class keeps its colour whatever the counts or filters, and the table names it, so the colour is never the only key. The colours are a categorical palette checked for colour-vision deficiency in light and dark mode.
 - Hours are a `<bar-chart unit="requests">`, which shows counts rather than sizes and an hour without requests at the baseline, with the hour under each bar (`ticks`), the day and time zone in short above it (`2026-12-09 · Australia/Sydney (UTC+11:00)`), and a table of the same hours with their counts by class in a `<details>`. Each bar is a stack of the status classes (`series`, `stacks`), from 5xx at the bottom to 2xx, in the colours of the status chart, then the other classes in grey when there are some, with a legend. A switch (two radio buttons, without script) shows the chart on a linear or a log scale (`scale="log"`, two charts): on the log scale the boundaries of a stack are `log(1 + running total)`, so that a few errors among many requests stand out. The chart takes half the width beside the other counts.
 - Address ranges, addresses and User Agents are tables with their count and share, without charts: their leading values change with the filters, so colours by rank would not identify them. Addresses and address ranges share one Clients panel, with a switch (two radio buttons) that shows one table or the other, addresses first; it works without script, and its choice is not kept when the view is reloaded. The User Agents panel has the same switch between groups, shown first, and strings; a group of kind `bot` or `tool` is tagged with its kind.
+- Paths have their own panel, with the same switch: Paths, shown first, and Directories. With a status filter, such as `status=404`, the panel shows the most requested missing paths.
 - A table of counts with more values than it shows has a checkbox under it, "Show the top *n*", that shows the others with CSS (`:has()`), without script. Each state has its own Other row: while the values are hidden, it counts them with the generator's Other, so that the shares add up to 100% either way. Sorting keeps the hidden values hidden, so the values shown are always the largest.
-- Values in the tables link to the same view with that value added as a filter (`status` with a code or class, `ip` with a range's CIDR or an address, `agent` with the string, its first 256 characters when longer, `agent-group` with a group), so filters can be added without typing them. `-` and addresses that are names are not links. "Show every request" removes the filters.
+- Values in the tables link to the same view with that value added as a filter (`status` with a code or class, `ip` with a range's CIDR or an address, `agent` with the string, its first 256 characters when longer, `agent-group` with a group, `path` with a path, its start and `*` when it was cut, or a directory and `*`), so filters can be added without typing them. `-`, addresses that are names and the directory `/` are not links: no filter selects only the paths at the root. "Show every request" removes the filters.
 - Rows are in a `<sortable-table>`, most recent first, with the time, client (and user), request, status and bytes as columns. The referrer and User Agent are in the row's tooltip, and a checkbox shows them as columns with CSS (`:has()`), without script.
 - The filters form works without script, as a `GET` form. With script, `bzadmin-logs.js` replaces `#request-log-view` in place, puts the file and filters in the address (`history.pushState`, without blank filters or the default number of rows) and shows the analysis again on Back and Forward. A response that is not OK (an invalid filter, a file gone, too many reads) is opened as a page, which explains it.
+
+### Method and hour filters
+
+Not implemented yet. This is the design for two more filters, by method and by hour, which follow the [path filter](#filters). When they ship, they go into Filters, Counts, Output and Page above, with the version that adds them.
+
+The form already has five text fields. Adding more would crowd it, so the new filters follow the rule the view already uses: you type the values you know, and you click the values you see. Method and hour are usually set from their counts, by a link, so their fields go behind "More filters", with User Agent group, which is also mostly set by a link.
+
+#### Parameters
+
+| Parameter | Matches | Example |
+| --- | --- | --- |
+| `method` | Methods, comma-separated, ignoring case, at most 16. `-` matches a request line without a method | `POST`, `GET,HEAD`, `-` |
+| `hour` | The hour of the request in the server's zone: one hour `H` (from `H`:00 to `H+1`:00), or a range `H-H`, start included and end excluded, from 0 to 24. The range must not cross midnight. A request whose time does not parse does not match | `14`, `9-17` |
+
+- **Hours on several days:** the hour filter matches that hour on any day in the read, not only on the day the chart shows. Requests on the other days are counted in `outside`, as they are now. On a day when clocks change, the repeated hour matches both of its occurrences.
+- **Invalid filters:** an invalid filter is an `invalid-filter` (400) naming `method` or `hour`, as for the existing filters. Examples: a method that is not letters or `-`, an hour outside 0 to 24, or an empty or reversed range.
+- **Echo:** the response echoes the filters on `<filter>` with the same names. `hour` is written as given, `14` or `9-17`.
+
+#### Counts
+
+| Count | Grouped by | Kept |
+| --- | --- | --- |
+| Methods | The method as logged, cut at 256 characters. A request line without a method is counted as `-` | The 100 largest, then Other |
+| Minutes | With a single-hour `hour` filter only, in place of the hours: the 60 minutes of that hour on the day shown, by class of status, as for the hours | The 60 minutes |
+
+- **Same rules as the other counts:** methods have the 10,000-value limit and `overflow`, and their leading values are ordered by count.
+- **Range filters keep the hours:** with an hour range, the generator writes the hours as now. The hours outside the range are zero, so the chart shows the range within its day.
+
+#### Output
+
+```xml
+<filter method="POST" hour="14"/>
+<methods overflow="false"><method count="1180">GET</method><method count="70">POST</method></methods>
+<minutes zone="Australia/Sydney" day="2026-12-09" hour="14" offset="+11:00" outside="0">
+  <minute start="2026-12-09T14:00:00+11:00" count="3" count-2xx="3" count-3xx="0" count-4xx="0" count-5xx="0"/>…</minutes>
+```
+
+JSON follows the existing rules: each grouping is an object with a `values` array.
+
+#### Page
+
+- **Form:** Status, Client address or range, Path and User Agent contains stay in the main row. User Agent group, Method (a text field, placeholder `POST`) and Hour go in a "More filters" `<details>`. Hour is a `<select>` with "All day", then `00–01` to `23–24`. The `<details>` is open when any of its filters is set. Since every filter keeps a real field, the form needs no hidden inputs, and Analyse keeps every filter, with or without script.
+- **Active filters:** the "Filtered by …" sentence becomes a list of the active filters, one item per filter: its name, its value in `<code>`, and a remove link. The remove link points to the same view without that filter, built by `f:request-url` with an empty value, so it works without script. "Show every request" stays after the list and removes them all.
+- **Methods:** the Status panel gets a switch, Status (shown first) and Method, with the same two radio buttons and no script. Methods are a table with their count and share, without a chart: methods have no fixed colours, and a few values need none. Each method links to `method`, and `-` links to `method=-`.
+- **Hours:**
+  - Each hour in the table of the hours (in its `<details>`) links to `hour` with that hour.
+  - The bars of the chart are not links, because a click on a bar already shows its tooltip, and the tooltip is hidden from assistive technology.
+  - With a single-hour filter, the panel is "By minute", with a `<bar-chart>` of the 60 minutes (ticks every 5 minutes), the same scales and legend, and a table of the minutes. Filtered to one hour, the chart still has 60 bars instead of one.
+- **Rows:** the cells of the rows do not link to filters. A table of up to 10,000 rows would carry as many more links. The counts are where filters are picked.
+
+#### Tests
+
+- **`RequestFilterTest`:**
+  - methods: lists, case, `-`;
+  - hours: single hours and ranges, midnight and 24, untimed requests, the repeated hour of a clock change;
+  - invalid values of each.
+- **`RequestScanTest`:** methods and their limits; minutes with a single-hour filter, and the hours kept with a range.
+- **`LogsXsltTest`:** "More filters" open when set, the list of active filters and their remove links, the links of methods and hours, and the By minute panel.
+- **`AdminOperationsTest`:** the new parameters in XML, JSON and HTML, and each invalid filter.
 
 ### Privacy and security
 
@@ -240,11 +306,11 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 
 - `RequestLineTest`: both formats, the extra trailing fields of Jetty 9, escaped quotes, `-` fields, a request line that is not three parts, an offset other than GMT, times that do not parse, lines in neither format.
 - `AgentGroupTest`: browsers, systems and versions, known and other robots, a phone model ending in `bot`, tools, other products, no User Agent, the cache.
-- `RequestFilterTest`: IPv4, IPv6 and mapped addresses and their ranges, names that are not addresses; filters by code and class, address and range, User Agent, group of User Agent, together; invalid filters.
-- `RequestScanTest`: counts and rows of a file, Other and the 10,000-value limit with `overflow`, the day of the file or of the last request in the server's zone, the hours by class of status, days when clocks change, dates in file names; reads: the last 128 MiB of a larger text file starting at a line boundary, `partial` and `from`, archives with `stopped`; the rows limits by number and by 4 MiB.
+- `RequestFilterTest`: IPv4, IPv6 and mapped addresses and their ranges, names that are not addresses; filters by code and class, address and range, User Agent, group of User Agent, path (exact, with `*`, queries ignored, case, percent-encoding kept, targets that are not paths), together; invalid filters.
+- `RequestScanTest`: counts and rows of a file, paths and directories with `not-path`, Other and the 10,000-value limit with `overflow`, the day of the file or of the last request in the server's zone, the hours by class of status, days when clocks change, dates in file names; reads: the last 128 MiB of a larger text file starting at a line boundary, `partial` and `from`, archives with `stopped`; the rows limits by number and by 4 MiB.
 - `AdminOperationsTest`: the XML, JSON and HTML, the filters and `rows`, an archive, an invalid filter, a file not found or outside the log directory, the view without a file. `AccessPolicyTest` and `DirectInvocationTest` (through the fixture JAR) check its authorization.
 - `bars.test.js`: the tooltips and largest value in requests, the stacks of the slots and their tooltips, linear and log scales.
-- `LogsXsltTest`: the view with and without a file, the selected file and filters in the form, filter links, the coverage and overflow notes, the errors, the link from the Files view.
+- `LogsXsltTest`: the view with and without a file, the selected file and filters in the form, filter links (paths, cut paths, directories but `/`), the coverage and overflow notes, the errors, the link from the Files view.
 - `devRequestLogSamples` writes dated `yyyy_mm_dd.request.log` files to the development host's log directory, in both formats, one as a gzip archive, with a few unrecognized lines and IPv6 clients.
 
 ## Recent events

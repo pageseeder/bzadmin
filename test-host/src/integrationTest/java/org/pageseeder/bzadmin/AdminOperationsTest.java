@@ -238,6 +238,16 @@ final class AdminOperationsTest {
     Document grouped = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&agent-group=googlebot").body());
     assertEquals("1", xpath(grouped, "//request-log/@matched"));
     assertEquals("googlebot", xpath(grouped, "//filter/@agent-group"));
+    // Paths without their query, and their directories
+    assertEquals("2", xpath(xml, "//paths/path[.='/a']/@count"));
+    assertEquals("1", xpath(xml, "//paths/path[.='/b']/@count"), "Without the query");
+    assertEquals("4", xpath(xml, "//directories/directory[.='/']/@count"));
+    assertEquals("0", xpath(xml, "//directories/@not-path"));
+    Document byPath = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&path=/b").body());
+    assertEquals("1", xpath(byPath, "//request-log/@matched"));
+    assertEquals("/b", xpath(byPath, "//filter/@path"));
+    assertEquals("3", xpath(parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&path=/a*").body()), "//request-log/@matched"), "/a twice and /api");
+    assertJson(host.get("/bzadmin/logs/requests.json?id=" + id).body(), "\"notPath\":0");
     String html = host.get("/bzadmin/logs/requests.html?id=" + id).body();
     assertTrue(html.contains("<pie-chart values=\"1,0,2,1,0\""), html);
     assertTrue(html.contains("Analyse<span class=\"visually-hidden\"> requests</span>"), html);

@@ -411,7 +411,7 @@
       }
     }
   }
-  /* The clients by address or by range, and the User Agents by group or by string: one table at a time, chosen by the switch, without script */
+  /* The clients by address or by range, the User Agents by group or by string, and the paths by path or by directory: one table at a time, chosen by the switch, without script */
   .request-clients-header {
     display: flex;
     flex-wrap: wrap;
@@ -460,7 +460,9 @@
   .request-clients:has(#show-client-addresses:checked) .request-client-ranges,
   .request-clients:has(#show-client-ranges:checked) .request-client-addresses,
   .request-agents:has(#show-agent-groups:checked) .request-agent-strings,
-  .request-agents:has(#show-agent-strings:checked) .request-agent-groups {
+  .request-agents:has(#show-agent-strings:checked) .request-agent-groups,
+  .request-paths:has(#show-path-paths:checked) .request-path-directories,
+  .request-paths:has(#show-path-directories:checked) .request-path-paths {
     display: none;
   }
   /*

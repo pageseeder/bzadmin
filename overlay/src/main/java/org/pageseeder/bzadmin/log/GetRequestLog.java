@@ -117,6 +117,10 @@ public final class GetRequestLog implements Generator {
 
   static final int TOP_AGENT_GROUPS = 100;
 
+  static final int TOP_PATHS = 100;
+
+  static final int TOP_DIRECTORIES = 50;
+
   private static final String STATUS = "status";
 
   private static final String AGENT = "agent";
@@ -134,7 +138,8 @@ public final class GetRequestLog implements Generator {
     if (id == null && name == null) return noLog(null, null, "no-file", ContentStatus.OK, out);
     RequestFilter filter;
     try {
-      filter = RequestFilter.of(req.getParameter(STATUS), req.getParameter("ip"), req.getParameter(AGENT), req.getParameter("agent-group"));
+      filter = RequestFilter.of(req.getParameter(STATUS), req.getParameter("ip"), req.getParameter(AGENT), req.getParameter("agent-group"),
+          req.getParameter("path"));
     } catch (RequestFilter.Invalid ex) {
       out.startObject("no-log");
       if (id != null) out.field("id", id);
@@ -205,6 +210,15 @@ public final class GetRequestLog implements Generator {
 
     out.startObject("agent-groups");
     counts(stats.agentGroups, TOP_AGENT_GROUPS, "agent-group", "name", false, group -> stats.agentKind(group).id(), out);
+    out.endObject();
+
+    out.startObject("paths");
+    counts(stats.paths, TOP_PATHS, "path", "text", true, out);
+    out.endObject();
+
+    out.startObject("directories");
+    out.field("not-path", stats.notPath());
+    counts(stats.directories, TOP_DIRECTORIES, "directory", "text", true, out);
     out.endObject();
 
     hours(stats, zone, out);

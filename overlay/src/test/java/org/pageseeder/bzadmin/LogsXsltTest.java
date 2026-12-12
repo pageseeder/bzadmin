@@ -646,6 +646,8 @@ final class LogsXsltTest {
       + "<addresses overflow='false'><address count='7' ip='203.0.113.7'/><address count='1' ip='proxy.example.org'/><other count='2' values='2'/></addresses>"
       + "<agents overflow='true'><agent count='5'>Mozilla/5.0 &amp; co</agent><agent count='2'>-</agent><other count='3'/></agents>"
       + "<agent-groups overflow='false'><agent-group count='4' kind='browser' name='Chrome 120 on macOS'/><agent-group count='3' kind='bot' name='Googlebot'/><agent-group count='2' kind='none' name='-'/><other count='1' values='1'/></agent-groups>"
+      + "<paths overflow='false'><path count='6'>/index.html</path><path count='3'>/wp-admin/install.php</path><path count='1'>/x…</path></paths>"
+      + "<directories overflow='false' not-path='1'><directory count='7'>/</directory><directory count='3'>/wp-admin/</directory></directories>"
       + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4' count-2xx='3' count-3xx='0' count-4xx='1' count-5xx='0'/><hour start='2026-12-09T01:00:00+11:00' count='0' count-2xx='0' count-3xx='0' count-4xx='0' count-5xx='0'/><hour start='2026-12-09T02:00:00+11:00' count='6' count-2xx='3' count-3xx='0' count-4xx='2' count-5xx='1'/></hours>"
       + "<rows requested='1000' kept='2' dropped='0'>"
       + "<row n='11' ip='203.0.113.7' user='-' time='2026-12-09T23:59:41Z' method='GET' target='/a?b=&lt;c&gt;' protocol='HTTP/1.1' status='404' bytes='312' referer='-' agent='Mozilla/5.0'/>"
@@ -753,6 +755,22 @@ final class LogsXsltTest {
   }
 
   @Test
+  void showsThePathsOfARequestLog() throws Exception {
+    String html = requestLog();
+    // One Paths panel, paths shown first, directories by the switch
+    assertEquals(1, html.split("<section class=\"panel request-paths\"", -1).length - 1, html);
+    assertTrue(html.contains("id=\"show-path-paths\" value=\"paths\" checked>"), html);
+    assertTrue(html.indexOf("class=\"request-path-paths\"") < html.indexOf("class=\"request-path-directories\""), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;path=%2Fwp-admin%2Finstall.php\" title=\"Show only these requests\">/wp-admin/install.php</a>"), html);
+    // A path cut at its limit is matched by its start
+    assertTrue(html.contains("path=%2Fx%2A\" title=\"Show only these requests\">/x…</a>"), html);
+    // A directory is matched by the paths in it, but no filter selects the paths at the root only
+    assertTrue(html.contains("path=%2Fwp-admin%2F%2A\" title=\"Show only these requests\">/wp-admin/</a>"), html);
+    assertTrue(html.contains("<td class=\"request-value\">/</td>"), html);
+    assertTrue(html.contains("1 requests for targets that are not paths"), html);
+  }
+
+  @Test
   void showsTheFirstCountsUntilAskedForMore() throws Exception {
     // 25 addresses returned of 30, the first 10 shown; 12 ranges without Other, the first 10 shown
     StringBuilder addresses = new StringBuilder("<addresses overflow='false'>");
@@ -806,6 +824,12 @@ final class LogsXsltTest {
     String grouped = requests("", content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter agent-group='Googlebot'/>")));
     assertTrue(grouped.contains("Filtered by User Agent group <code>Googlebot</code>."), grouped);
     assertTrue(grouped.contains("&amp;agent-group=Googlebot\""), grouped);
+    String byPath = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='path'>/wp-admin/*</parameter>",
+        content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter path='/wp-admin/*'/>")));
+    assertTrue(byPath.contains("Filtered by path <code>/wp-admin/*</code>."), byPath);
+    assertTrue(byPath.contains("id=\"request-path\" name=\"path\" maxlength=\"1024\""), byPath);
+    assertTrue(byPath.contains("value=\"/wp-admin/*\""), "The form keeps the path: " + byPath);
+    assertTrue(byPath.contains("&amp;ip=203.0.113.0%2F24&amp;path=%2Fwp-admin%2F%2A\""), "The links keep the path: " + byPath);
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;rows=5000\">Show every request</a>"), html);
     assertTrue(html.contains("<dd class=\"key-metric-detail\">Match, of 10 read</dd>"), html);
     assertTrue(html.contains("value=\"4xx\""), "The form keeps the filters: " + html);
@@ -839,6 +863,8 @@ final class LogsXsltTest {
     assertTrue(invalid.contains("<option value=\"0123456789abcdef\" selected>"), "The file stays selected: " + invalid);
     String status = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='status'/>"));
     assertTrue(status.contains("The status filter is not valid"), status);
+    String path = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='path'/>"));
+    assertTrue(path.contains("The path filter is not valid: it has more than 1024 characters."), path);
     String busy = requests("", content("logs-requests", "service-unavailable", "<no-log id='0123456789abcdef' reason='busy'/>"));
     assertTrue(busy.contains("Too many log files are being read"), busy);
     String missing = requests("", content("logs-requests", "not-found", "<no-log id='0123456789abcdef'/>"));

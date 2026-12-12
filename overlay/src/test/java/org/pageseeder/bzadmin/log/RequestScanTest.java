@@ -28,6 +28,8 @@ import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.pageseeder.bzadmin.log.GzipReader.Stop;
 import org.pageseeder.bzadmin.log.RequestStats.Row;
 
@@ -108,6 +110,47 @@ final class RequestScanTest {
     assertEquals(1, stats.matched());
     assertEquals(List.of(Map.entry("192.0.2.2", 1L)), stats.addresses.top(10));
     assertEquals(1, stats.rows().size());
+  }
+
+  @Test
+  void countsThePathsAndTheirDirectories() throws Exception {
+    String text = String.join("\n",
+        line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /wp-admin/install.php?step=1 HTTP/1.1", 404, "-"),
+        line("192.0.2.1", "09/Dec/2026:00:11:00 +0000", "POST /wp-admin/install.php HTTP/1.1", 404, "-"),
+        line("192.0.2.1", "09/Dec/2026:00:12:00 +0000", "GET /wp-admin/ HTTP/1.1", 404, "-"),
+        line("192.0.2.1", "09/Dec/2026:00:13:00 +0000", "GET /index.html HTTP/1.1", 200, "-"),
+        line("192.0.2.1", "09/Dec/2026:00:14:00 +0000", "GET /?q=1 HTTP/1.1", 200, "-"),
+        line("192.0.2.1", "09/Dec/2026:00:15:00 +0000", "OPTIONS * HTTP/1.1", 200, "-"),
+        line("192.0.2.1", "09/Dec/2026:00:16:00 +0000", "GET /" + "x".repeat(600) + " HTTP/1.1", 404, "-"),
+        "") + "\n";
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    text(write(text), stats, Long.MAX_VALUE);
+    List<Map.Entry<String, Long>> paths = stats.paths.top(10);
+    assertEquals(Map.entry("/wp-admin/install.php", 2L), paths.get(0), "Without the query");
+    assertTrue(paths.contains(Map.entry("/", 1L)));
+    assertTrue(paths.contains(Map.entry("*", 1L)));
+    assertTrue(paths.contains(Map.entry("/" + "x".repeat(RequestStats.PATH_LENGTH - 1) + "…", 1L)), "Cut at its limit");
+    assertEquals(List.of(Map.entry("/", 3L), Map.entry("/wp-admin/", 3L)), stats.directories.top(10),
+        "The paths at the root under '/', a long path too");
+    assertEquals(1, stats.notPath());
+  }
+
+  @Test
+  void countsOnlyThePathsThatMatch() throws Exception {
+    String text = line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /wp-admin/a.php HTTP/1.1", 404, "-") + "\n"
+        + line("192.0.2.1", "09/Dec/2026:00:11:00 +0000", "GET /wp-admin/b.php?x HTTP/1.1", 404, "-") + "\n"
+        + line("192.0.2.1", "09/Dec/2026:00:12:00 +0000", "GET /index.html HTTP/1.1", 200, "-") + "\n";
+    RequestStats stats = new RequestStats(RequestFilter.of(null, null, null, null, "/wp-admin/*"), 1000, 1_000_000);
+    text(write(text), stats, Long.MAX_VALUE);
+    assertEquals(2, stats.matched());
+    assertEquals(List.of(Map.entry("/wp-admin/a.php", 1L), Map.entry("/wp-admin/b.php", 1L)), stats.paths.top(10));
+    assertEquals("/wp-admin/b.php?x", stats.rows().get(1).target, "The rows keep the query");
+  }
+
+  @ParameterizedTest
+  @CsvSource(value = {"/a/b/c, /a/", "/a/, /a/", "/a, /", "/, /", "//x, //", "'', ", "*, ", "http://example.org/, "})
+  void groupsAPathByItsFirstSegment(String path, String directory) {
+    assertEquals(directory, RequestStats.directory(path));
   }
 
   @Test
