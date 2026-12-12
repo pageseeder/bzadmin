@@ -123,7 +123,7 @@
 
 <!--
   The key metrics of a view, with the uptime of the JVM and a button to read them again (in the
-  threads view, the Refresh button of the threads reads them too). A value that the JVM does not
+  threads view, it reads the threads too). A value that the JVM does not
   report is shown as unavailable.
 
   @param view The view: 'cpu', 'threads', 'memory', 'files' or 'properties'
@@ -147,10 +147,15 @@
         <span class="uptime">JVM up <time datetime="PT{$up idiv 1000}S"><span aria-hidden="true"><xsl:value-of select="f:to-short-uptime($up)"/></span><span class="visually-hidden"><xsl:value-of select="f:to-spoken-uptime($up)"/></span></time></span>
         <span id="metrics-read-at">, read when the page loaded</span>
       </span>
-      <xsl:if test="$view != 'threads'">
-        <xsl:text> </xsl:text>
-        <button type="button" data-href="{$href}" id="refresh-metrics" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
-      </xsl:if>
+      <xsl:text> </xsl:text>
+      <xsl:choose>
+        <xsl:when test="$view = 'threads'">
+          <button type="button" data-href="{f:to-path('/bzadmin/system/threads')}" id="refresh-threads" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
+        </xsl:when>
+        <xsl:otherwise>
+          <button type="button" data-href="{$href}" id="refresh-metrics" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
+        </xsl:otherwise>
+      </xsl:choose>
     </p>
   </section>
 </xsl:template>
@@ -599,8 +604,9 @@
 </xsl:template>
 
 <!--
-  The threads: a panel with their states and origins, and the buttons; then the table. The page
-  computes the deltas between refreshes, and shows the stack of a thread in a dialog.
+  The threads: a panel with their states and origins, the filters of the table, then the table. The
+  page computes the deltas between refreshes, filters the rows, and shows the stack of a thread in a
+  dialog; the Refresh button is with the key metrics of the System page.
 -->
 <xsl:template match="content" mode="system-threads">
   <xsl:variable name="threads" select="threads/thread"/>
@@ -610,13 +616,8 @@
     <div id="threads-overview">
       <xsl:apply-templates select="threads" mode="system-thread-overview"/>
     </div>
-    <p class="actions threads-actions">
-      <button type="button" data-href="{f:to-path('/bzadmin/system/threads')}" id="refresh-threads" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
-      <span id="since-last-refresh"></span>
-      <label class="hide-idle"><input type="checkbox" id="hide-idle-threads"/> Hide idle threads</label>
-      <xsl:call-template name="system-info"><xsl:with-param name="name" select="'thread-columns'"/><xsl:with-param name="label" select="'Threads table'"/></xsl:call-template>
-    </p>
   </section>
+  <xsl:apply-templates select="threads" mode="system-thread-filter"/>
   <div class="table-scroll" tabindex="0" role="group" aria-label="Threads"><sortable-table>
   <table class="basic-table threads-table is-panel" aria-label="Threads">
     <thead>
@@ -655,6 +656,36 @@
     <xsl:with-param name="title">Thread</xsl:with-param>
     <xsl:with-param name="body"><div class="thread-dialog-content"></div></xsl:with-param>
   </xsl:call-template>
+</xsl:template>
+
+<!--
+  The filters of the threads table, in a panel: by origin, without daemon or idle threads, with the
+  rows shown when filtered (#threads-scope); and the period of the delta columns to the right
+  (#threads-delta). Shown by bzadmin-system.js, which filters the rows: without script, it would do
+  nothing. The origins are the components of the listed threads, with their number of threads.
+-->
+<xsl:template match="threads" mode="system-thread-filter">
+  <xsl:variable name="threads" select="thread"/>
+  <div class="panel threads-filter-panel" hidden="hidden">
+    <div id="threads-filter" class="threads-filter" role="group" aria-label="Filter threads">
+      <label for="threads-origin">Origin</label>
+      <!-- Not restored by the browser on reload: the rows are not filtered when the page loads -->
+      <select id="threads-origin" autocomplete="off">
+        <option value="">All origins</option>
+        <xsl:for-each-group select="$threads" group-by="origin/@component">
+          <xsl:sort select="current-grouping-key()"/>
+          <option value="{current-grouping-key()}"><xsl:value-of select="concat(current-grouping-key(), ' (', f:count(count(current-group())), ')')"/></option>
+        </xsl:for-each-group>
+      </select>
+      <label class="threads-toggle"><input type="checkbox" id="hide-daemon-threads" autocomplete="off"/> Hide daemon threads</label>
+      <label class="threads-toggle"><input type="checkbox" id="hide-idle-threads" autocomplete="off"/> Hide idle threads</label>
+      <span id="threads-scope" class="threads-scope" role="status" hidden="hidden"></span>
+    </div>
+    <p id="threads-delta" class="threads-delta">
+      <span id="threads-delta-period">&#x394; columns after the next refresh</span>
+      <xsl:call-template name="system-info"><xsl:with-param name="name" select="'thread-columns'"/><xsl:with-param name="label" select="'Threads table'"/></xsl:call-template>
+    </p>
+  </div>
 </xsl:template>
 
 <!--
@@ -719,7 +750,8 @@
 <xsl:template match="thread" mode="system-thread-row">
   <xsl:param name="cpu" as="xs:boolean"/>
   <xsl:param name="allocated" as="xs:boolean"/>
-  <tr class="{origin/@role}" data-id="{@id}">
+  <tr class="{origin/@role}" data-id="{@id}" data-component="{origin/@component}">
+    <xsl:if test="@daemon = 'true'"><xsl:attribute name="data-daemon">true</xsl:attribute></xsl:if>
     <td data-sort="{@name}">
       <span class="thread-name"><xsl:value-of select="if (string-length(@name) gt 30) then concat(substring(@name, 1, 30), '…') else @name"/></span>
       <xsl:if test="@daemon = 'true'"><xsl:text> </xsl:text><span class="tag">daemon</span></xsl:if>

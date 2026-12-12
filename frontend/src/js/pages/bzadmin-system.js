@@ -207,7 +207,8 @@ if (page) {
     if (counters !== null) {
       const elapsed = now - lastRefresh;
       const deltas = threadDeltas(counters, current, elapsed);
-      page.querySelector('#since-last-refresh').textContent = ` Δ: ${(elapsed / 1000).toFixed(1)} seconds`;
+      const period = page.querySelector('#threads-delta-period');
+      if (period) period.textContent = `Δ columns over the last ${(elapsed / 1000).toFixed(1)} seconds`;
       const show = (cell, value, format) => {
         if (!cell || value === null) return;
         cell.textContent = format(value);
@@ -242,6 +243,30 @@ if (page) {
     history.replaceState(null, '', link.href);
   });
 
+  // Filter the rows of the threads table: by origin, without daemon or idle threads
+  const filterThreads = () => {
+    const table = page.querySelector('.threads-table');
+    if (!table) return;
+    const origin = page.querySelector('#threads-origin')?.value ?? '';
+    const hideDaemon = page.querySelector('#hide-daemon-threads')?.checked;
+    const hideIdle = page.querySelector('#hide-idle-threads')?.checked;
+    const rows = Array.from(table.tBodies[0]?.rows ?? []);
+    let shown = 0;
+    for (const row of rows) {
+      row.hidden =
+        (origin !== '' && row.dataset.component !== origin) ||
+        (hideDaemon && row.dataset.daemon === 'true') ||
+        (hideIdle && row.classList.contains('idle'));
+      if (!row.hidden) shown += 1;
+    }
+    const scope = page.querySelector('#threads-scope');
+    if (scope) {
+      scope.hidden = shown === rows.length;
+      scope.textContent = scope.hidden ? '' : `Showing ${formatCount(shown)} of ${formatCount(rows.length)} threads`;
+    }
+  };
+  on(page, 'change', '#threads-origin, #hide-daemon-threads, #hide-idle-threads', filterThreads);
+
   // Show the threads: when the Threads view opens, or with its button
   const showThreads = async (button) => {
     const threadsDetails = page.querySelector('#threads-details');
@@ -250,7 +275,11 @@ if (page) {
       error: 'Unable to load threads'
     });
     const table = doc && threadsDetails.querySelector('.threads-table');
-    if (table) loadCounters(table.tBodies[0]);
+    if (!table) return;
+    loadCounters(table.tBodies[0]);
+    const filters = threadsDetails.querySelector('.threads-filter-panel');
+    if (filters) filters.hidden = false;
+    filterThreads();
   };
   const loadThreadsView = () => {
     const button = page.querySelector('#threads-details > [data-href]');
@@ -259,35 +288,50 @@ if (page) {
   on(page, 'click', '#threads-details > [data-href]', (event, button) => showThreads(button));
   loadThreadsView();
 
-  // Refresh the threads: the key metrics of the view, the states and origins, and the table (keeping its sort)
+  // The origins of the refreshed threads, keeping the selected one even when it has no thread left
+  // New options rather than those of `source`: moving them one by one would select each in turn, as
+  // `source` selects its first option again whenever one leaves, leaving the last one selected.
+  const replaceOrigins = (select, source) => {
+    if (!select || !source) return;
+    const value = select.value;
+    const options = Array.from(source.options, (option) => new Option(option.text, option.value));
+    if (!options.some((option) => option.value === value)) options.push(new Option(`${value} (0)`, value));
+    select.replaceChildren(...options);
+    select.value = value;
+  };
+
+  // Refresh the threads: the key metrics of the view, the states and origins, and the table (keeping
+  // its sort and filters). Refresh is replaced with the key metrics: errors show after the new one.
   on(page, 'click', '#refresh-threads', async (event, button) => {
+    const href = button.dataset.href;
+    const metrics = refreshMetrics(button);
     const threads = page.querySelector('.threads-table');
     const overview = page.querySelector('#threads-overview');
-    if (!threads || !overview) return;
-    const metrics = refreshMetrics(button);
+    if (!threads || !overview) {
+      await metrics;
+      return;
+    }
     dim(threads, true);
     dim(overview, true);
     try {
-      const doc = await fetchDocument(button.dataset.href);
+      const doc = await fetchDocument(href);
       const tbody = doc.querySelector('.threads-table tbody');
       const states = doc.querySelector('#threads-overview');
-      if (!tbody || !states) throw new Error(`No threads in ${button.dataset.href}`);
+      if (!tbody || !states) throw new Error(`No threads in ${href}`);
       loadCounters(tbody);
       threads.closest('sortable-table').replaceRows(tbody);
       overview.replaceChildren(...document.adoptNode(states).childNodes);
-      clearFlash(button);
+      replaceOrigins(page.querySelector('#threads-origin'), doc.querySelector('#threads-origin'));
+      filterThreads();
     } catch (error) {
-      flash(button, `Unable to refresh threads: ${error.message}`, { type: 'error' });
+      await metrics;
+      const anchor = page.querySelector('#refresh-threads') ?? button;
+      flash(anchor, `Unable to refresh threads: ${error.message}`, { type: 'error' });
     } finally {
       dim(threads, false);
       dim(overview, false);
     }
     await metrics;
-  });
-
-  // Idle threads stay hidden after a refresh: the class is on the container
-  on(page, 'change', '#hide-idle-threads', (event, input) => {
-    page.querySelector('#threads-details')?.classList.toggle('hide-idle', input.checked);
   });
 
   // The stack of a thread, in the dialog of the threads table

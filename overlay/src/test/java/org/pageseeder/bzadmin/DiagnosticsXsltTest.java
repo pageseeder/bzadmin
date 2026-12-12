@@ -524,8 +524,11 @@ final class DiagnosticsXsltTest {
         + "<div class=\"key-metric\"><dt>Peak</dt><dd class=\"key-metric-value\">26</dd><dd class=\"key-metric-detail\">40 started since start</dd></div>"
         + "<div class=\"key-metric warning\"><dt>Blocked</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">of 24 live</dd></div>"
         + "<div class=\"key-metric\"><dt>Deadlocked</dt><dd class=\"key-metric-value muted\">0</dd></div>", metrics(html));
-    // Read again by the Refresh button of the threads, the only one of the view
+    // Read again by the Refresh button of the threads, the only one of the view, to the right of the uptime like in the other views
     assertTrue(html.contains("<section class=\"system-metrics\" id=\"system-metrics\" data-href=\"/ctx/bzadmin/x.html?view=threads\">"), html);
+    assertTrue(html.contains("<button type=\"button\" data-href=\"/ctx/bzadmin/system/threads.html\" id=\"refresh-threads\" class=\"button hollow\">"), html);
+    assertTrue(html.indexOf("id=\"metrics-read-at\"") < html.indexOf("id=\"refresh-threads\""), html);
+    assertTrue(html.indexOf("id=\"refresh-threads\"") < html.indexOf("Show threads"), html);
     assertFalse(html.contains("id=\"refresh-metrics\""), html);
     // The states come with the list
     assertFalse(html.contains("class=\"thread-states\""), html);
@@ -752,12 +755,17 @@ final class DiagnosticsXsltTest {
     assertFalse(html.contains("<abbr title=\"Memory allocated per"), html);
     assertFalse(html.contains("<abbr title=\"Times the thread"), html);
     assertTrue(html.contains("<div id=\"threads-details\">"), html);
-    // A panel with the heading, the states and origins, then the buttons; the table after it
+    // A panel with the heading, the states and origins, then the filters, hidden until the script filters the rows; the table after it
     assertTrue(html.contains("<section class=\"panel threads-panel\"><h2>Threads</h2><div id=\"threads-overview\">"), html);
-    assertTrue(html.indexOf("id=\"threads-overview\"") < html.indexOf("class=\"actions threads-actions\""), html);
-    assertTrue(html.indexOf("id=\"since-last-refresh\"") < html.indexOf("<table class=\"basic-table threads-table is-panel\""), html);
-    assertTrue(html.contains("id=\"refresh-threads\""), html);
+    assertTrue(html.contains("<div class=\"panel threads-filter-panel\" hidden>"), html);
+    assertTrue(html.indexOf("id=\"threads-overview\"") < html.indexOf("class=\"panel threads-filter-panel\""), html);
+    assertTrue(html.indexOf("id=\"threads-delta\"") < html.indexOf("<table class=\"basic-table threads-table is-panel\""), html);
+    assertTrue(html.contains("<option value=\"\">All origins</option><option value=\"JVM\">JVM (1)</option><option value=\"Jetty\">Jetty (3)</option>"), html);
+    assertTrue(html.contains("id=\"hide-daemon-threads\""), html);
     assertTrue(html.contains("id=\"hide-idle-threads\""), html);
+    assertTrue(html.contains("data-component=\"JVM\" data-daemon=\"true\""), html);
+    // Refresh is with the key metrics of the System page
+    assertFalse(html.contains("id=\"refresh-threads\""), html);
     // By origin, then the listed threads by state to the right
     assertTrue(html.indexOf("<h3>By origin") < html.indexOf("<div class=\"thread-states\"><h3>By state"), html);
     assertTrue(html.contains("</h3><pie-chart values=\"2,1,0,1\" labels=\"Runnable,Blocked,Waiting,Timed waiting\"></pie-chart>"), html);
@@ -774,8 +782,8 @@ final class DiagnosticsXsltTest {
     assertFalse(html.contains("title=\"49: qtp1409442094-49"), html);
     assertFalse(html.contains("class=\"thread-component\" title="), html);
     // Each row: its role as a class, origin, state with the lock it waits for, activity, counters
-    assertTrue(html.contains("<tr class=\"selector\" data-id=\"49\">"), html);
-    assertTrue(html.contains("<tr class=\"idle\" data-id=\"51\">"), html);
+    assertTrue(html.contains("<tr class=\"selector\" data-id=\"49\" data-component=\"Jetty\">"), html);
+    assertTrue(html.contains("<tr class=\"idle\" data-id=\"51\" data-component=\"Jetty\">"), html);
     assertTrue(html.contains("<span class=\"thread-component\">Jetty</span> <span class=\"tag thread-role selector\">selector</span>"), html);
     assertTrue(html.contains("<svg-icon name=\"stop\"></svg-icon> blocked</span>"), html);
     assertTrue(html.contains("on Repository@3c4d, held by worker (71)"), html);
