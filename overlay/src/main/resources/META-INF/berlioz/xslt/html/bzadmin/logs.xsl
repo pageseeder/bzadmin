@@ -998,11 +998,6 @@
               <input type="text" id="request-ip" name="ip" maxlength="64" placeholder="203.0.113.0/24" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'ip'][1]}"/>
             </div>
             <div>
-              <label for="request-path">Path</label>
-              <input type="text" id="request-path" name="path" maxlength="1024" placeholder="/wp-admin/*" autocomplete="off" spellcheck="false" aria-describedby="request-path-hint" value="{$parameters[@name = 'path'][1]}"/>
-              <span id="request-path-hint" class="visually-hidden">Without the query. End with an asterisk for every path that starts with it.</span>
-            </div>
-            <div>
               <label for="request-agent">User Agent contains</label>
               <input type="text" id="request-agent" name="agent" maxlength="256" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent'][1]}"/>
             </div>
@@ -1013,19 +1008,24 @@
               <button type="submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
             </div>
             <!-- The filters usually set from a link of the counts: open when one of them is set -->
-            <xsl:variable name="more" select="$parameters[@name = ('agent-group', 'method', 'hour')][normalize-space() != '']"/>
+            <xsl:variable name="more" select="$parameters[@name = ('method', 'path', 'agent-group', 'hour')][normalize-space() != '']"/>
             <details class="request-log-more">
               <xsl:if test="$more"><xsl:attribute name="open">open</xsl:attribute></xsl:if>
               <summary>More filters<xsl:if test="$more"><span class="muted"> (<xsl:value-of select="count($more)"/> set)</span></xsl:if></summary>
               <div class="request-log-more-fields">
                 <div>
-                  <label for="request-agent-group">User Agent group</label>
-                  <input type="text" id="request-agent-group" name="agent-group" maxlength="256" placeholder="Chrome 120 on macOS" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent-group'][1]}"/>
-                </div>
-                <div>
                   <label for="request-method">Method</label>
                   <input type="text" id="request-method" name="method" maxlength="256" placeholder="POST" autocomplete="off" spellcheck="false" aria-describedby="request-method-hint" value="{$parameters[@name = 'method'][1]}"/>
                   <span id="request-method-hint" class="visually-hidden">Methods separated by commas; a hyphen for requests without a method.</span>
+                </div>
+                <div>
+                  <label for="request-path">Path</label>
+                  <input type="text" id="request-path" name="path" maxlength="1024" placeholder="/wp-admin/*" autocomplete="off" spellcheck="false" aria-describedby="request-path-hint" value="{$parameters[@name = 'path'][1]}"/>
+                  <span id="request-path-hint" class="visually-hidden">Without the query. End with an asterisk for every path that starts with it.</span>
+                </div>
+                <div>
+                  <label for="request-agent-group">User Agent group</label>
+                  <input type="text" id="request-agent-group" name="agent-group" maxlength="256" placeholder="Chrome 120 on macOS" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent-group'][1]}"/>
                 </div>
                 <div>
                   <label for="request-hour">Hour</label>

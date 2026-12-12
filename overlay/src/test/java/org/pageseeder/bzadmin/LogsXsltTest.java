@@ -810,9 +810,13 @@ final class LogsXsltTest {
     String html = requestLog();
     assertTrue(html.contains("<details class=\"request-log-more\"><summary>More filters</summary>"), "Closed without any of them: " + html);
     int more = html.indexOf("class=\"request-log-more\"");
-    assertTrue(html.indexOf("id=\"request-agent-group\"") > more, html);
-    assertTrue(html.indexOf("id=\"request-method\"") > more, html);
-    assertTrue(html.indexOf("id=\"request-path\"") < more, "Path is typed: " + html);
+    // In the order Method, Path, User Agent group, Hour
+    int method = html.indexOf("id=\"request-method\"");
+    int path = html.indexOf("id=\"request-path\"");
+    int group = html.indexOf("id=\"request-agent-group\"");
+    int hour = html.indexOf("id=\"request-hour\"");
+    assertTrue(more < method && method < path && path < group && group < hour, html);
+    assertTrue(html.indexOf("id=\"request-agent\"") < more, "User Agent contains stays in the main row: " + html);
     String set = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='method'>POST</parameter>",
         content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter method='POST'/>")));
     assertTrue(set.contains("<details class=\"request-log-more\" open><summary>More filters<span class=\"muted\"> (1 set)</span></summary>"), set);
@@ -891,6 +895,7 @@ final class LogsXsltTest {
     assertTrue(byPath.contains("<span class=\"request-filter-name\">Path</span> <code>/wp-admin/*</code>"), byPath);
     assertTrue(byPath.contains("id=\"request-path\" name=\"path\" maxlength=\"1024\""), byPath);
     assertTrue(byPath.contains("value=\"/wp-admin/*\""), "The form keeps the path: " + byPath);
+    assertTrue(byPath.contains("<details class=\"request-log-more\" open><summary>More filters<span class=\"muted\"> (1 set)</span></summary>"), "A path opens More filters: " + byPath);
     assertTrue(byPath.contains("&amp;ip=203.0.113.0%2F24&amp;path=%2Fwp-admin%2F%2A\""), "The links keep the path: " + byPath);
     assertTrue(html.contains("<a class=\"request-filters-clear\" href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;rows=5000\">Show every request</a>"), html);
     assertTrue(html.contains("<dd class=\"key-metric-detail\">Match, of 10 read</dd>"), html);

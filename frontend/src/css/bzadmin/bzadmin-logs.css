@@ -239,8 +239,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-5);
+    /* Three quarters of the width: as wide as the first three filters under it */
     #request-log-file {
-      flex: 0 1 40rem;
+      flex: 0 1 calc(75% - var(--space-4) / 4);
       min-width: 0;
     }
     .request-log-all {
@@ -252,43 +253,43 @@
       white-space: nowrap;
     }
   }
-  /* The filters, set apart from the file they apply to */
-  .request-log-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
+  /*
+    The filters, set apart from the file they apply to: each a quarter of the width, the buttons in
+    the last quarter of the first row, and the more filters in the same columns on a row of their own
+  */
+  .request-log-filters,
+  .request-log-more-fields {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-3) var(--space-4);
+    @media (max-width: 48rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* Each field as wide as its column */
+    :is(input, select) {
+      width: 100%;
+    }
+  }
+  .request-log-filters {
+    align-items: end;
     margin-top: var(--space-3);
     padding-top: var(--space-5);
     border-top: 1px solid var(--border);
-    > div {
-      flex: 1 1 12rem;
-    }
     .request-log-submit {
       display: flex;
+      justify-content: flex-end;
       gap: var(--space-2);
-      flex: 0 0 auto;
     }
   }
-  /* The filters usually set from the counts, on a row of their own under the others */
   .request-log-more {
-    flex: 1 0 100%;
+    grid-column: 1 / -1;
     summary {
       width: fit-content;
       cursor: pointer;
     }
   }
   .request-log-more-fields {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-4);
     margin-top: var(--space-3);
-    > div {
-      flex: 0 1 18rem;
-    }
-    select {
-      width: 100%;
-    }
   }
   /* The filters in effect, each a chip with its remove link */
   .request-filters {
@@ -310,24 +311,28 @@
     padding: 0;
     list-style: none;
   }
+  /* A solid pill, in the colour of a button: the radius rounds each end into a half circle */
   .request-filter {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
     max-width: 100%;
-    padding-inline: var(--space-3) var(--space-1);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--action-fill);
+    color: var(--action-on-fill);
     code {
       overflow-wrap: anywhere;
-      color: var(--text);
+      background: none;
+      color: inherit;
     }
   }
   .request-filter-name {
-    color: var(--text-muted);
     font-size: 0.875rem;
     white-space: nowrap;
+    opacity: 0.85;
   }
   .request-filter-remove {
     display: inline-flex;
@@ -336,14 +341,19 @@
     justify-content: center;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: var(--radius-sm);
-    color: var(--text-muted);
+    border-radius: 50%;
+    color: inherit;
+    /* A flex box, so that the icon is not on a line of text, whose descent would push it up */
+    svg-icon {
+      display: flex;
+      vertical-align: 0;
+    }
     &:hover {
-      background: var(--border);
-      color: var(--text);
+      background: var(--action-fill-hover);
+      color: inherit;
     }
     &:focus-visible {
-      outline: 2px solid var(--action-fill);
+      outline: 2px solid var(--action-on-fill);
       outline-offset: -2px;
     }
   }
