@@ -1,6 +1,8 @@
 package org.pageseeder.bzadmin.log;
 
 import java.util.ArrayList;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -11,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The filters of the requests of a request log: by status, client address, User Agent, group of
- * User Agent ({@link AgentGroup}), path and method. A request matches when it matches every filter given.
+ * User Agent ({@link AgentGroup}), path, method and hour. A request matches when it matches every filter given.
  */
 final class RequestFilter {
 
@@ -37,7 +39,7 @@ final class RequestFilter {
   static final String NO_METHOD = "-";
 
   /** A filter that every request matches. */
-  static final RequestFilter NONE = new RequestFilter(null, null, null, null, null, null);
+  static final RequestFilter NONE = new RequestFilter(null, null, null, null, null, null, -1, ZoneOffset.UTC);
 
   /** The status filter as given, normalized, or {@code null}. */
   private final @Nullable String status;
@@ -76,8 +78,14 @@ final class RequestFilter {
   /** The methods that match, in upper case, {@link #NO_METHOD} for none; {@code null} for any. */
   private final @Nullable Set<String> methods;
 
+  /** The hour of the requests, from 0 to 23, in {@link #zone}; -1 for any. */
+  private final int hour;
+
+  /** The time zone of the hour: that of the hours counted, the server's. */
+  private final ZoneId zone;
+
   private RequestFilter(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
-      @Nullable String path, @Nullable String method) {
+      @Nullable String path, @Nullable String method, int hour, ZoneId zone) {
     this.status = status;
     this.statuses = status != null ? statuses(status) : null;
     this.ip = ip;
@@ -99,6 +107,8 @@ final class RequestFilter {
     this.pathMatch = path != null && this.pathPrefix ? path.substring(0, path.length() - 1) : path;
     this.method = method;
     this.methods = method != null ? methods(method) : null;
+    this.hour = hour;
+    this.zone = zone;
   }
 
   /**
@@ -153,6 +163,25 @@ final class RequestFilter {
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
       @Nullable String path, @Nullable String method) {
+    return of(status, ip, agent, group, path, method, null, ZoneOffset.UTC);
+  }
+
+  /**
+   * @param status Status codes or classes, comma-separated: {@code 404}, {@code 4xx,500}.
+   * @param ip     A client address, or a range in CIDR notation.
+   * @param agent  Text that the User Agent contains, ignoring case.
+   * @param group  The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
+   * @param path   The path of the target, as logged and without its query: {@code /index.html}; or,
+   *               ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
+   * @param method Methods, comma-separated, ignoring case: {@code POST}, {@code GET,HEAD}; {@code -}
+   *               for a request line without a method.
+   * @param hour   The hour of the requests in the zone, from {@code 0} to {@code 23}, on any day.
+   * @param zone   The time zone of the hour: that of the hours counted.
+   * @return the filter; a blank parameter is no filter.
+   * @throws Invalid if a parameter is not valid.
+   */
+  static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
+      @Nullable String path, @Nullable String method, @Nullable String hour, ZoneId zone) {
     String s = blank(status) ? null : status.trim().toLowerCase(Locale.ROOT).replace(" ", "");
     String i = blank(ip) ? null : ip.trim();
     if (i != null && i.length() > MAX_IP) throw new Invalid("ip");
@@ -164,7 +193,26 @@ final class RequestFilter {
     if (p != null && p.length() > MAX_PATH) throw new Invalid("path");
     String m = blank(method) ? null : method.trim().toUpperCase(Locale.ROOT).replace(" ", "");
     if (m != null && m.length() > MAX_METHOD) throw new Invalid("method");
-    return s == null && i == null && a == null && g == null && p == null && m == null ? NONE : new RequestFilter(s, i, a, g, p, m);
+    int h = blank(hour) ? -1 : hour(hour.trim());
+    return s == null && i == null && a == null && g == null && p == null && m == null && h < 0 ? NONE
+        : new RequestFilter(s, i, a, g, p, m, h, zone);
+  }
+
+  /**
+   * @param value One or two digits.
+   * @return the hour, from 0 to 23.
+   * @throws Invalid otherwise.
+   */
+  private static int hour(String value) {
+    if (value.isEmpty() || value.length() > 2) throw new Invalid("hour");
+    int h = 0;
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (c < '0' || c > '9') throw new Invalid("hour");
+      h = h * 10 + (c - '0');
+    }
+    if (h > 23) throw new Invalid("hour");
+    return h;
   }
 
   private static boolean blank(@Nullable String value) {
@@ -182,6 +230,8 @@ final class RequestFilter {
     if (this.methods != null && !this.methods.contains(request.method != null ? request.method.toUpperCase(Locale.ROOT) : NO_METHOD)) {
       return false;
     }
+    // A time that does not parse is not in an hour; the hour repeated when clocks go back is the hour twice
+    if (this.hour >= 0 && (request.time == null || request.time.atZoneSameInstant(this.zone).getHour() != this.hour)) return false;
     if (this.pathMatch != null) {
       String p = path(request.target);
       if (this.pathPrefix ? !p.startsWith(this.pathMatch) : !p.equals(this.pathMatch)) return false;
@@ -206,7 +256,7 @@ final class RequestFilter {
    */
   boolean isEmpty() {
     return this.statuses == null && this.address == null && this.agent == null && this.group == null && this.path == null
-        && this.methods == null;
+        && this.methods == null && this.hour < 0;
   }
 
   @Nullable String status() {
@@ -231,6 +281,11 @@ final class RequestFilter {
 
   @Nullable String method() {
     return this.method;
+  }
+
+  /** @return the hour, from 0 to 23; -1 for any. */
+  int hour() {
+    return this.hour;
   }
 
   /**
@@ -334,6 +389,7 @@ final class RequestFilter {
     if (this.ip != null) parameters.add(new String[]{"ip", this.ip});
     if (this.path != null) parameters.add(new String[]{"path", this.path});
     if (this.method != null) parameters.add(new String[]{"method", this.method});
+    if (this.hour >= 0) parameters.add(new String[]{"hour", Integer.toString(this.hour)});
     if (this.agent != null) parameters.add(new String[]{"agent", this.agent});
     if (this.group != null) parameters.add(new String[]{"agent-group", this.group});
     return parameters;

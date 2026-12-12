@@ -286,6 +286,9 @@
     > div {
       flex: 0 1 18rem;
     }
+    select {
+      width: 100%;
+    }
   }
   /* The filters in effect, each a chip with its remove link */
   .request-filters {

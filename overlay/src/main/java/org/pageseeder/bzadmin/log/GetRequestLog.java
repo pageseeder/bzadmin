@@ -138,10 +138,12 @@ public final class GetRequestLog implements Generator {
     String name = id == null ? req.getParameter("name") : null;
     // No file selected: the page shows the selector only (an analysis starts only when asked)
     if (id == null && name == null) return noLog(null, null, "no-file", ContentStatus.OK, out);
+    // The zone of the hours, and of the hour filter
+    ZoneId zone = ZoneId.systemDefault();
     RequestFilter filter;
     try {
       filter = RequestFilter.of(req.getParameter(STATUS), req.getParameter("ip"), req.getParameter(AGENT), req.getParameter("agent-group"),
-          req.getParameter("path"), req.getParameter("method"));
+          req.getParameter("path"), req.getParameter("method"), req.getParameter("hour"), zone);
     } catch (RequestFilter.Invalid ex) {
       out.startObject("no-log");
       if (id != null) out.field("id", id);
@@ -156,7 +158,7 @@ public final class GetRequestLog implements Generator {
     LogFile file = id != null ? logs.find(id) : logs.findByName(name);
     if (file == null) return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
     if (!LogReads.acquire()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
-    RequestStats stats = new RequestStats(filter, rows, MAX_ROW_CHARS, ZoneId.systemDefault(), dateInName(file.name()));
+    RequestStats stats = new RequestStats(filter, rows, MAX_ROW_CHARS, zone, dateInName(file.name()));
     RequestScan scan;
     try (SeekableByteChannel channel = file.open()) {
       scan = file.compressed()

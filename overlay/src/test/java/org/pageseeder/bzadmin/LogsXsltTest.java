@@ -785,6 +785,27 @@ final class LogsXsltTest {
   }
 
   @Test
+  void selectsAnHourFromTheChartOrTheTable() throws Exception {
+    String html = requestLog();
+    // The chart: a link for each hour with requests, '-' for the others
+    assertTrue(html.contains(" links=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;hour=0 - /ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;hour=2\""
+        + " link-action=\"show only this hour\""), html);
+    // The table: the same links, in the tab order
+    assertTrue(html.contains("<td data-sort=\"2026-12-09T02:00:00+11:00\"><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;hour=2\""
+        + " title=\"Show only the requests in this hour, on any day\">2026-12-09 02:00</a></td>"), html);
+    assertTrue(html.contains("<td data-sort=\"2026-12-09T01:00:00+11:00\">2026-12-09 01:00</td>"), "No request, no link: " + html);
+    // The form: a select under More filters, with the hour in the filters in effect
+    assertTrue(html.contains("<select id=\"request-hour\" name=\"hour\"><option value=\"\">All day</option><option value=\"0\">00:00–01:00</option>"), html);
+    assertTrue(html.contains("<option value=\"23\">23:00–24:00</option>"), html);
+    String set = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='hour'>14</parameter>",
+        content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter hour='14'/>")));
+    assertTrue(set.contains("<option value=\"14\" selected>14:00–15:00</option>"), set);
+    assertTrue(set.contains("<details class=\"request-log-more\" open>"), set);
+    assertTrue(set.contains("<span class=\"request-filter-name\">Hour</span> <code>14:00–15:00</code>"), set);
+    assertTrue(set.contains("&amp;ip=203.0.113.0%2F24&amp;hour=14\""), "The links keep the hour: " + set);
+  }
+
+  @Test
   void keepsTheLessUsedFiltersUnderMoreFilters() throws Exception {
     String html = requestLog();
     assertTrue(html.contains("<details class=\"request-log-more\"><summary>More filters</summary>"), "Closed without any of them: " + html);
@@ -904,6 +925,8 @@ final class LogsXsltTest {
     assertTrue(invalid.contains("<option value=\"0123456789abcdef\" selected>"), "The file stays selected: " + invalid);
     String status = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='status'/>"));
     assertTrue(status.contains("The status filter is not valid"), status);
+    String hour = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='hour'/>"));
+    assertTrue(hour.contains("The hour filter is not valid"), hour);
     String method = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='method'/>"));
     assertTrue(method.contains("The method filter is not valid"), method);
     String path = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='path'/>"));

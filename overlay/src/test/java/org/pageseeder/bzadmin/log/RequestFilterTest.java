@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -203,6 +205,46 @@ final class RequestFilterTest {
   }
 
   @Test
+  void filtersByHourInTheZoneOnAnyDay() {
+    ZoneId sydney = ZoneId.of("Australia/Sydney");
+    RequestFilter filter = RequestFilter.of(null, null, null, null, null, null, "09", sydney);
+    assertEquals(9, filter.hour());
+    assertEquals(List.of("hour"), filter.parameters().stream().map(p -> p[0]).collect(Collectors.toList()));
+    assertEquals("9", filter.parameters().get(0)[1], "Without its leading zero");
+    // 22:30 UTC is 09:30 the next day in Sydney (UTC+11 in December)
+    assertTrue(filter.matches(at("09/Dec/2026:22:30:00 +0000")));
+    assertTrue(filter.matches(at("10/Dec/2026:09:00:00 +1100")), "The same hour as logged in the zone");
+    assertTrue(filter.matches(at("01/Dec/2026:22:59:59 +0000")), "On another day");
+    assertFalse(filter.matches(at("09/Dec/2026:23:00:00 +0000")));
+    assertFalse(filter.matches(at("09/Dec/2026:09:30:00 +0000")), "09:30 UTC is not 09:30 in Sydney");
+    assertTrue(RequestFilter.of(null, null, null, null, null, null, "0", sydney).matches(at("09/Dec/2026:13:00:00 +0000")), "Midnight");
+    assertTrue(RequestFilter.of(null, null, null, null, null, null, "23", sydney).matches(at("09/Dec/2026:12:59:00 +0000")));
+  }
+
+  @Test
+  void matchesBothHoursRepeatedWhenClocksGoBack() {
+    // Sydney goes back from 03:00 to 02:00 on 5 April 2026: 02:30 happens at 15:30 and 16:30 UTC
+    RequestFilter filter = RequestFilter.of(null, null, null, null, null, null, "2", ZoneId.of("Australia/Sydney"));
+    assertTrue(filter.matches(at("04/Apr/2026:15:30:00 +0000")));
+    assertTrue(filter.matches(at("04/Apr/2026:16:30:00 +0000")));
+  }
+
+  @Test
+  void doesNotMatchAnHourWithoutATime() {
+    RequestLine untimed = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:25:56:24 +0000] \"GET / HTTP/1.1\" 200 1");
+    assertNotNull(untimed);
+    assertNull(untimed.time);
+    assertFalse(RequestFilter.of(null, null, null, null, null, null, "7", ZoneOffset.UTC).matches(untimed));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"24", "-1", "1-2", "9-17", "007", "x", "1.5", "+1"})
+  void refusesAnInvalidHourFilter(String value) {
+    assertEquals("hour", assertThrows(RequestFilter.Invalid.class,
+        () -> RequestFilter.of(null, null, null, null, null, null, value, ZoneOffset.UTC)).parameter(), value);
+  }
+
+  @Test
   void ignoresBlankParameters() {
     assertSame(RequestFilter.NONE, RequestFilter.of("", " ", null));
     assertTrue(RequestFilter.NONE.isEmpty());
@@ -224,6 +266,13 @@ final class RequestFilterTest {
   void refusesALongUserAgentFilter() {
     assertEquals("agent", assertThrows(RequestFilter.Invalid.class, () -> RequestFilter.of(null, null, "x".repeat(257))).parameter());
     assertNotNull(RequestFilter.of(null, null, "x".repeat(256)));
+  }
+
+  private static RequestLine at(String time) {
+    RequestLine line = RequestLine.parse("192.0.2.1 - - [" + time + "] \"GET / HTTP/1.1\" 200 1");
+    assertNotNull(line);
+    assertNotNull(line.time);
+    return line;
   }
 
   private static RequestLine method(String method) {

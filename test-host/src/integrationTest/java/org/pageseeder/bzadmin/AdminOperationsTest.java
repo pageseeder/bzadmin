@@ -254,6 +254,14 @@ final class AdminOperationsTest {
     Document posts = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&method=post").body());
     assertEquals("1", xpath(posts, "//request-log/@matched"));
     assertEquals("POST", xpath(posts, "//filter/@method"));
+    // Hours, in the zone of the server, as the hours counted
+    int hour = OffsetDateTime.parse("2026-12-09T00:10:00Z").atZoneSameInstant(java.time.ZoneId.systemDefault()).getHour();
+    long inThatHour = java.util.stream.Stream.of("00:10", "00:20", "01:05", "02:00")
+        .filter(t -> OffsetDateTime.parse("2026-12-09T" + t + ":00Z").atZoneSameInstant(java.time.ZoneId.systemDefault()).getHour() == hour).count();
+    Document inHour = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&hour=" + hour).body());
+    assertEquals(Long.toString(inThatHour), xpath(inHour, "//request-log/@matched"), "The requests in that hour of the server's zone");
+    assertEquals(Integer.toString(hour), xpath(inHour, "//filter/@hour"));
+    assertEquals(400, host.get("/bzadmin/logs/requests.src?id=" + id + "&hour=24").statusCode());
     HttpResponse<String> badMethod = host.get("/bzadmin/logs/requests.src?id=" + id + "&method=G3T");
     assertEquals(400, badMethod.statusCode());
     assertEquals("method", xpath(parse(badMethod.body()), "//no-log[@reason='invalid-filter']/@parameter"));

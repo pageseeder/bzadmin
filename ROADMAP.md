@@ -25,7 +25,7 @@ Specify new services and changes to published behavior or artifacts in the [feat
 
 ### Bounded log analysis
 
-The Requests view of 0.14.2 analyses one request log at a time, in Jetty's default extended NCSA format or NCSA; see [request logs](docs/design/logs.md#request-logs). Next: a filter by hour, with a view by minute of one hour; see [hour filter](docs/design/logs.md#hour-filter). Then a period across several files, such as a week of daily request logs, within one budget of bytes read, and declared custom request-log patterns.
+The Requests view of 0.14.2 analyses one request log at a time, in Jetty's default extended NCSA format or NCSA; see [request logs](docs/design/logs.md#request-logs). Next: a period across several files, such as a week of daily request logs, within one budget of bytes read, and declared custom request-log patterns.
 
 For regular application logs in recognized timestamp-and-level formats, starting with the development host's Logback pattern, show log-level counts and proportions over a selected week, with daily trends. Scan files in bounded chunks, report which files and bytes were covered, and distinguish partial results from whole-period totals. Keep parsing and aggregation read-only, without retaining raw log data on the server.
 

@@ -1013,7 +1013,7 @@
               <button type="submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
             </div>
             <!-- The filters usually set from a link of the counts: open when one of them is set -->
-            <xsl:variable name="more" select="$parameters[@name = ('agent-group', 'method')][normalize-space() != '']"/>
+            <xsl:variable name="more" select="$parameters[@name = ('agent-group', 'method', 'hour')][normalize-space() != '']"/>
             <details class="request-log-more">
               <xsl:if test="$more"><xsl:attribute name="open">open</xsl:attribute></xsl:if>
               <summary>More filters<xsl:if test="$more"><span class="muted"> (<xsl:value-of select="count($more)"/> set)</span></xsl:if></summary>
@@ -1026,6 +1026,19 @@
                   <label for="request-method">Method</label>
                   <input type="text" id="request-method" name="method" maxlength="256" placeholder="POST" autocomplete="off" spellcheck="false" aria-describedby="request-method-hint" value="{$parameters[@name = 'method'][1]}"/>
                   <span id="request-method-hint" class="visually-hidden">Methods separated by commas; a hyphen for requests without a method.</span>
+                </div>
+                <div>
+                  <label for="request-hour">Hour</label>
+                  <xsl:variable name="hour" select="normalize-space($parameters[@name = 'hour'][1])"/>
+                  <select id="request-hour" name="hour">
+                    <option value="">All day</option>
+                    <xsl:for-each select="0 to 23">
+                      <option value="{.}">
+                        <xsl:if test="$hour != '' and $hour castable as xs:integer and xs:integer($hour) = current()"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if>
+                        <xsl:value-of select="f:request-hour(.)"/>
+                      </option>
+                    </xsl:for-each>
+                  </select>
                 </div>
               </div>
             </details>
@@ -1053,6 +1066,7 @@
       <xsl:when test="@reason = 'busy'">Too many log files are being read: try again in a moment.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'status'">The status filter is not valid: give status codes or classes separated by commas, such as <code>404</code> or <code>4xx,500</code>, at most <xsl:value-of select="16"/>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'ip'">The address filter is not valid: give an IPv4 or IPv6 address, such as <code>203.0.113.7</code>, or a range, such as <code>203.0.113.0/24</code> or <code>2001:db8::/48</code>.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter' and @parameter = 'hour'">The hour filter is not valid: give an hour from <code>0</code> to <code>23</code>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'method'">The method filter is not valid: give methods separated by commas, such as <code>POST</code> or <code>GET,HEAD</code>, or <code>-</code> for requests without a method, at most <xsl:value-of select="16"/>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'path'">The path filter is not valid: it has more than <xsl:value-of select="1024"/> characters.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'agent-group'">The User Agent group filter is not valid: it has more than 256 characters.</xsl:when>
@@ -1065,7 +1079,7 @@
 <!--
   A link to the Requests view of the same file with the same filters, one of them replaced
 
-  @param name  The filter to replace: 'status', 'ip', 'agent', 'agent-group', 'path' or 'method'
+  @param name  The filter to replace: 'status', 'ip', 'agent', 'agent-group', 'path', 'method' or 'hour'
   @param value Its value
 -->
 <xsl:function name="f:request-url" as="xs:string">
@@ -1074,7 +1088,7 @@
   <xsl:param name="value" as="xs:string"/>
   <xsl:variable name="parameters" as="xs:string*">
     <xsl:sequence select="concat('id=', $log/@id)"/>
-    <xsl:for-each select="('status', 'ip', 'path', 'agent', 'agent-group', 'method')">
+    <xsl:for-each select="('status', 'ip', 'path', 'agent', 'agent-group', 'method', 'hour')">
       <xsl:variable name="filter" select="."/>
       <xsl:variable name="v" select="if ($filter = $name) then $value else string($log/filter/@*[name() = $filter])"/>
       <xsl:if test="$v != ''"><xsl:sequence select="concat($filter, '=', encode-for-uri($v))"/></xsl:if>
@@ -1149,7 +1163,7 @@
         <xsl:variable name="label" select="f:request-filter-label(name())"/>
         <li class="request-filter">
           <span class="request-filter-name"><xsl:value-of select="$label"/></span><xsl:text> </xsl:text>
-          <code><xsl:value-of select="."/></code>
+          <code><xsl:value-of select="if (name() = 'hour' and . castable as xs:integer) then f:request-hour(xs:integer(.)) else string(.)"/></code>
           <a class="request-filter-remove" href="{f:request-url($log, name(), '')}" title="Remove this filter"><svg-icon name="close"/><span class="visually-hidden">Remove the <xsl:value-of select="if (starts-with($label, 'User Agent')) then $label else lower-case($label)"/> filter</span></a>
         </li>
       </xsl:for-each>
@@ -1160,11 +1174,17 @@
   </div>
 </xsl:template>
 
+<!-- An hour of the day, from 0 to 23, as the period it is: '14:00–15:00' -->
+<xsl:function name="f:request-hour" as="xs:string">
+  <xsl:param name="hour" as="xs:integer"/>
+  <xsl:sequence select="concat(format-number($hour, '00'), ':00–', format-number($hour + 1, '00'), ':00')"/>
+</xsl:function>
+
 <!-- The name of a filter as the page shows it: 'ip' as 'Client' -->
 <xsl:function name="f:request-filter-label" as="xs:string">
   <xsl:param name="name" as="xs:string"/>
   <xsl:sequence select="if ($name = 'ip') then 'Client' else if ($name = 'agent') then 'User Agent' else if ($name = 'agent-group') then 'User Agent group'
-      else if ($name = 'path') then 'Path' else if ($name = 'method') then 'Method' else if ($name = 'status') then 'Status' else $name"/>
+      else if ($name = 'path') then 'Path' else if ($name = 'method') then 'Method' else if ($name = 'hour') then 'Hour' else if ($name = 'status') then 'Status' else $name"/>
 </xsl:function>
 
 <!-- The requests that match, the lines not recognized, the period and what was read -->
@@ -1295,6 +1315,8 @@
   <xsl:variable name="series" select="($classes, if (sum($others) gt 0) then 'Other' else ())"/>
   <xsl:variable name="stacks" select="string-join(for $i in 1 to count(hour) return string-join((for $c in $classes return string((hour[$i]/@*[name() = concat('count-', $c)], 0)[1]), if (sum($others) gt 0) then string($others[$i]) else ()), ','), ';')"/>
   <xsl:variable name="utc" select="if (@offset = 'Z') then 'UTC' else concat('UTC', @offset)"/>
+  <!-- Each hour with requests selects its hour, on any day; the URLs have no spaces -->
+  <xsl:variable name="links" select="string-join(for $h in hour return if (number($h/@count) gt 0) then f:request-url($log, 'hour', string(number(substring($h/@start, 12, 2)))) else '-', ' ')"/>
   <section class="panel request-hours" aria-labelledby="request-hours-title">
     <div class="request-clients-header">
       <h3 id="request-hours-title">By hour</h3>
@@ -1309,7 +1331,7 @@
     <xsl:variable name="ticks" select="string-join(for $h in hour return substring($h/@start, 12, 2), ',')"/>
     <xsl:for-each select="('linear', 'log')">
       <bar-chart class="request-hours-{.}" role="img" aria-label="{concat('Requests by hour and class of status on ', $day, if (. = 'log') then ', on a log scale' else '')}" aria-details="request-hours-table"
-                 unit="requests" labels="{string-join($labels, ',')}" series="{string-join($series, ',')}" stacks="{$stacks}" scale="{.}" ticks="{$ticks}"/>
+                 unit="requests" labels="{string-join($labels, ',')}" series="{string-join($series, ',')}" stacks="{$stacks}" scale="{.}" ticks="{$ticks}" links="{$links}" link-action="show only this hour"/>
     </xsl:for-each>
     <details id="request-hours-table">
       <summary>Requests by hour, as a table</summary>
@@ -1319,7 +1341,11 @@
         <tbody>
           <xsl:for-each select="reverse(hour)">
             <xsl:variable name="hour" select="."/>
-            <tr><td><xsl:value-of select="concat(substring(@start, 1, 10), ' ', substring(@start, 12, 5))"/></td><td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
+            <xsl:variable name="label" select="concat(substring(@start, 1, 10), ' ', substring(@start, 12, 5))"/>
+            <tr><td data-sort="{@start}"><xsl:choose>
+                <xsl:when test="number(@count) gt 0"><a href="{f:request-url($log, 'hour', string(number(substring(@start, 12, 2))))}" title="Show only the requests in this hour, on any day"><xsl:value-of select="$label"/></a></xsl:when>
+                <xsl:otherwise><xsl:value-of select="$label"/></xsl:otherwise>
+              </xsl:choose></td><td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
               <xsl:for-each select="reverse($classes)">
                 <xsl:variable name="n" select="($hour/@*[name() = concat('count-', current())], 0)[1]"/>
                 <td class="number" data-sort="{$n}"><xsl:value-of select="f:count($n)"/></td>

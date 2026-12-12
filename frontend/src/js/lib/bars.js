@@ -13,6 +13,16 @@ export function toList(value) {
 }
 
 /**
+ * @param {string|null} value the URL of each slot, separated by spaces (URLs have none), `-` for none
+ * @param {number} slots the number of slots
+ * @returns {(string|null)[]} the URL of each slot, `null` without one
+ */
+export function slotLinks(value, slots) {
+  const links = value ? value.trim().split(/\s+/) : [];
+  return Array.from({ length: slots }, (_, i) => (links[i] && links[i] !== '-' ? links[i] : null));
+}
+
+/**
  * @param {string[]} labels one per slot
  * @param {string[]} values one per slot; empty, missing or invalid for a slot without data
  * @returns {(number|null)[]} the value of each slot, `null` without data

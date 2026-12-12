@@ -352,6 +352,7 @@ if (page) {
     event.preventDefault();
     const form = link.closest('form');
     for (const input of form.querySelectorAll('.request-log-filters input[type=text]')) input.value = '';
+    for (const select of form.querySelectorAll('.request-log-filters select')) select.selectedIndex = 0;
     form.requestSubmit();
   });
 

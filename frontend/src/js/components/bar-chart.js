@@ -23,6 +23,12 @@
  * not used: the total of each stack is its value. The series have the fills `--chart-stack-1` (at the
  * bottom) to `--chart-stack-5`, and a legend names them; the tooltip gives the values of the series.
  *
+ * With `links` (one URL per slot, separated by spaces, `-` for none), a slot with a URL selects it:
+ * a click on its bar, or a second tap on touch screens (the first shows the tooltip), follows the
+ * link, as does its tick, which is a link. `link-action` says what it does in the tooltip, after
+ * "Click to" or "Tap again to" ("show only this hour"). The links are for pointers only (out of the tab order,
+ * inside the image): the page must offer the same links elsewhere, such as in a table of the data.
+ *
  * With `scale="log"`, heights are `log(1 + value)` of the largest: small values, such as a few errors
  * among many requests, stay visible. A stack is scaled by its running totals, so that the series at
  * the bottom get the most room.
@@ -32,7 +38,16 @@
  * (`aria-describedby` or `aria-details`).
  */
 
-import { describeMax, describeSlot, describeStack, scaled, slotValues, stackValues, toList } from '../lib/bars.js';
+import {
+  describeMax,
+  describeSlot,
+  describeStack,
+  scaled,
+  slotLinks,
+  slotValues,
+  stackValues,
+  toList
+} from '../lib/bars.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -83,6 +98,9 @@ function legendItem(swatchClass, label) {
 class BarChart extends HTMLElement {
   /** The tooltip of each slot */
   #tips = [];
+  /** The URL of each slot, or null */
+  #links = [];
+  #linkAction = '';
   #svg = null;
   #tip = null;
   #active = -1;
@@ -105,7 +123,9 @@ class BarChart extends HTMLElement {
     'ticks',
     'series',
     'stacks',
-    'scale'
+    'scale',
+    'links',
+    'link-action'
   ];
 
   connectedCallback() {
@@ -128,7 +148,7 @@ class BarChart extends HTMLElement {
   }
 
   /** Shows the tooltip of a slot above the chart, kept inside the element at the edges. */
-  #show(i) {
+  #show(i, touch = false) {
     if (i < 0 || !this.#tip) return;
     if (i !== this.#active) {
       this.#svg.children[i + 1]?.classList.add('is-active');
@@ -138,6 +158,12 @@ class BarChart extends HTMLElement {
     const n = this.#tips.length;
     const tip = this.#tip;
     tip.textContent = this.#tips[i];
+    if (this.#links[i] && this.#linkAction) {
+      const action = document.createElement('span');
+      action.className = 'bar-chart-tip-action';
+      action.textContent = `${touch ? 'Tap again' : 'Click'} to ${this.#linkAction}`;
+      tip.append(action);
+    }
     // Over the middle of the slot, or from its outer edge near the ends of the chart
     const middle = (i + 0.5) / n;
     const start = middle < 0.15;
@@ -148,6 +174,19 @@ class BarChart extends HTMLElement {
     // Just above the drawing, clear of the pointer; SVG elements have no offsetTop
     tip.style.top = `${this.#svg.getBoundingClientRect().top - this.getBoundingClientRect().top}px`;
     tip.hidden = false;
+  }
+
+  /**
+   * Follows the link of a slot as a click on a link of the page would, so that the page can handle it
+   * (such as to show the result in place); otherwise the browser navigates.
+   */
+  #follow(i) {
+    const link = document.createElement('a');
+    link.href = this.#links[i];
+    link.hidden = true;
+    this.append(link);
+    link.click();
+    link.remove();
   }
 
   #hide() {
@@ -172,6 +211,7 @@ class BarChart extends HTMLElement {
     const marked = new Set(toList(this.getAttribute('marked')));
     const unit = this.getAttribute('unit') ?? 'size';
     const ticks = toList(this.getAttribute('ticks'));
+    const links = slotLinks(this.getAttribute('links'), labels.length);
     const max = Math.max(0, ...values.filter((v) => v !== null));
 
     // Stretched to the width of the element at a fixed height: the radius of the tops stays small
@@ -181,6 +221,7 @@ class BarChart extends HTMLElement {
       'aria-hidden': 'true',
       focusable: 'false'
     });
+    if (links.some(Boolean)) svg.classList.add('bar-chart-linked');
     svg.append(element('line', { class: 'bar-chart-grid', x1: 0, x2: WIDTH, y1: 0.5, y2: 0.5 }));
     const tips = [];
     const slot = labels.length > 0 ? WIDTH / labels.length : WIDTH;
@@ -188,7 +229,7 @@ class BarChart extends HTMLElement {
     labels.forEach((label, i) => {
       const value = values[i];
       const x = i * slot + (slot - width) / 2;
-      const group = element('g', { class: 'bar-chart-slot' });
+      const group = element('g', { class: links[i] ? 'bar-chart-slot is-linked' : 'bar-chart-slot' });
       tips.push(stacks ? describeStack(label, stacks[i], series) : describeSlot(label, value, counts[i] ?? 0, unit));
       // The whole height of the slot shows the tooltip, however short the bar
       group.append(element('rect', { class: 'bar-chart-hit', x: i * slot, y: 0, width: slot, height: HEIGHT }));
@@ -231,7 +272,12 @@ class BarChart extends HTMLElement {
       const row = document.createElement('div');
       row.className = 'bar-chart-ticks';
       labels.forEach((_, i) => {
-        const tick = document.createElement('span');
+        // A link for pointers: the page offers the same links in the tab order
+        const tick = document.createElement(links[i] ? 'a' : 'span');
+        if (links[i]) {
+          tick.href = links[i];
+          tick.tabIndex = -1;
+        }
         tick.textContent = ticks[i] ?? '';
         row.append(tick);
       });
@@ -272,10 +318,18 @@ class BarChart extends HTMLElement {
     svg.addEventListener('pointerleave', (event) => {
       if (event.pointerType !== 'touch') this.#hide();
     });
-    svg.addEventListener('click', (event) => this.#show(this.#slotAt(event)));
+    svg.addEventListener('click', (event) => {
+      const i = this.#slotAt(event);
+      const touch = event.pointerType === 'touch';
+      // A click selects at once; a tap shows the tooltip first, and selects when it is shown
+      if (i >= 0 && this.#links[i] && (!touch || i === this.#active)) this.#follow(i);
+      else this.#show(i, touch);
+    });
     this.#svg = svg;
     this.#tip = tip;
     this.#tips = tips;
+    this.#links = links;
+    this.#linkAction = this.getAttribute('link-action') ?? '';
     this.#active = -1;
     this.replaceChildren(...parts);
   }

@@ -5,6 +5,7 @@ import {
   describeSlot,
   describeStack,
   scaled,
+  slotLinks,
   slotValues,
   stackValues,
   toList,
@@ -66,4 +67,14 @@ test('puts the day of the week before a date', () => {
   assert.equal(withWeekday('2026-02-30'), '2026-02-30', 'Not a valid date');
   assert.equal(withWeekday('2026-12-011'), '2026-12-011');
   assert.equal(withWeekday('14:00'), '14:00');
+});
+
+test('reads the link of each slot', () => {
+  assert.deepEqual(
+    slotLinks(' /a?hour=0  -\n/a?hour=2&x=1,2 ', 4),
+    ['/a?hour=0', null, '/a?hour=2&x=1,2', null],
+    'Missing links'
+  );
+  assert.deepEqual(slotLinks(null, 2), [null, null]);
+  assert.deepEqual(slotLinks('/a /b /c', 2), ['/a', '/b'], 'Only one per slot');
 });
