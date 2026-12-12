@@ -245,6 +245,75 @@ final class RequestFilterTest {
   }
 
   @Test
+  void filtersByReferer() {
+    RequestFilter filter = referer(" https://example.org/a?b=1 ", null);
+    assertEquals("https://example.org/a?b=1", filter.referer());
+    assertEquals(List.of("referer"), filter.parameters().stream().map(p -> p[0]).collect(Collectors.toList()));
+    assertTrue(filter.matches(referred("https://example.org/a?b=1")));
+    assertFalse(filter.matches(referred("https://example.org/a")), "An exact referrer, with its query");
+    assertFalse(filter.matches(referred("https://EXAMPLE.org/a?b=1")), "Referrers are compared as logged");
+    RequestFilter start = referer("https://example.org/*", null);
+    assertTrue(start.matches(referred("https://example.org/")));
+    assertTrue(start.matches(referred("https://example.org/a/b?c")));
+    assertFalse(start.matches(referred("http://example.org/a")));
+    RequestFilter none = referer("-", null);
+    assertTrue(none.matches(referred("-")));
+    assertFalse(none.matches(referred("https://example.org/")));
+  }
+
+  @Test
+  void filtersByTheHostOfTheReferer() {
+    RequestFilter filter = referer(null, " WWW.Google.com ");
+    assertEquals("www.google.com", filter.refererHost(), "In lower case");
+    assertEquals(List.of("referer-host"), filter.parameters().stream().map(p -> p[0]).collect(Collectors.toList()));
+    assertTrue(filter.matches(referred("https://www.google.com/")));
+    assertTrue(filter.matches(referred("http://www.google.com:80/search?q=x")), "Any scheme and port");
+    assertFalse(filter.matches(referred("https://google.com/")));
+    assertFalse(filter.matches(referred("https://example.org/?r=https://www.google.com/")));
+    assertFalse(filter.matches(referred("-")));
+    assertTrue(referer(null, "-").matches(referred("-")), "The requests without a referrer");
+    assertFalse(referer(null, "-").matches(referred("www.google.com")), "Not a URL: no host, not none either");
+  }
+
+  @Test
+  void doesNotMatchARefererFilterWithoutAReferer() {
+    RequestLine ncsa = request("/index.html");
+    assertNull(ncsa.referer);
+    assertFalse(referer("-", null).matches(ncsa));
+    assertFalse(referer("*", null).matches(ncsa));
+    assertFalse(referer(null, "-").matches(ncsa));
+  }
+
+  @ParameterizedTest
+  @CsvSource(value = {
+      "https://www.google.com/, www.google.com",
+      "http://User:pw@Example.ORG:8080/a?b#c, example.org",
+      "https://example.org?q=1, example.org",
+      "https://example.org#top, example.org",
+      "https://[2001:db8::1]:8443/x, [2001:db8::1]",
+      "android-app://com.google.android.gm/, com.google.android.gm",
+      "-, -",
+      "www.google.com, ",
+      "https:///path, ",
+      "://example.org/, ",
+      "1http://example.org/, ",
+      "https://[2001:db8::1/x, ",
+      "'', "})
+  void readsTheHostOfAReferer(String referer, String host) {
+    assertEquals(host, RequestFilter.refererHost(referer));
+  }
+
+  @Test
+  void refusesALongRefererFilter() {
+    assertEquals("referer", assertThrows(RequestFilter.Invalid.class,
+        () -> referer("https://example.org/" + "x".repeat(RequestFilter.MAX_REFERER), null)).parameter());
+    assertEquals("referer-host", assertThrows(RequestFilter.Invalid.class,
+        () -> referer(null, "x".repeat(RequestFilter.MAX_REFERER_HOST + 1))).parameter());
+    assertNotNull(referer(null, "x".repeat(RequestFilter.MAX_REFERER_HOST)));
+    assertSame(RequestFilter.NONE, referer(" ", " "));
+  }
+
+  @Test
   void ignoresBlankParameters() {
     assertSame(RequestFilter.NONE, RequestFilter.of("", " ", null));
     assertTrue(RequestFilter.NONE.isEmpty());
@@ -286,6 +355,17 @@ final class RequestFilterTest {
     RequestLine line = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"\\x16\\x03\" 400 1");
     assertNotNull(line);
     assertNull(line.method);
+    return line;
+  }
+
+  private static RequestFilter referer(String referer, String host) {
+    return RequestFilter.of(null, null, null, null, null, null, null, referer, host, ZoneOffset.UTC);
+  }
+
+  private static RequestLine referred(String referer) {
+    RequestLine line = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"GET / HTTP/1.1\" 200 1 \"" + referer + "\" \"curl/8.0\"");
+    assertNotNull(line);
+    assertEquals(referer, line.referer);
     return line;
   }
 

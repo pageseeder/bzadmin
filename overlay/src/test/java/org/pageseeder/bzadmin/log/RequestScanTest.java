@@ -136,6 +136,41 @@ final class RequestScanTest {
   }
 
   @Test
+  void countsTheReferersAndTheirHosts() throws Exception {
+    String text = String.join("\n",
+        referred("https://www.google.com/"),
+        referred("https://www.google.com/search?q=x"),
+        referred("http://WWW.GOOGLE.COM:80/"),
+        referred("-"),
+        referred("android-app://com.example.app/"),
+        referred("not a url"),
+        referred("https://example.org/" + "x".repeat(600)),
+        // NCSA: no referrer, not counted
+        "192.0.2.1 - - [09/Dec/2026:00:10:00 +0000] \"GET / HTTP/1.1\" 200 1",
+        "") + "\n";
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    text(write(text), stats, Long.MAX_VALUE);
+    assertEquals(8, stats.matched());
+    assertEquals(7, stats.referers.total(), "Only the lines in the extended format");
+    assertTrue(stats.referers.top(10).contains(Map.entry("-", 1L)));
+    assertTrue(stats.referers.top(10).contains(Map.entry("https://example.org/" + "x".repeat(RequestStats.REFERER_COUNT_LENGTH - 20) + "…", 1L)),
+        "Cut at its limit");
+    assertEquals(List.of(Map.entry("www.google.com", 3L), Map.entry("-", 1L), Map.entry("com.example.app", 1L), Map.entry("example.org", 1L)),
+        stats.refererHosts.top(10), "By host in lower case, without the port");
+    assertEquals(1, stats.notUrl());
+  }
+
+  @Test
+  void countsOnlyTheReferersThatMatch() throws Exception {
+    String text = referred("https://www.google.com/") + "\n" + referred("https://www.google.com/search?q=x") + "\n" + referred("-") + "\n";
+    RequestStats stats = new RequestStats(RequestFilter.of(null, null, null, null, null, null, null, null, "www.google.com", ZoneOffset.UTC),
+        1000, 1_000_000);
+    text(write(text), stats, Long.MAX_VALUE);
+    assertEquals(2, stats.matched());
+    assertEquals(List.of(Map.entry("www.google.com", 2L)), stats.refererHosts.top(10));
+  }
+
+  @Test
   void countsOnlyThePathsThatMatch() throws Exception {
     String text = line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /wp-admin/a.php HTTP/1.1", 404, "-") + "\n"
         + line("192.0.2.1", "09/Dec/2026:00:11:00 +0000", "GET /wp-admin/b.php?x HTTP/1.1", 404, "-") + "\n"
@@ -414,6 +449,10 @@ final class RequestScanTest {
     }
     assertEquals(Stop.INVALID, scan.stopped);
     assertEquals(0, stats.lines());
+  }
+
+  private static String referred(String referer) {
+    return "192.0.2.1 - - [09/Dec/2026:00:10:00 +0000] \"GET / HTTP/1.1\" 200 1 \"" + referer + "\" \"curl/8.0\"";
   }
 
   static String line(String address, String time, String request, int status, String agent) {

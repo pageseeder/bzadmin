@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The filters of the requests of a request log: by status, client address, User Agent, group of
- * User Agent ({@link AgentGroup}), path, method and hour. A request matches when it matches every filter given.
+ * User Agent ({@link AgentGroup}), path, method, hour, referrer and host of the referrer. A request
+ * matches when it matches every filter given.
  */
 final class RequestFilter {
 
@@ -35,11 +36,20 @@ final class RequestFilter {
   /** The most characters of the method filter. */
   static final int MAX_METHOD = 256;
 
+  /** The most characters of the referrer filter. */
+  static final int MAX_REFERER = 1024;
+
+  /** The most characters of the filter by host of the referrer. */
+  static final int MAX_REFERER_HOST = 256;
+
   /** The method filter for a request line without a method. */
   static final String NO_METHOD = "-";
 
+  /** The referrer logged, and the host of the referrer counted, for a request without a referrer. */
+  static final String NO_REFERER = "-";
+
   /** A filter that every request matches. */
-  static final RequestFilter NONE = new RequestFilter(null, null, null, null, null, null, -1, ZoneOffset.UTC);
+  static final RequestFilter NONE = new RequestFilter(null, null, null, null, null, null, -1, null, null, ZoneOffset.UTC);
 
   /** The status filter as given, normalized, or {@code null}. */
   private final @Nullable String status;
@@ -84,8 +94,20 @@ final class RequestFilter {
   /** The time zone of the hour: that of the hours counted, the server's. */
   private final ZoneId zone;
 
+  /** The referrer filter as given, with its {@code *} when it has one. */
+  private final @Nullable String referer;
+
+  /** The referrer to match, or its start when the filter ends with {@code *}. */
+  private final @Nullable String refererMatch;
+
+  /** Whether the referrer filter ends with {@code *}: referrers that start with {@link #refererMatch} match. */
+  private final boolean refererPrefix;
+
+  /** The host of the referrer, in lower case; {@code -} for no referrer. */
+  private final @Nullable String refererHost;
+
   private RequestFilter(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
-      @Nullable String path, @Nullable String method, int hour, ZoneId zone) {
+      @Nullable String path, @Nullable String method, int hour, @Nullable String referer, @Nullable String refererHost, ZoneId zone) {
     this.status = status;
     this.statuses = status != null ? statuses(status) : null;
     this.ip = ip;
@@ -109,6 +131,10 @@ final class RequestFilter {
     this.methods = method != null ? methods(method) : null;
     this.hour = hour;
     this.zone = zone;
+    this.referer = referer;
+    this.refererPrefix = referer != null && referer.endsWith("*");
+    this.refererMatch = referer != null && this.refererPrefix ? referer.substring(0, referer.length() - 1) : referer;
+    this.refererHost = refererHost;
   }
 
   /**
@@ -182,6 +208,29 @@ final class RequestFilter {
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
       @Nullable String path, @Nullable String method, @Nullable String hour, ZoneId zone) {
+    return of(status, ip, agent, group, path, method, hour, null, null, zone);
+  }
+
+  /**
+   * @param status      Status codes or classes, comma-separated: {@code 404}, {@code 4xx,500}.
+   * @param ip          A client address, or a range in CIDR notation.
+   * @param agent       Text that the User Agent contains, ignoring case.
+   * @param group       The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
+   * @param path        The path of the target, as logged and without its query: {@code /index.html}; or,
+   *                    ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
+   * @param method      Methods, comma-separated, ignoring case: {@code POST}, {@code GET,HEAD}; {@code -}
+   *                    for a request line without a method.
+   * @param hour        The hour of the requests in the zone, from {@code 0} to {@code 23}, on any day.
+   * @param referer     The referrer, as logged: {@code https://example.org/a}; or, ending with {@code *},
+   *                    the start of the referrers: {@code https://example.org/*}; {@code -} for none.
+   * @param refererHost The host of the referrer, ignoring case: {@code www.google.com}; {@code -} for none.
+   * @param zone        The time zone of the hour: that of the hours counted.
+   * @return the filter; a blank parameter is no filter.
+   * @throws Invalid if a parameter is not valid.
+   */
+  static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
+      @Nullable String path, @Nullable String method, @Nullable String hour, @Nullable String referer, @Nullable String refererHost,
+      ZoneId zone) {
     String s = blank(status) ? null : status.trim().toLowerCase(Locale.ROOT).replace(" ", "");
     String i = blank(ip) ? null : ip.trim();
     if (i != null && i.length() > MAX_IP) throw new Invalid("ip");
@@ -194,8 +243,12 @@ final class RequestFilter {
     String m = blank(method) ? null : method.trim().toUpperCase(Locale.ROOT).replace(" ", "");
     if (m != null && m.length() > MAX_METHOD) throw new Invalid("method");
     int h = blank(hour) ? -1 : hour(hour.trim());
-    return s == null && i == null && a == null && g == null && p == null && m == null && h < 0 ? NONE
-        : new RequestFilter(s, i, a, g, p, m, h, zone);
+    String r = blank(referer) ? null : referer.trim();
+    if (r != null && r.length() > MAX_REFERER) throw new Invalid("referer");
+    String rh = blank(refererHost) ? null : refererHost.trim().toLowerCase(Locale.ROOT);
+    if (rh != null && rh.length() > MAX_REFERER_HOST) throw new Invalid("referer-host");
+    return s == null && i == null && a == null && g == null && p == null && m == null && h < 0 && r == null && rh == null ? NONE
+        : new RequestFilter(s, i, a, g, p, m, h, r, rh, zone);
   }
 
   /**
@@ -236,6 +289,12 @@ final class RequestFilter {
       String p = path(request.target);
       if (this.pathPrefix ? !p.startsWith(this.pathMatch) : !p.equals(this.pathMatch)) return false;
     }
+    // A line without a referrer (the NCSA format) matches no referrer filter
+    if (this.refererMatch != null
+        && (request.referer == null || (this.refererPrefix ? !request.referer.startsWith(this.refererMatch) : !request.referer.equals(this.refererMatch)))) {
+      return false;
+    }
+    if (this.refererHost != null && (request.referer == null || !this.refererHost.equals(refererHost(request.referer)))) return false;
     if (this.group != null) {
       return request.agent != null && this.groups.of(request.agent).label.equalsIgnoreCase(this.group);
     }
@@ -252,11 +311,49 @@ final class RequestFilter {
   }
 
   /**
+   * @param referer The referrer of a request, as logged.
+   * @return {@code -} for {@code -} (no referrer); the host of a URL with an authority
+   *   ({@code scheme://host/…}), in lower case, without user information or port: {@code www.google.com}
+   *   for {@code https://www.Google.com:443/search?q=x}, an IPv6 address with its brackets;
+   *   {@code null} for anything else, which has no host.
+   */
+  static @Nullable String refererHost(String referer) {
+    if (NO_REFERER.equals(referer)) return NO_REFERER;
+    int colon = referer.indexOf("://");
+    if (colon <= 0 || !isScheme(referer, colon)) return null;
+    int start = colon + 3;
+    int end = start;
+    while (end < referer.length() && "/?#".indexOf(referer.charAt(end)) < 0) end++;
+    String authority = referer.substring(start, end);
+    authority = authority.substring(authority.lastIndexOf('@') + 1);
+    String host;
+    if (authority.startsWith("[")) {
+      int bracket = authority.indexOf(']');
+      if (bracket < 0) return null;
+      host = authority.substring(0, bracket + 1);
+    } else {
+      int port = authority.indexOf(':');
+      host = port < 0 ? authority : authority.substring(0, port);
+    }
+    return host.isEmpty() ? null : host.toLowerCase(Locale.ROOT);
+  }
+
+  /** @return whether the text up to the end is a URI scheme: a letter, then letters, digits, {@code +}, {@code -} or {@code .}. */
+  private static boolean isScheme(String text, int end) {
+    for (int i = 0; i < end; i++) {
+      char c = text.charAt(i);
+      boolean letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+      if (!letter && (i == 0 || !((c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.'))) return false;
+    }
+    return true;
+  }
+
+  /**
    * @return whether no filter is given.
    */
   boolean isEmpty() {
     return this.statuses == null && this.address == null && this.agent == null && this.group == null && this.path == null
-        && this.methods == null && this.hour < 0;
+        && this.methods == null && this.hour < 0 && this.referer == null && this.refererHost == null;
   }
 
   @Nullable String status() {
@@ -281,6 +378,14 @@ final class RequestFilter {
 
   @Nullable String method() {
     return this.method;
+  }
+
+  @Nullable String referer() {
+    return this.referer;
+  }
+
+  @Nullable String refererHost() {
+    return this.refererHost;
   }
 
   /** @return the hour, from 0 to 23; -1 for any. */
@@ -392,6 +497,8 @@ final class RequestFilter {
     if (this.hour >= 0) parameters.add(new String[]{"hour", Integer.toString(this.hour)});
     if (this.agent != null) parameters.add(new String[]{"agent", this.agent});
     if (this.group != null) parameters.add(new String[]{"agent-group", this.group});
+    if (this.refererHost != null) parameters.add(new String[]{"referer-host", this.refererHost});
+    if (this.referer != null) parameters.add(new String[]{"referer", this.referer});
     return parameters;
   }
 

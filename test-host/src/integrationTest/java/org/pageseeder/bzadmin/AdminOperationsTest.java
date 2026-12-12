@@ -254,6 +254,15 @@ final class AdminOperationsTest {
     Document posts = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&method=post").body());
     assertEquals("1", xpath(posts, "//request-log/@matched"));
     assertEquals("POST", xpath(posts, "//filter/@method"));
+    // Referrers, only on the lines in the extended format
+    assertEquals("3", xpath(xml, "//referers/referer[.='-']/@count"));
+    assertEquals("3", xpath(xml, "//referer-hosts/referer-host[@host='-']/@count"));
+    assertEquals("0", xpath(xml, "//referer-hosts/@not-url"));
+    Document direct = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&referer-host=-").body());
+    assertEquals("3", xpath(direct, "//request-log/@matched"), "Not the line in the NCSA format, without a referrer");
+    assertEquals("-", xpath(direct, "//filter/@referer-host"));
+    assertEquals("0", xpath(parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&referer=https://*").body()), "//request-log/@matched"));
+    assertJson(host.get("/bzadmin/logs/requests.json?id=" + id).body(), "\"notUrl\":0");
     // Hours, in the zone of the server, as the hours counted
     int hour = OffsetDateTime.parse("2026-12-09T00:10:00Z").atZoneSameInstant(java.time.ZoneId.systemDefault()).getHour();
     long inThatHour = java.util.stream.Stream.of("00:10", "00:20", "01:05", "02:00")

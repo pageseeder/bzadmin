@@ -36,8 +36,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Analyses a log file listed by {@link ListLogFiles} as a request log, in the extended NCSA format
  * that Jetty writes by default or the NCSA format (see {@link RequestLine}): the counts of the
- * requests by status, address range, address, User Agent, group of User Agent and hour, and the most recent requests,
- * all of the requests that match the filters.
+ * requests by status, address range, address, User Agent, group of User Agent, path, directory, method,
+ * referrer, host of the referrer and hour, and the most recent requests, all of the requests that match the filters.
  *
  * <p>The work is bounded: the last {@value #MAX_TEXT_BYTES} bytes of a text file, or an archive from
  * its start up to {@value GetLogEntries#MAX_UNCOMPRESSED} uncompressed or
@@ -61,6 +61,11 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@code agent}: text in the User Agent, ignoring case</li>
  *   <li>{@code agent-group}: the group of the User Agent, ignoring case ({@code Chrome 120 on macOS},
  *     {@code Googlebot}, {@code curl}; see {@link AgentGroup})</li>
+ *   <li>{@code path}: the path of the target, without its query; ending with {@code *}, its start</li>
+ *   <li>{@code method}: methods, comma-separated ({@code POST}, {@code GET,HEAD}); {@code -} for none</li>
+ *   <li>{@code hour}: the hour of the requests in the zone of the server, from 0 to 23</li>
+ *   <li>{@code referer}: the referrer as logged; ending with {@code *}, its start; {@code -} for none</li>
+ *   <li>{@code referer-host}: the host of the referrer, ignoring case ({@code www.google.com}); {@code -} for none</li>
  *   <li>{@code rows}: the number of requests to return, {@value #DEFAULT_ROWS} by default, at most {@value #MAX_ROWS}</li>
  * </ul>
  *
@@ -74,6 +79,8 @@ import org.jspecify.annotations.Nullable;
  *   <addresses overflow="false" proxy="127.0.0.1"><address ip="203.0.113.7" count="1100"/><other count="150" values="31"/></addresses>
  *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
  *   <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/></agent-groups>
+ *   <referers overflow="false"><referer count="700">-</referer><referer count="550">https://www.google.com/</referer></referers>
+ *   <referer-hosts overflow="false" not-url="0"><referer-host count="700" host="-"/><referer-host count="550" host="www.google.com"/></referer-hosts>
  *   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
  *     <hour start="2026-12-09T00:00:00+11:00" count="41" count-2xx="38" count-3xx="1" count-4xx="2" count-5xx="0"/></hours>
  *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." user="-" time="..." method="GET" target="/missing.html"
@@ -123,6 +130,10 @@ public final class GetRequestLog implements Generator {
 
   static final int TOP_METHODS = 100;
 
+  static final int TOP_REFERERS = 100;
+
+  static final int TOP_REFERER_HOSTS = 100;
+
   private static final String STATUS = "status";
 
   private static final String AGENT = "agent";
@@ -143,7 +154,8 @@ public final class GetRequestLog implements Generator {
     RequestFilter filter;
     try {
       filter = RequestFilter.of(req.getParameter(STATUS), req.getParameter("ip"), req.getParameter(AGENT), req.getParameter("agent-group"),
-          req.getParameter("path"), req.getParameter("method"), req.getParameter("hour"), zone);
+          req.getParameter("path"), req.getParameter("method"), req.getParameter("hour"), req.getParameter("referer"),
+          req.getParameter("referer-host"), zone);
     } catch (RequestFilter.Invalid ex) {
       out.startObject("no-log");
       if (id != null) out.field("id", id);
@@ -227,6 +239,15 @@ public final class GetRequestLog implements Generator {
 
     out.startObject("methods");
     counts(stats.methods, TOP_METHODS, "method", "text", true, out);
+    out.endObject();
+
+    out.startObject("referers");
+    counts(stats.referers, TOP_REFERERS, "referer", "text", true, out);
+    out.endObject();
+
+    out.startObject("referer-hosts");
+    out.field("not-url", stats.notUrl());
+    counts(stats.refererHosts, TOP_REFERER_HOSTS, "referer-host", "host", false, out);
     out.endObject();
 
     hours(stats, zone, out);

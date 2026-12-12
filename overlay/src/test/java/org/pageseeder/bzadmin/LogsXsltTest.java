@@ -649,6 +649,8 @@ final class LogsXsltTest {
       + "<paths overflow='false'><path count='6'>/index.html</path><path count='3'>/wp-admin/install.php</path><path count='1'>/x…</path></paths>"
       + "<methods overflow='false'><method count='8'>GET</method><method count='1'>POST</method><method count='1'>-</method></methods>"
       + "<directories overflow='false' not-path='1'><directory count='7'>/</directory><directory count='3'>/wp-admin/</directory></directories>"
+      + "<referers overflow='false'><referer count='5'>-</referer><referer count='3'>https://www.google.com/search?q=a&amp;b</referer><referer count='1'>https://example.org/x…</referer><other count='1' values='1'/></referers>"
+      + "<referer-hosts overflow='false' not-url='1'><referer-host count='5' host='-'/><referer-host count='3' host='www.google.com'/><referer-host count='1' host='example.org'/></referer-hosts>"
       + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4' count-2xx='3' count-3xx='0' count-4xx='1' count-5xx='0'/><hour start='2026-12-09T01:00:00+11:00' count='0' count-2xx='0' count-3xx='0' count-4xx='0' count-5xx='0'/><hour start='2026-12-09T02:00:00+11:00' count='6' count-2xx='3' count-3xx='0' count-4xx='2' count-5xx='1'/></hours>"
       + "<rows requested='1000' kept='2' dropped='0'>"
       + "<row n='11' ip='203.0.113.7' user='-' time='2026-12-09T23:59:41Z' method='GET' target='/a?b=&lt;c&gt;' protocol='HTTP/1.1' status='404' bytes='312' referer='-' agent='Mozilla/5.0'/>"
@@ -772,6 +774,35 @@ final class LogsXsltTest {
   }
 
   @Test
+  void showsTheReferersOfARequestLog() throws Exception {
+    String html = requestLog();
+    // One Referrers panel, after the paths, hosts shown first, referrers as logged by the switch
+    assertEquals(1, html.split("<section class=\"panel request-referers\"", -1).length - 1, html);
+    assertTrue(html.indexOf("class=\"panel request-paths\"") < html.indexOf("class=\"panel request-referers\""), html);
+    assertTrue(html.contains("id=\"show-referer-hosts\" value=\"hosts\" checked>"), html);
+    assertTrue(html.indexOf("class=\"request-referer-hosts\"") < html.indexOf("class=\"request-referer-urls\""), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;referer-host=www.google.com\" title=\"Show only these requests\">www.google.com</a>"), html);
+    // The requests without a referrer are a filter too
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;referer-host=-\" title=\"Show only these requests\">- (none)</a>"), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;referer=https%3A%2F%2Fwww.google.com%2Fsearch%3Fq%3Da%26b\" title=\"Show only these requests\">https://www.google.com/search?q=a&amp;b</a>"), html);
+    // A referrer cut at its limit is matched by its start
+    assertTrue(html.contains("referer=https%3A%2F%2Fexample.org%2Fx%2A\" title=\"Show only these requests\">https://example.org/x…</a>"), html);
+    assertTrue(html.contains("1 requests with a referrer that is not a URL are not counted by host."), html);
+    // The form: two fields under More filters, which opens when one is set, and the filter in effect
+    assertTrue(html.contains("id=\"request-referer-host\" name=\"referer-host\" maxlength=\"256\""), html);
+    assertTrue(html.contains("id=\"request-referer\" name=\"referer\" maxlength=\"1024\""), html);
+    String set = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='referer-host'>www.google.com</parameter>",
+        content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter referer-host='www.google.com'/>")));
+    assertTrue(set.contains("<details class=\"request-log-more\" open>"), set);
+    assertTrue(set.contains("<span class=\"request-filter-name\">Referrer host</span> <code>www.google.com</code>"), set);
+    assertTrue(set.contains("Remove the referrer host filter"), set);
+    assertTrue(set.contains("&amp;method=POST&amp;referer-host=www.google.com\""), "The links keep the filter: " + set);
+    // NCSA only: no referrer, no panel
+    String none = requests("", content("logs-requests", "ok", REQUESTS.replaceFirst("<referers .*?</referers>", "<referers overflow='false'/>")));
+    assertFalse(none.contains("request-referers"), none);
+  }
+
+  @Test
   void showsTheMethodsOfARequestLog() throws Exception {
     String html = requestLog();
     // The Status panel shows the statuses first, the methods by the switch
@@ -858,7 +889,8 @@ final class LogsXsltTest {
     String html = requestLog();
     // Rows, most recent first
     assertTrue(html.indexOf("23:59:58") < html.indexOf("23:59:41"), html);
-    assertTrue(html.contains("<td class=\"request-value\"><b>GET</b> /a?b=&lt;c&gt;</td>"), html);
+    // The query in a lighter colour than the path
+    assertTrue(html.contains("<td class=\"request-value\"><b>GET</b> /a<span class=\"muted\">?b=&lt;c&gt;</span></td>"), html);
     assertTrue(html.contains("<td class=\"request-client\">203.0.113.7<span class=\"muted\"> (alice)</span></td>"), html);
     assertTrue(html.contains("<time datetime=\"2026-12-09T23:59:41Z\">2026-12-09 23:59:41</time>"), html);
     // Each status tag in the colour of its class in the chart
@@ -936,6 +968,10 @@ final class LogsXsltTest {
     assertTrue(method.contains("The method filter is not valid"), method);
     String path = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='path'/>"));
     assertTrue(path.contains("The path filter is not valid: it has more than 1024 characters."), path);
+    String referer = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='referer'/>"));
+    assertTrue(referer.contains("The referrer filter is not valid: it has more than 1024 characters."), referer);
+    String host = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='referer-host'/>"));
+    assertTrue(host.contains("The referrer host filter is not valid: it has more than 256 characters."), host);
     String busy = requests("", content("logs-requests", "service-unavailable", "<no-log id='0123456789abcdef' reason='busy'/>"));
     assertTrue(busy.contains("Too many log files are being read"), busy);
     String missing = requests("", content("logs-requests", "not-found", "<no-log id='0123456789abcdef'/>"));

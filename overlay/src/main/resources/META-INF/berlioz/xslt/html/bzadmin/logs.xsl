@@ -1008,7 +1008,7 @@
               <button type="submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
             </div>
             <!-- The filters usually set from a link of the counts: open when one of them is set -->
-            <xsl:variable name="more" select="$parameters[@name = ('method', 'path', 'agent-group', 'hour')][normalize-space() != '']"/>
+            <xsl:variable name="more" select="$parameters[@name = ('method', 'path', 'agent-group', 'hour', 'referer-host', 'referer')][normalize-space() != '']"/>
             <details class="request-log-more">
               <xsl:if test="$more"><xsl:attribute name="open">open</xsl:attribute></xsl:if>
               <summary>More filters<xsl:if test="$more"><span class="muted"> (<xsl:value-of select="count($more)"/> set)</span></xsl:if></summary>
@@ -1040,6 +1040,16 @@
                     </xsl:for-each>
                   </select>
                 </div>
+                <div>
+                  <label for="request-referer-host">Referrer host</label>
+                  <input type="text" id="request-referer-host" name="referer-host" maxlength="256" placeholder="www.google.com" autocomplete="off" spellcheck="false" aria-describedby="request-referer-host-hint" value="{$parameters[@name = 'referer-host'][1]}"/>
+                  <span id="request-referer-host-hint" class="visually-hidden">Without the port; a hyphen for requests without a referrer.</span>
+                </div>
+                <div>
+                  <label for="request-referer">Referrer</label>
+                  <input type="text" id="request-referer" name="referer" maxlength="1024" placeholder="https://example.org/*" autocomplete="off" spellcheck="false" aria-describedby="request-referer-hint" value="{$parameters[@name = 'referer'][1]}"/>
+                  <span id="request-referer-hint" class="visually-hidden">The whole referrer. End with an asterisk for every referrer that starts with it; a hyphen for requests without a referrer.</span>
+                </div>
               </div>
             </details>
           </div>
@@ -1069,6 +1079,8 @@
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'hour'">The hour filter is not valid: give an hour from <code>0</code> to <code>23</code>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'method'">The method filter is not valid: give methods separated by commas, such as <code>POST</code> or <code>GET,HEAD</code>, or <code>-</code> for requests without a method, at most <xsl:value-of select="16"/>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'path'">The path filter is not valid: it has more than <xsl:value-of select="1024"/> characters.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter' and @parameter = 'referer'">The referrer filter is not valid: it has more than <xsl:value-of select="1024"/> characters.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter' and @parameter = 'referer-host'">The referrer host filter is not valid: it has more than 256 characters.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'agent-group'">The User Agent group filter is not valid: it has more than 256 characters.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter'">The User Agent filter is not valid: it has more than 256 characters.</xsl:when>
       <xsl:otherwise>No such log file: it may have been deleted or renamed.</xsl:otherwise>
@@ -1079,7 +1091,7 @@
 <!--
   A link to the Requests view of the same file with the same filters, one of them replaced
 
-  @param name  The filter to replace: 'status', 'ip', 'agent', 'agent-group', 'path', 'method' or 'hour'
+  @param name  The filter to replace: 'status', 'ip', 'agent', 'agent-group', 'path', 'method', 'hour', 'referer-host' or 'referer'
   @param value Its value
 -->
 <xsl:function name="f:request-url" as="xs:string">
@@ -1088,7 +1100,7 @@
   <xsl:param name="value" as="xs:string"/>
   <xsl:variable name="parameters" as="xs:string*">
     <xsl:sequence select="concat('id=', $log/@id)"/>
-    <xsl:for-each select="('status', 'ip', 'path', 'agent', 'agent-group', 'method', 'hour')">
+    <xsl:for-each select="('status', 'ip', 'path', 'agent', 'agent-group', 'method', 'hour', 'referer-host', 'referer')">
       <xsl:variable name="filter" select="."/>
       <xsl:variable name="v" select="if ($filter = $name) then $value else string($log/filter/@*[name() = $filter])"/>
       <xsl:if test="$v != ''"><xsl:sequence select="concat($filter, '=', encode-for-uri($v))"/></xsl:if>
@@ -1142,6 +1154,7 @@
           <xsl:apply-templates select="addresses" mode="bzadmin-request-clients"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
           <xsl:apply-templates select="agents[* or @overflow = 'true']" mode="bzadmin-request-counts"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
           <xsl:apply-templates select="paths[* or @overflow = 'true']" mode="bzadmin-request-paths"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+          <xsl:apply-templates select="referers[* or @overflow = 'true']" mode="bzadmin-request-referers"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
         </div>
         <xsl:apply-templates select="rows" mode="bzadmin-request-rows"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
       </xsl:otherwise>
@@ -1184,7 +1197,8 @@
 <xsl:function name="f:request-filter-label" as="xs:string">
   <xsl:param name="name" as="xs:string"/>
   <xsl:sequence select="if ($name = 'ip') then 'Client' else if ($name = 'agent') then 'User Agent' else if ($name = 'agent-group') then 'User Agent group'
-      else if ($name = 'path') then 'Path' else if ($name = 'method') then 'Method' else if ($name = 'hour') then 'Hour' else if ($name = 'status') then 'Status' else $name"/>
+      else if ($name = 'path') then 'Path' else if ($name = 'method') then 'Method' else if ($name = 'hour') then 'Hour' else if ($name = 'referer-host') then 'Referrer host'
+      else if ($name = 'referer') then 'Referrer' else if ($name = 'status') then 'Status' else $name"/>
 </xsl:function>
 
 <!-- The requests that match, the lines not recognized, the period and what was read -->
@@ -1455,30 +1469,62 @@
 </xsl:template>
 
 <!--
-  The table of the requests by address range, address, User Agent, group of User Agent, path, directory or method, with its notes.
+  The referrers, by host or as logged, in one panel: a switch shows one table or the other, without
+  script (radio buttons and :has in the CSS); hosts first. Only the lines in the extended format have one.
+-->
+<xsl:template match="referers" mode="bzadmin-request-referers">
+  <xsl:param name="log" as="element(request-log)"/>
+  <xsl:variable name="hosts" select="../referer-hosts"/>
+  <section class="panel request-referers" aria-labelledby="request-referers-title">
+    <div class="request-clients-header">
+      <h3 id="request-referers-title">Referrers</h3>
+      <xsl:if test="$hosts">
+        <fieldset class="request-clients-switch">
+          <legend class="visually-hidden">Show the referrers by</legend>
+          <label><input type="radio" name="request-referers" id="show-referer-hosts" value="hosts" checked="checked"/> Hosts</label>
+          <label><input type="radio" name="request-referers" id="show-referer-urls" value="urls"/> URLs</label>
+        </fieldset>
+      </xsl:if>
+    </div>
+    <xsl:if test="$hosts">
+      <div class="request-referer-hosts">
+        <p class="muted">The host of the page that linked to the request, including this site's own pages.</p>
+        <xsl:apply-templates select="$hosts" mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+      </div>
+    </xsl:if>
+    <div class="request-referer-urls">
+      <p class="muted">Referrers as logged, with their query.</p>
+      <xsl:apply-templates select="." mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+    </div>
+  </section>
+</xsl:template>
+
+<!--
+  The table of the requests by address range, address, User Agent, group of User Agent, path, directory, method,
+  referrer or host of the referrer, with its notes.
   The first 10 values are shown, the others returned by the generator (up to 100, 50 ranges) only when
   the checkbox under the table is checked, without script (:has in the CSS); the Other row of each
   state counts what it does not show, so that the shares add up.
 -->
-<xsl:template match="ranges|addresses|agents|agent-groups|paths|directories|methods" mode="bzadmin-request-count-table">
+<xsl:template match="ranges|addresses|agents|agent-groups|paths|directories|methods|referers|referer-hosts" mode="bzadmin-request-count-table">
   <xsl:param name="log" as="element(request-log)"/>
   <xsl:variable name="kind" select="local-name()"/>
-  <xsl:variable name="values" select="range|address|agent|agent-group|path|directory|method"/>
+  <xsl:variable name="values" select="range|address|agent|agent-group|path|directory|method|referer|referer-host"/>
   <xsl:variable name="shown" select="10" as="xs:integer"/>
   <xsl:variable name="more" select="$values[position() gt $shown]"/>
-  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else if ($kind = 'agent-groups') then 'User Agent groups' else if ($kind = 'paths') then 'Paths' else if ($kind = 'directories') then 'Directories' else if ($kind = 'methods') then 'Methods' else 'User Agents'"/>
-  <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else if ($kind = 'agent-groups') then 'Group' else if ($kind = 'paths') then 'Path' else if ($kind = 'directories') then 'Directory' else if ($kind = 'methods') then 'Method' else 'User Agent'"/>
+  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else if ($kind = 'agent-groups') then 'User Agent groups' else if ($kind = 'paths') then 'Paths' else if ($kind = 'directories') then 'Directories' else if ($kind = 'methods') then 'Methods' else if ($kind = 'referers') then 'Referrers' else if ($kind = 'referer-hosts') then 'Referrer hosts' else 'User Agents'"/>
+  <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else if ($kind = 'agent-groups') then 'Group' else if ($kind = 'paths') then 'Path' else if ($kind = 'directories') then 'Directory' else if ($kind = 'methods') then 'Method' else if ($kind = 'referers') then 'Referrer' else if ($kind = 'referer-hosts') then 'Host' else 'User Agent'"/>
     <div class="request-count-list">
     <div class="table-scroll" tabindex="0" role="group" aria-label="{$title}"><sortable-table>
     <table class="basic-table request-counts-table" aria-label="{concat('Requests by ', lower-case($column))}">
       <thead><tr><th><xsl:value-of select="$column"/></th><th class="number">Requests</th><th class="number">Share</th></tr></thead>
       <tbody>
         <xsl:for-each select="$values">
-          <xsl:variable name="value" select="string((@cidr, @ip, @name, text())[1])"/>
+          <xsl:variable name="value" select="string((@cidr, @ip, @name, @host, text())[1])"/>
           <!-- A User Agent cut at its limit is matched by its start, within the limit of the filter; a path
                cut at its limit by its start and '*', and a directory by the paths in it -->
           <xsl:variable name="filter" select="if ($kind = 'agents') then substring(replace($value, '…$', ''), 1, 256)
-              else if ($kind = 'directories' or ($kind = 'paths' and ends-with($value, '…'))) then concat(replace($value, '…$', ''), '*')
+              else if ($kind = 'directories' or ($kind = ('paths', 'referers') and ends-with($value, '…'))) then concat(replace($value, '…$', ''), '*')
               else $value"/>
           <tr>
             <xsl:if test="position() gt $shown"><xsl:attribute name="class">request-more</xsl:attribute></xsl:if>
@@ -1486,6 +1532,8 @@
               <xsl:choose>
                 <!-- '-' too: the request lines without a method -->
                 <xsl:when test="$kind = 'methods'"><a href="{f:request-url($log, 'method', $value)}" title="Show only these requests"><xsl:value-of select="if ($value = '-') then '- (none)' else $value"/></a></xsl:when>
+                <!-- '-' too: the requests without a referrer -->
+                <xsl:when test="$kind = ('referers', 'referer-hosts')"><a href="{f:request-url($log, if ($kind = 'referers') then 'referer' else 'referer-host', $filter)}" title="Show only these requests"><xsl:value-of select="if ($value = '-') then '- (none)' else $value"/></a></xsl:when>
                 <xsl:when test="$kind = ('paths', 'directories')">
                   <!-- No filter selects the paths at the root only -->
                   <xsl:choose>
@@ -1540,6 +1588,9 @@
     </div>
     <xsl:if test="number(@not-path) gt 0">
       <p class="muted"><xsl:value-of select="f:count(@not-path)"/> requests for targets that are not paths, such as <code>*</code> or a full URL, are not in a directory.</p>
+    </xsl:if>
+    <xsl:if test="number(@not-url) gt 0">
+      <p class="muted"><xsl:value-of select="f:count(@not-url)"/> requests with a referrer that is not a URL are not counted by host.</p>
     </xsl:if>
     <xsl:if test="number(@not-ip) gt 0">
       <p class="muted"><xsl:value-of select="f:count(@not-ip)"/> requests from clients logged by name, not address, are not in a range.</p>

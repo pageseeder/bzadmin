@@ -45,6 +45,9 @@ final class RequestStats {
   /** The most characters kept of a path or a directory counted. */
   static final int PATH_LENGTH = 512;
 
+  /** The most characters kept of a referrer counted. */
+  static final int REFERER_COUNT_LENGTH = 512;
+
   private final RequestFilter filter;
 
   private final int maxRows;
@@ -90,6 +93,15 @@ final class RequestStats {
 
   /** The requests by method, as logged; {@code -} for a request line without a method. */
   final Counts methods = new Counts();
+
+  /** The requests by referrer, as logged; {@code -} for none. Only the lines in the extended format. */
+  final Counts referers = new Counts();
+
+  /** The requests by host of their referrer, such as {@code www.google.com}; {@code -} for none. */
+  final Counts refererHosts = new Counts();
+
+  /** The requests whose referrer is not a URL with a host, which are not counted by host. */
+  private long notUrl = 0;
 
   /** The time zone of the hours: that of the server, in which the log files are rotated and named. */
   private final ZoneId zone;
@@ -163,6 +175,7 @@ final class RequestStats {
     this.statuses[request.status]++;
     countAddress(request.address);
     if (request.agent != null) countAgent(request.agent);
+    if (request.referer != null) countReferer(request.referer);
     countPath(RequestFilter.path(request.target));
     this.methods.add(request.method != null ? cut(request.method, FIELD_LENGTH) : RequestFilter.NO_METHOD);
     if (request.time != null) countTime(request.time, request.status);
@@ -193,6 +206,13 @@ final class RequestStats {
     if (path.isEmpty() || path.charAt(0) != '/') return null;
     int slash = path.indexOf('/', 1);
     return slash < 0 ? "/" : path.substring(0, slash + 1);
+  }
+
+  private void countReferer(String referer) {
+    this.referers.add(cut(referer, REFERER_COUNT_LENGTH));
+    String host = RequestFilter.refererHost(referer);
+    if (host != null) this.refererHosts.add(cut(host, FIELD_LENGTH));
+    else this.notUrl++;
   }
 
   private void countAgent(String agent) {
@@ -271,6 +291,10 @@ final class RequestStats {
 
   long notPath() {
     return this.notPath;
+  }
+
+  long notUrl() {
+    return this.notUrl;
   }
 
   @Nullable OffsetDateTime first() {
