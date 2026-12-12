@@ -11,7 +11,6 @@ const { version: appVersion } = require('./package.json');
 const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
-const WebpackBar = require('webpackbar');
 
 const setPath = (folderName) => path.join(__dirname, folderName);
 
@@ -104,8 +103,10 @@ module.exports = function (env, argv) {
       ]
     },
 
+    // Built-in progress bar, only in interactive terminals
+    infrastructureLogging: { progress: 'auto' },
+
     plugins: [
-      new WebpackBar(),
       new MiniCssExtractPlugin({ filename: `css/[name]-${appVersion}.min.css` }),
       // Bundle analysis, only with `npm run analyze`
       env.analyze &&
