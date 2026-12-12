@@ -797,6 +797,10 @@ final class LogsXsltTest {
     assertTrue(set.contains("<span class=\"request-filter-name\">Referrer host</span> <code>www.google.com</code>"), set);
     assertTrue(set.contains("Remove the referrer host filter"), set);
     assertTrue(set.contains("&amp;method=POST&amp;referer-host=www.google.com\""), "The links keep the filter: " + set);
+    // A host cut at its limit is shown, but no filter matches it
+    String cut = requests("", content("logs-requests", "ok", REQUESTS.replace("host='example.org'", "host='example.org…'")));
+    assertTrue(cut.contains("<td class=\"request-value\">example.org…</td>"), cut);
+    assertFalse(cut.contains("referer-host=example.org"), cut);
     // NCSA only: no referrer, no panel
     String none = requests("", content("logs-requests", "ok", REQUESTS.replaceFirst("<referers .*?</referers>", "<referers overflow='false'/>")));
     assertFalse(none.contains("request-referers"), none);
@@ -813,6 +817,10 @@ final class LogsXsltTest {
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;method=-\" title=\"Show only these requests\">- (none)</a>"), html);
     String none = requests("", content("logs-requests", "ok", REQUESTS.replaceFirst("<methods .*?</methods>", "")));
     assertFalse(none.contains("show-status-methods"), "No methods, no switch: " + none);
+    // A method cut at its limit is shown, but no filter matches it
+    String cut = requests("", content("logs-requests", "ok", REQUESTS.replace("<method count='1'>POST</method>", "<method count='1'>POSTX…</method>")));
+    assertTrue(cut.contains("<td class=\"request-value\">POSTX…</td>"), cut);
+    assertFalse(cut.contains("method=POSTX"), cut);
   }
 
   @Test

@@ -1530,6 +1530,8 @@
             <xsl:if test="position() gt $shown"><xsl:attribute name="class">request-more</xsl:attribute></xsl:if>
             <td class="request-value">
               <xsl:choose>
+                <!-- A method or host of the referrer cut at its limit: no filter matches it by its start -->
+                <xsl:when test="$kind = ('methods', 'referer-hosts') and ends-with($value, '…')"><xsl:value-of select="$value"/></xsl:when>
                 <!-- '-' too: the request lines without a method -->
                 <xsl:when test="$kind = 'methods'"><a href="{f:request-url($log, 'method', $value)}" title="Show only these requests"><xsl:value-of select="if ($value = '-') then '- (none)' else $value"/></a></xsl:when>
                 <!-- '-' too: the requests without a referrer -->
