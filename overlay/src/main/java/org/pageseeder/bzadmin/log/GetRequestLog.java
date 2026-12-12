@@ -136,6 +136,10 @@ public final class GetRequestLog implements Generator {
 
   private static final String STATUS = "status";
 
+  private static final String METHOD = "method";
+
+  private static final String REFERER = "referer";
+
   private static final String AGENT = "agent";
 
   private static final String COUNT = "count";
@@ -154,7 +158,7 @@ public final class GetRequestLog implements Generator {
     RequestFilter filter;
     try {
       filter = RequestFilter.of(req.getParameter(STATUS), req.getParameter("ip"), req.getParameter(AGENT), req.getParameter("agent-group"),
-          req.getParameter("path"), req.getParameter("method"), req.getParameter("hour"), req.getParameter("referer"),
+          req.getParameter("path"), req.getParameter(METHOD), req.getParameter("hour"), req.getParameter(REFERER),
           req.getParameter("referer-host"), zone);
     } catch (RequestFilter.Invalid ex) {
       out.startObject("no-log");
@@ -238,11 +242,11 @@ public final class GetRequestLog implements Generator {
     out.endObject();
 
     out.startObject("methods");
-    counts(stats.methods, TOP_METHODS, "method", "text", true, out);
+    counts(stats.methods, TOP_METHODS, METHOD, "text", true, out);
     out.endObject();
 
     out.startObject("referers");
-    counts(stats.referers, TOP_REFERERS, "referer", "text", true, out);
+    counts(stats.referers, TOP_REFERERS, REFERER, "text", true, out);
     out.endObject();
 
     out.startObject("referer-hosts");
@@ -390,12 +394,12 @@ public final class GetRequestLog implements Generator {
     out.field("ip", row.address);
     out.field("user", row.user);
     if (row.time != null) out.field("time", time(row.time, zone));
-    if (row.method != null) out.field("method", row.method);
+    if (row.method != null) out.field(METHOD, row.method);
     out.field("target", row.target);
     if (row.protocol != null) out.field("protocol", row.protocol);
     out.field(STATUS, row.status);
     if (row.bytes >= 0) out.field("bytes", row.bytes);
-    if (row.referer != null) out.field("referer", row.referer);
+    if (row.referer != null) out.field(REFERER, row.referer);
     if (row.agent != null) out.field(AGENT, row.agent);
     if (!row.cut.isEmpty()) out.field("cut", String.join(" ", row.cut));
     out.endObject();
