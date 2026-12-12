@@ -1031,6 +1031,16 @@
                   <label for="request-agent-group">User Agent group</label>
                   <input type="text" id="request-agent-group" name="agent-group" maxlength="256" placeholder="Chrome 120 on macOS" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent-group'][1]}"/>
                 </div>
+                <div class="request-log-more-row">
+                  <label for="request-referer-host">Referrer host</label>
+                  <input type="text" id="request-referer-host" name="referer-host" maxlength="256" placeholder="www.google.com" autocomplete="off" spellcheck="false" aria-describedby="request-referer-host-hint" value="{$parameters[@name = 'referer-host'][1]}"/>
+                  <span id="request-referer-host-hint" class="visually-hidden">Without the port; a hyphen for requests without a referrer.</span>
+                </div>
+                <div>
+                  <label for="request-referer">Referrer</label>
+                  <input type="text" id="request-referer" name="referer" maxlength="1024" placeholder="https://example.org/*" autocomplete="off" spellcheck="false" aria-describedby="request-referer-hint" value="{$parameters[@name = 'referer'][1]}"/>
+                  <span id="request-referer-hint" class="visually-hidden">The whole referrer. End with an asterisk for every referrer that starts with it; a hyphen for requests without a referrer.</span>
+                </div>
                 <div>
                   <label for="request-hour">Hour</label>
                   <xsl:variable name="hour" select="normalize-space($parameters[@name = 'hour'][1])"/>
@@ -1043,16 +1053,6 @@
                       </option>
                     </xsl:for-each>
                   </select>
-                </div>
-                <div>
-                  <label for="request-referer-host">Referrer host</label>
-                  <input type="text" id="request-referer-host" name="referer-host" maxlength="256" placeholder="www.google.com" autocomplete="off" spellcheck="false" aria-describedby="request-referer-host-hint" value="{$parameters[@name = 'referer-host'][1]}"/>
-                  <span id="request-referer-host-hint" class="visually-hidden">Without the port; a hyphen for requests without a referrer.</span>
-                </div>
-                <div>
-                  <label for="request-referer">Referrer</label>
-                  <input type="text" id="request-referer" name="referer" maxlength="1024" placeholder="https://example.org/*" autocomplete="off" spellcheck="false" aria-describedby="request-referer-hint" value="{$parameters[@name = 'referer'][1]}"/>
-                  <span id="request-referer-hint" class="visually-hidden">The whole referrer. End with an asterisk for every referrer that starts with it; a hyphen for requests without a referrer.</span>
                 </div>
               </div>
             </details>

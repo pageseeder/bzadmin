@@ -265,6 +265,12 @@
     @media (max-width: 48rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    /* The referrer filters start the second row, so that the hour falls under the User Agent group */
+    @media (width > 48rem) {
+      .request-log-more-row {
+        grid-column-start: 1;
+      }
+    }
     /* Each field as wide as its column */
     :is(input, select) {
       width: 100%;
