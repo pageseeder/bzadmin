@@ -256,6 +256,16 @@
   }
 }
 
+/* The system properties: names are shorter than values */
+.system-properties {
+  th[scope='row'] {
+    width: 25%;
+  }
+  td {
+    width: 75%;
+  }
+}
+
 /* The stack of a thread */
 .thread-dialog {
   width: min(64rem, 100% - 2rem);
