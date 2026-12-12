@@ -1102,13 +1102,7 @@
   <xsl:apply-templates select="." mode="bzadmin-request-metrics"/>
   <xsl:apply-templates select="." mode="bzadmin-request-coverage"/>
   <xsl:if test="number(@recognized) gt 0">
-    <xsl:if test="filter/@*">
-      <p class="request-filters">Filtered by <xsl:for-each select="filter/@*">
-          <xsl:if test="position() gt 1">, </xsl:if>
-          <xsl:value-of select="if (name() = 'ip') then 'client' else if (name() = 'agent') then 'User Agent' else if (name() = 'agent-group') then 'User Agent group' else if (name() = 'path') then 'path' else 'status'"/><xsl:text> </xsl:text><code><xsl:value-of select="."/></code>
-        </xsl:for-each>. <a href="{f:to-path('/bzadmin/logs/requests')}?id={@id}{if (rows/@requested != '1000') then concat('&amp;rows=', rows/@requested) else ''}">Show every request</a>
-      </p>
-    </xsl:if>
+    <xsl:apply-templates select="filter[@*]" mode="bzadmin-request-filters"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
     <xsl:choose>
       <xsl:when test="@matched = '0'">
         <p class="info callout">No request matches the filters.</p>
@@ -1126,6 +1120,38 @@
     </xsl:choose>
   </xsl:if>
 </xsl:template>
+
+<!--
+  The filters in effect, each with a link that removes it (the same view with the others), and with
+  more than one, a link that removes them all
+-->
+<xsl:template match="filter" mode="bzadmin-request-filters">
+  <xsl:param name="log" as="element(request-log)"/>
+  <div class="request-filters">
+    <span id="request-filters-label" class="request-filters-label">Filtered by</span>
+    <!-- role="list": Safari drops the semantics of a list without markers -->
+    <ul class="request-filter-list" role="list" aria-labelledby="request-filters-label">
+      <xsl:for-each select="@*">
+        <xsl:variable name="label" select="f:request-filter-label(name())"/>
+        <li class="request-filter">
+          <span class="request-filter-name"><xsl:value-of select="$label"/></span><xsl:text> </xsl:text>
+          <code><xsl:value-of select="."/></code>
+          <a class="request-filter-remove" href="{f:request-url($log, name(), '')}" title="Remove this filter"><svg-icon name="close"/><span class="visually-hidden">Remove the <xsl:value-of select="if (starts-with($label, 'User Agent')) then $label else lower-case($label)"/> filter</span></a>
+        </li>
+      </xsl:for-each>
+    </ul>
+    <xsl:if test="count(@*) gt 1">
+      <a class="request-filters-clear" href="{f:to-path('/bzadmin/logs/requests')}?id={$log/@id}{if ($log/rows/@requested != '1000') then concat('&amp;rows=', $log/rows/@requested) else ''}">Show every request</a>
+    </xsl:if>
+  </div>
+</xsl:template>
+
+<!-- The name of a filter as the page shows it: 'ip' as 'Client' -->
+<xsl:function name="f:request-filter-label" as="xs:string">
+  <xsl:param name="name" as="xs:string"/>
+  <xsl:sequence select="if ($name = 'ip') then 'Client' else if ($name = 'agent') then 'User Agent' else if ($name = 'agent-group') then 'User Agent group'
+      else if ($name = 'path') then 'Path' else if ($name = 'status') then 'Status' else $name"/>
+</xsl:function>
 
 <!-- The requests that match, the lines not recognized, the period and what was read -->
 <xsl:template match="request-log" mode="bzadmin-request-metrics">

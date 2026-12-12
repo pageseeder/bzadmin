@@ -820,17 +820,28 @@ final class LogsXsltTest {
     String html = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='status'>4xx</parameter><parameter name='agent'>bot</parameter>"
         + "<parameter name='rows'>5000</parameter>", content("logs-requests", "ok", filtered));
     assertTrue(html.contains("href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=4xx&amp;ip=203.0.113.0%2F24&amp;agent=bot&amp;rows=5000\""), html);
-    assertTrue(html.contains("Filtered by status <code>4xx</code>, User Agent <code>bot</code>."), html);
+    // Each filter in effect with a link that removes it and keeps the others and the number of rows
+    assertTrue(html.contains("<span id=\"request-filters-label\" class=\"request-filters-label\">Filtered by</span>"), html);
+    assertTrue(html.contains("aria-labelledby=\"request-filters-label\""), html);
+    assertTrue(html.contains("<li class=\"request-filter\"><span class=\"request-filter-name\">Status</span> <code>4xx</code>"
+        + "<a class=\"request-filter-remove\" href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;agent=bot&amp;rows=5000\" title=\"Remove this filter\">"
+        + "<svg-icon name=\"close\"></svg-icon><span class=\"visually-hidden\">Remove the status filter</span></a></li>"), html);
+    assertTrue(html.contains("<span class=\"request-filter-name\">User Agent</span> <code>bot</code>"
+        + "<a class=\"request-filter-remove\" href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=4xx&amp;rows=5000\""), html);
+    assertTrue(html.indexOf(">Status</span>") < html.indexOf(">User Agent</span>"), "In the order of the generator: " + html);
     String grouped = requests("", content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter agent-group='Googlebot'/>")));
-    assertTrue(grouped.contains("Filtered by User Agent group <code>Googlebot</code>."), grouped);
+    assertTrue(grouped.contains("<span class=\"request-filter-name\">User Agent group</span> <code>Googlebot</code>"), grouped);
+    assertTrue(grouped.contains("<span class=\"visually-hidden\">Remove the User Agent group filter</span>"), "A proper name keeps its case: " + grouped);
+    assertTrue(grouped.contains("href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef\" title=\"Remove this filter\""), "Removing the only filter: " + grouped);
+    assertFalse(grouped.contains("Show every request"), "One filter, one way to remove it: " + grouped);
     assertTrue(grouped.contains("&amp;agent-group=Googlebot\""), grouped);
     String byPath = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='path'>/wp-admin/*</parameter>",
         content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter path='/wp-admin/*'/>")));
-    assertTrue(byPath.contains("Filtered by path <code>/wp-admin/*</code>."), byPath);
+    assertTrue(byPath.contains("<span class=\"request-filter-name\">Path</span> <code>/wp-admin/*</code>"), byPath);
     assertTrue(byPath.contains("id=\"request-path\" name=\"path\" maxlength=\"1024\""), byPath);
     assertTrue(byPath.contains("value=\"/wp-admin/*\""), "The form keeps the path: " + byPath);
     assertTrue(byPath.contains("&amp;ip=203.0.113.0%2F24&amp;path=%2Fwp-admin%2F%2A\""), "The links keep the path: " + byPath);
-    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;rows=5000\">Show every request</a>"), html);
+    assertTrue(html.contains("<a class=\"request-filters-clear\" href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;rows=5000\">Show every request</a>"), html);
     assertTrue(html.contains("<dd class=\"key-metric-detail\">Match, of 10 read</dd>"), html);
     assertTrue(html.contains("value=\"4xx\""), "The form keeps the filters: " + html);
     assertTrue(html.contains("<input type=\"hidden\" name=\"rows\" value=\"5000\">"), "The form keeps the number of requests: " + html);

@@ -270,10 +270,61 @@
       flex: 0 0 auto;
     }
   }
+  /* The filters in effect, each a chip with its remove link */
   .request-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-block-end: var(--space-5);
+  }
+  .request-filters-label {
     color: var(--text-muted);
+  }
+  /* A flex box rather than display: contents, which may drop the semantics of the list */
+  .request-filter-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .request-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: var(--space-3) var(--space-1);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
     code {
+      overflow-wrap: anywhere;
       color: var(--text);
+    }
+  }
+  .request-filter-name {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  .request-filter-remove {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    &:hover {
+      background: var(--border);
+      color: var(--text);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--action-fill);
+      outline-offset: -2px;
     }
   }
   .request-unrecognized {
