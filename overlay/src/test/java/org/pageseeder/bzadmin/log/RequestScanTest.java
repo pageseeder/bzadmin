@@ -147,6 +147,21 @@ final class RequestScanTest {
     assertEquals("/wp-admin/b.php?x", stats.rows().get(1).target, "The rows keep the query");
   }
 
+  @Test
+  void countsTheMethods() throws Exception {
+    String text = line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /a HTTP/1.1", 200, "-") + "\n"
+        + line("192.0.2.1", "09/Dec/2026:00:11:00 +0000", "GET /b HTTP/1.1", 200, "-") + "\n"
+        + line("192.0.2.1", "09/Dec/2026:00:12:00 +0000", "post /c HTTP/1.1", 200, "-") + "\n"
+        + line("192.0.2.1", "09/Dec/2026:00:13:00 +0000", "\\x16\\x03", 400, "-") + "\n";
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    text(write(text), stats, Long.MAX_VALUE);
+    assertEquals(List.of(Map.entry("GET", 2L), Map.entry("-", 1L), Map.entry("post", 1L)), stats.methods.top(10),
+        "As logged; '-' without a method");
+    RequestStats posts = new RequestStats(RequestFilter.of(null, null, null, null, null, "POST"), 1000, 1_000_000);
+    text(write(text), posts, Long.MAX_VALUE);
+    assertEquals(1, posts.matched());
+  }
+
   @ParameterizedTest
   @CsvSource(value = {"/a/b/c, /a/", "/a/, /a/", "/a, /", "/, /", "//x, //", "'', ", "*, ", "http://example.org/, "})
   void groupsAPathByItsFirstSegment(String path, String directory) {

@@ -88,6 +88,9 @@ final class RequestStats {
   /** The requests whose target is not a path, which are not in a directory. */
   private long notPath = 0;
 
+  /** The requests by method, as logged; {@code -} for a request line without a method. */
+  final Counts methods = new Counts();
+
   /** The time zone of the hours: that of the server, in which the log files are rotated and named. */
   private final ZoneId zone;
 
@@ -161,6 +164,7 @@ final class RequestStats {
     countAddress(request.address);
     if (request.agent != null) countAgent(request.agent);
     countPath(RequestFilter.path(request.target));
+    this.methods.add(request.method != null ? cut(request.method, FIELD_LENGTH) : RequestFilter.NO_METHOD);
     if (request.time != null) countTime(request.time, request.status);
     keep(new Row(n, request));
   }

@@ -165,6 +165,44 @@ final class RequestFilterTest {
   }
 
   @Test
+  void filtersByMethodIgnoringCase() {
+    RequestFilter filter = RequestFilter.of(null, null, null, null, null, " post, Head ");
+    assertEquals("POST,HEAD", filter.method());
+    assertEquals(List.of("method"), filter.parameters().stream().map(p -> p[0]).collect(Collectors.toList()));
+    assertTrue(filter.matches(method("POST")));
+    assertTrue(filter.matches(method("HEAD")));
+    assertTrue(filter.matches(method("post")), "Methods are compared ignoring case");
+    assertFalse(filter.matches(method("GET")));
+    assertFalse(filter.matches(invalidRequest()), "No method");
+  }
+
+  @Test
+  void filtersTheRequestLinesWithoutAMethod() {
+    RequestFilter none = RequestFilter.of(null, null, null, null, null, "-");
+    assertTrue(none.matches(invalidRequest()));
+    assertFalse(none.matches(method("GET")));
+    RequestFilter both = RequestFilter.of(null, null, null, null, null, "GET,-");
+    assertTrue(both.matches(invalidRequest()));
+    assertTrue(both.matches(method("GET")));
+    RequestFilter combined = RequestFilter.of(null, null, null, null, "/wp-login.php", "POST");
+    assertTrue(combined.matches(RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"POST /wp-login.php HTTP/1.1\" 200 1")));
+    assertFalse(combined.matches(RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"GET /wp-login.php HTTP/1.1\" 200 1")));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"GET,", ",GET", "GET;POST", "G3T", "M-SEARCH", "--", "GET,,POST", "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q"})
+  void refusesAnInvalidMethodFilter(String value) {
+    assertEquals("method", assertThrows(RequestFilter.Invalid.class, () -> RequestFilter.of(null, null, null, null, null, value)).parameter(), value);
+  }
+
+  @Test
+  void refusesALongMethodFilter() {
+    assertEquals("method", assertThrows(RequestFilter.Invalid.class,
+        () -> RequestFilter.of(null, null, null, null, null, "X".repeat(RequestFilter.MAX_METHOD + 1))).parameter());
+    assertNotNull(RequestFilter.of(null, null, null, null, null, "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P"));
+  }
+
+  @Test
   void ignoresBlankParameters() {
     assertSame(RequestFilter.NONE, RequestFilter.of("", " ", null));
     assertTrue(RequestFilter.NONE.isEmpty());
@@ -186,6 +224,20 @@ final class RequestFilterTest {
   void refusesALongUserAgentFilter() {
     assertEquals("agent", assertThrows(RequestFilter.Invalid.class, () -> RequestFilter.of(null, null, "x".repeat(257))).parameter());
     assertNotNull(RequestFilter.of(null, null, "x".repeat(256)));
+  }
+
+  private static RequestLine method(String method) {
+    RequestLine line = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"" + method + " / HTTP/1.1\" 200 1");
+    assertNotNull(line);
+    assertEquals(method, line.method);
+    return line;
+  }
+
+  private static RequestLine invalidRequest() {
+    RequestLine line = RequestLine.parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"\\x16\\x03\" 400 1");
+    assertNotNull(line);
+    assertNull(line.method);
+    return line;
   }
 
   private static RequestLine request(String target) {

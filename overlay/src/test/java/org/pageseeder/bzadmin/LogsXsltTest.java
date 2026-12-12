@@ -647,6 +647,7 @@ final class LogsXsltTest {
       + "<agents overflow='true'><agent count='5'>Mozilla/5.0 &amp; co</agent><agent count='2'>-</agent><other count='3'/></agents>"
       + "<agent-groups overflow='false'><agent-group count='4' kind='browser' name='Chrome 120 on macOS'/><agent-group count='3' kind='bot' name='Googlebot'/><agent-group count='2' kind='none' name='-'/><other count='1' values='1'/></agent-groups>"
       + "<paths overflow='false'><path count='6'>/index.html</path><path count='3'>/wp-admin/install.php</path><path count='1'>/x…</path></paths>"
+      + "<methods overflow='false'><method count='8'>GET</method><method count='1'>POST</method><method count='1'>-</method></methods>"
       + "<directories overflow='false' not-path='1'><directory count='7'>/</directory><directory count='3'>/wp-admin/</directory></directories>"
       + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4' count-2xx='3' count-3xx='0' count-4xx='1' count-5xx='0'/><hour start='2026-12-09T01:00:00+11:00' count='0' count-2xx='0' count-3xx='0' count-4xx='0' count-5xx='0'/><hour start='2026-12-09T02:00:00+11:00' count='6' count-2xx='3' count-3xx='0' count-4xx='2' count-5xx='1'/></hours>"
       + "<rows requested='1000' kept='2' dropped='0'>"
@@ -771,6 +772,35 @@ final class LogsXsltTest {
   }
 
   @Test
+  void showsTheMethodsOfARequestLog() throws Exception {
+    String html = requestLog();
+    // The Status panel shows the statuses first, the methods by the switch
+    assertTrue(html.contains("id=\"show-status-codes\" value=\"statuses\" checked>"), html);
+    assertTrue(html.indexOf("request-status-codes") < html.indexOf("class=\"request-status-methods\""), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;method=POST\" title=\"Show only these requests\">POST</a>"), html);
+    // The request lines without a method are a filter too
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;method=-\" title=\"Show only these requests\">- (none)</a>"), html);
+    String none = requests("", content("logs-requests", "ok", REQUESTS.replaceFirst("<methods .*?</methods>", "")));
+    assertFalse(none.contains("show-status-methods"), "No methods, no switch: " + none);
+  }
+
+  @Test
+  void keepsTheLessUsedFiltersUnderMoreFilters() throws Exception {
+    String html = requestLog();
+    assertTrue(html.contains("<details class=\"request-log-more\"><summary>More filters</summary>"), "Closed without any of them: " + html);
+    int more = html.indexOf("class=\"request-log-more\"");
+    assertTrue(html.indexOf("id=\"request-agent-group\"") > more, html);
+    assertTrue(html.indexOf("id=\"request-method\"") > more, html);
+    assertTrue(html.indexOf("id=\"request-path\"") < more, "Path is typed: " + html);
+    String set = requests("<parameter name='id'>0123456789abcdef</parameter><parameter name='method'>POST</parameter>",
+        content("logs-requests", "ok", REQUESTS.replace("<filter/>", "<filter method='POST'/>")));
+    assertTrue(set.contains("<details class=\"request-log-more\" open><summary>More filters<span class=\"muted\"> (1 set)</span></summary>"), set);
+    assertTrue(set.contains("id=\"request-method\" name=\"method\" maxlength=\"256\" placeholder=\"POST\""), set);
+    assertTrue(set.contains("<span class=\"request-filter-name\">Method</span> <code>POST</code>"), set);
+    assertTrue(set.contains("&amp;ip=203.0.113.0%2F24&amp;method=POST\""), "The links keep the method: " + set);
+  }
+
+  @Test
   void showsTheFirstCountsUntilAskedForMore() throws Exception {
     // 25 addresses returned of 30, the first 10 shown; 12 ranges without Other, the first 10 shown
     StringBuilder addresses = new StringBuilder("<addresses overflow='false'>");
@@ -874,6 +904,8 @@ final class LogsXsltTest {
     assertTrue(invalid.contains("<option value=\"0123456789abcdef\" selected>"), "The file stays selected: " + invalid);
     String status = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='status'/>"));
     assertTrue(status.contains("The status filter is not valid"), status);
+    String method = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='method'/>"));
+    assertTrue(method.contains("The method filter is not valid"), method);
     String path = requests("", content("logs-requests", "bad-request", "<no-log id='0123456789abcdef' reason='invalid-filter' parameter='path'/>"));
     assertTrue(path.contains("The path filter is not valid: it has more than 1024 characters."), path);
     String busy = requests("", content("logs-requests", "service-unavailable", "<no-log id='0123456789abcdef' reason='busy'/>"));

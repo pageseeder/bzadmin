@@ -270,6 +270,23 @@
       flex: 0 0 auto;
     }
   }
+  /* The filters usually set from the counts, on a row of their own under the others */
+  .request-log-more {
+    flex: 1 0 100%;
+    summary {
+      width: fit-content;
+      cursor: pointer;
+    }
+  }
+  .request-log-more-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    margin-top: var(--space-3);
+    > div {
+      flex: 0 1 18rem;
+    }
+  }
   /* The filters in effect, each a chip with its remove link */
   .request-filters {
     display: flex;
@@ -513,7 +530,9 @@
   .request-agents:has(#show-agent-groups:checked) .request-agent-strings,
   .request-agents:has(#show-agent-strings:checked) .request-agent-groups,
   .request-paths:has(#show-path-paths:checked) .request-path-directories,
-  .request-paths:has(#show-path-directories:checked) .request-path-paths {
+  .request-paths:has(#show-path-directories:checked) .request-path-paths,
+  .request-statuses:has(#show-status-codes:checked) .request-status-methods,
+  .request-statuses:has(#show-status-methods:checked) .request-status-codes {
     display: none;
   }
   /*

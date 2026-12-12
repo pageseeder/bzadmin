@@ -2,14 +2,16 @@ package org.pageseeder.bzadmin.log;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
 /**
  * The filters of the requests of a request log: by status, client address, User Agent, group of
- * User Agent ({@link AgentGroup}) and path. A request matches when it matches every filter given.
+ * User Agent ({@link AgentGroup}), path and method. A request matches when it matches every filter given.
  */
 final class RequestFilter {
 
@@ -25,8 +27,17 @@ final class RequestFilter {
   /** The most characters of the path filter. */
   static final int MAX_PATH = 1024;
 
+  /** The most methods in the method filter. */
+  static final int MAX_METHODS = 16;
+
+  /** The most characters of the method filter. */
+  static final int MAX_METHOD = 256;
+
+  /** The method filter for a request line without a method. */
+  static final String NO_METHOD = "-";
+
   /** A filter that every request matches. */
-  static final RequestFilter NONE = new RequestFilter(null, null, null, null, null);
+  static final RequestFilter NONE = new RequestFilter(null, null, null, null, null, null);
 
   /** The status filter as given, normalized, or {@code null}. */
   private final @Nullable String status;
@@ -59,8 +70,14 @@ final class RequestFilter {
   /** Whether the filter ends with {@code *}: paths that start with {@link #pathMatch} match. */
   private final boolean pathPrefix;
 
+  /** The method filter as given, normalized: in upper case, without spaces. */
+  private final @Nullable String method;
+
+  /** The methods that match, in upper case, {@link #NO_METHOD} for none; {@code null} for any. */
+  private final @Nullable Set<String> methods;
+
   private RequestFilter(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
-      @Nullable String path) {
+      @Nullable String path, @Nullable String method) {
     this.status = status;
     this.statuses = status != null ? statuses(status) : null;
     this.ip = ip;
@@ -80,6 +97,8 @@ final class RequestFilter {
     this.path = path;
     this.pathPrefix = path != null && path.endsWith("*");
     this.pathMatch = path != null && this.pathPrefix ? path.substring(0, path.length() - 1) : path;
+    this.method = method;
+    this.methods = method != null ? methods(method) : null;
   }
 
   /**
@@ -117,6 +136,23 @@ final class RequestFilter {
    */
   static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
       @Nullable String path) {
+    return of(status, ip, agent, group, path, null);
+  }
+
+  /**
+   * @param status Status codes or classes, comma-separated: {@code 404}, {@code 4xx,500}.
+   * @param ip     A client address, or a range in CIDR notation.
+   * @param agent  Text that the User Agent contains, ignoring case.
+   * @param group  The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
+   * @param path   The path of the target, as logged and without its query: {@code /index.html}; or,
+   *               ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
+   * @param method Methods, comma-separated, ignoring case: {@code POST}, {@code GET,HEAD}; {@code -}
+   *               for a request line without a method.
+   * @return the filter; a blank parameter is no filter.
+   * @throws Invalid if a parameter is not valid.
+   */
+  static RequestFilter of(@Nullable String status, @Nullable String ip, @Nullable String agent, @Nullable String group,
+      @Nullable String path, @Nullable String method) {
     String s = blank(status) ? null : status.trim().toLowerCase(Locale.ROOT).replace(" ", "");
     String i = blank(ip) ? null : ip.trim();
     if (i != null && i.length() > MAX_IP) throw new Invalid("ip");
@@ -126,7 +162,9 @@ final class RequestFilter {
     if (g != null && g.length() > MAX_AGENT) throw new Invalid("agent-group");
     String p = blank(path) ? null : path.trim();
     if (p != null && p.length() > MAX_PATH) throw new Invalid("path");
-    return s == null && i == null && a == null && g == null && p == null ? NONE : new RequestFilter(s, i, a, g, p);
+    String m = blank(method) ? null : method.trim().toUpperCase(Locale.ROOT).replace(" ", "");
+    if (m != null && m.length() > MAX_METHOD) throw new Invalid("method");
+    return s == null && i == null && a == null && g == null && p == null && m == null ? NONE : new RequestFilter(s, i, a, g, p, m);
   }
 
   private static boolean blank(@Nullable String value) {
@@ -141,6 +179,9 @@ final class RequestFilter {
     }
     if (this.agentLower != null
         && (request.agent == null || !request.agent.toLowerCase(Locale.ROOT).contains(this.agentLower))) return false;
+    if (this.methods != null && !this.methods.contains(request.method != null ? request.method.toUpperCase(Locale.ROOT) : NO_METHOD)) {
+      return false;
+    }
     if (this.pathMatch != null) {
       String p = path(request.target);
       if (this.pathPrefix ? !p.startsWith(this.pathMatch) : !p.equals(this.pathMatch)) return false;
@@ -164,7 +205,8 @@ final class RequestFilter {
    * @return whether no filter is given.
    */
   boolean isEmpty() {
-    return this.statuses == null && this.address == null && this.agent == null && this.group == null && this.path == null;
+    return this.statuses == null && this.address == null && this.agent == null && this.group == null && this.path == null
+        && this.methods == null;
   }
 
   @Nullable String status() {
@@ -185,6 +227,36 @@ final class RequestFilter {
 
   @Nullable String path() {
     return this.path;
+  }
+
+  @Nullable String method() {
+    return this.method;
+  }
+
+  /**
+   * @param filter Methods, comma-separated, in upper case: {@code GET,HEAD}, {@code -}.
+   * @return the methods.
+   * @throws Invalid unless each is letters, or {@code -}.
+   */
+  private static Set<String> methods(String filter) {
+    String[] values = filter.split(",", -1);
+    if (values.length > MAX_METHODS) throw new Invalid("method");
+    Set<String> methods = new HashSet<>();
+    for (String value : values) {
+      if (!NO_METHOD.equals(value) && !isMethod(value)) throw new Invalid("method");
+      methods.add(value);
+    }
+    return methods;
+  }
+
+  /** @return whether the value is letters only, as the method of a request line ({@link RequestLine}). */
+  private static boolean isMethod(String value) {
+    if (value.isEmpty()) return false;
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (c < 'A' || c > 'Z') return false;
+    }
+    return true;
   }
 
   private static boolean[] statuses(String filter) {
@@ -261,6 +333,7 @@ final class RequestFilter {
     if (this.status != null) parameters.add(new String[]{"status", this.status});
     if (this.ip != null) parameters.add(new String[]{"ip", this.ip});
     if (this.path != null) parameters.add(new String[]{"path", this.path});
+    if (this.method != null) parameters.add(new String[]{"method", this.method});
     if (this.agent != null) parameters.add(new String[]{"agent", this.agent});
     if (this.group != null) parameters.add(new String[]{"agent-group", this.group});
     return parameters;

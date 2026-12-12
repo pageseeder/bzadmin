@@ -248,6 +248,15 @@ final class AdminOperationsTest {
     assertEquals("/b", xpath(byPath, "//filter/@path"));
     assertEquals("3", xpath(parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&path=/a*").body()), "//request-log/@matched"), "/a twice and /api");
     assertJson(host.get("/bzadmin/logs/requests.json?id=" + id).body(), "\"notPath\":0");
+    // Methods
+    assertEquals("3", xpath(xml, "//methods/method[.='GET']/@count"));
+    assertEquals("1", xpath(xml, "//methods/method[.='POST']/@count"));
+    Document posts = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&method=post").body());
+    assertEquals("1", xpath(posts, "//request-log/@matched"));
+    assertEquals("POST", xpath(posts, "//filter/@method"));
+    HttpResponse<String> badMethod = host.get("/bzadmin/logs/requests.src?id=" + id + "&method=G3T");
+    assertEquals(400, badMethod.statusCode());
+    assertEquals("method", xpath(parse(badMethod.body()), "//no-log[@reason='invalid-filter']/@parameter"));
     String html = host.get("/bzadmin/logs/requests.html?id=" + id).body();
     assertTrue(html.contains("<pie-chart values=\"1,0,2,1,0\""), html);
     assertTrue(html.contains("Analyse<span class=\"visually-hidden\"> requests</span>"), html);

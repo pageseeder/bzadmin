@@ -1006,16 +1006,29 @@
               <label for="request-agent">User Agent contains</label>
               <input type="text" id="request-agent" name="agent" maxlength="256" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent'][1]}"/>
             </div>
-            <div>
-              <label for="request-agent-group">User Agent group</label>
-              <input type="text" id="request-agent-group" name="agent-group" maxlength="256" placeholder="Chrome 120 on macOS" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent-group'][1]}"/>
-            </div>
             <div class="request-log-submit">
               <!-- The number of requests shown is kept from the address: 1000 unless given -->
               <xsl:if test="$rows = ('5000', '10000')"><input type="hidden" name="rows" value="{$rows}"/></xsl:if>
               <a id="request-log-clear" class="button hollow" href="{f:to-path('/bzadmin/logs/requests')}{if ($id != '') then concat('?id=', encode-for-uri($id)) else ''}">Clear<span class="visually-hidden"> filters</span></a>
               <button type="submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
             </div>
+            <!-- The filters usually set from a link of the counts: open when one of them is set -->
+            <xsl:variable name="more" select="$parameters[@name = ('agent-group', 'method')][normalize-space() != '']"/>
+            <details class="request-log-more">
+              <xsl:if test="$more"><xsl:attribute name="open">open</xsl:attribute></xsl:if>
+              <summary>More filters<xsl:if test="$more"><span class="muted"> (<xsl:value-of select="count($more)"/> set)</span></xsl:if></summary>
+              <div class="request-log-more-fields">
+                <div>
+                  <label for="request-agent-group">User Agent group</label>
+                  <input type="text" id="request-agent-group" name="agent-group" maxlength="256" placeholder="Chrome 120 on macOS" autocomplete="off" spellcheck="false" value="{$parameters[@name = 'agent-group'][1]}"/>
+                </div>
+                <div>
+                  <label for="request-method">Method</label>
+                  <input type="text" id="request-method" name="method" maxlength="256" placeholder="POST" autocomplete="off" spellcheck="false" aria-describedby="request-method-hint" value="{$parameters[@name = 'method'][1]}"/>
+                  <span id="request-method-hint" class="visually-hidden">Methods separated by commas; a hyphen for requests without a method.</span>
+                </div>
+              </div>
+            </details>
           </div>
         </form>
       </xsl:when>
@@ -1040,6 +1053,7 @@
       <xsl:when test="@reason = 'busy'">Too many log files are being read: try again in a moment.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'status'">The status filter is not valid: give status codes or classes separated by commas, such as <code>404</code> or <code>4xx,500</code>, at most <xsl:value-of select="16"/>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'ip'">The address filter is not valid: give an IPv4 or IPv6 address, such as <code>203.0.113.7</code>, or a range, such as <code>203.0.113.0/24</code> or <code>2001:db8::/48</code>.</xsl:when>
+      <xsl:when test="@reason = 'invalid-filter' and @parameter = 'method'">The method filter is not valid: give methods separated by commas, such as <code>POST</code> or <code>GET,HEAD</code>, or <code>-</code> for requests without a method, at most <xsl:value-of select="16"/>.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'path'">The path filter is not valid: it has more than <xsl:value-of select="1024"/> characters.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter' and @parameter = 'agent-group'">The User Agent group filter is not valid: it has more than 256 characters.</xsl:when>
       <xsl:when test="@reason = 'invalid-filter'">The User Agent filter is not valid: it has more than 256 characters.</xsl:when>
@@ -1051,7 +1065,7 @@
 <!--
   A link to the Requests view of the same file with the same filters, one of them replaced
 
-  @param name  The filter to replace: 'status', 'ip', 'agent', 'agent-group' or 'path'
+  @param name  The filter to replace: 'status', 'ip', 'agent', 'agent-group', 'path' or 'method'
   @param value Its value
 -->
 <xsl:function name="f:request-url" as="xs:string">
@@ -1060,7 +1074,7 @@
   <xsl:param name="value" as="xs:string"/>
   <xsl:variable name="parameters" as="xs:string*">
     <xsl:sequence select="concat('id=', $log/@id)"/>
-    <xsl:for-each select="('status', 'ip', 'path', 'agent', 'agent-group')">
+    <xsl:for-each select="('status', 'ip', 'path', 'agent', 'agent-group', 'method')">
       <xsl:variable name="filter" select="."/>
       <xsl:variable name="v" select="if ($filter = $name) then $value else string($log/filter/@*[name() = $filter])"/>
       <xsl:if test="$v != ''"><xsl:sequence select="concat($filter, '=', encode-for-uri($v))"/></xsl:if>
@@ -1150,7 +1164,7 @@
 <xsl:function name="f:request-filter-label" as="xs:string">
   <xsl:param name="name" as="xs:string"/>
   <xsl:sequence select="if ($name = 'ip') then 'Client' else if ($name = 'agent') then 'User Agent' else if ($name = 'agent-group') then 'User Agent group'
-      else if ($name = 'path') then 'Path' else if ($name = 'status') then 'Status' else $name"/>
+      else if ($name = 'path') then 'Path' else if ($name = 'method') then 'Method' else if ($name = 'status') then 'Status' else $name"/>
 </xsl:function>
 
 <!-- The requests that match, the lines not recognized, the period and what was read -->
@@ -1226,9 +1240,19 @@
   <xsl:variable name="classes" select="('2xx', '3xx', '4xx', '5xx')"/>
   <xsl:variable name="counts" select="for $c in $classes return sum(status[@class = $c]/@count)"/>
   <xsl:variable name="other" select="sum(status[not(@class = $classes)]/@count)"/>
+  <xsl:variable name="methods" select="../methods[* or @overflow = 'true']"/>
   <section class="panel request-statuses" aria-labelledby="request-statuses-title">
-    <h3 id="request-statuses-title">Status</h3>
-    <div class="request-chart">
+    <div class="request-clients-header">
+      <h3 id="request-statuses-title">Status</h3>
+      <xsl:if test="$methods">
+        <fieldset class="request-clients-switch">
+          <legend class="visually-hidden">Show the requests by</legend>
+          <label><input type="radio" name="request-statuses" id="show-status-codes" value="statuses" checked="checked"/> Status</label>
+          <label><input type="radio" name="request-statuses" id="show-status-methods" value="methods"/> Method</label>
+        </fieldset>
+      </xsl:if>
+    </div>
+    <div class="request-chart request-status-codes">
       <pie-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"/>
       <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by status"><sortable-table>
       <table class="basic-table request-counts-table" aria-label="Requests by status">
@@ -1248,6 +1272,11 @@
       </table>
       </sortable-table></div>
     </div>
+    <xsl:if test="$methods">
+      <div class="request-status-methods">
+        <xsl:apply-templates select="$methods" mode="bzadmin-request-count-table"><xsl:with-param name="log" select="$log"/></xsl:apply-templates>
+      </div>
+    </xsl:if>
   </section>
 </xsl:template>
 
@@ -1400,19 +1429,19 @@
 </xsl:template>
 
 <!--
-  The table of the requests by address range, address, User Agent, group of User Agent, path or directory, with its notes.
+  The table of the requests by address range, address, User Agent, group of User Agent, path, directory or method, with its notes.
   The first 10 values are shown, the others returned by the generator (up to 100, 50 ranges) only when
   the checkbox under the table is checked, without script (:has in the CSS); the Other row of each
   state counts what it does not show, so that the shares add up.
 -->
-<xsl:template match="ranges|addresses|agents|agent-groups|paths|directories" mode="bzadmin-request-count-table">
+<xsl:template match="ranges|addresses|agents|agent-groups|paths|directories|methods" mode="bzadmin-request-count-table">
   <xsl:param name="log" as="element(request-log)"/>
   <xsl:variable name="kind" select="local-name()"/>
-  <xsl:variable name="values" select="range|address|agent|agent-group|path|directory"/>
+  <xsl:variable name="values" select="range|address|agent|agent-group|path|directory|method"/>
   <xsl:variable name="shown" select="10" as="xs:integer"/>
   <xsl:variable name="more" select="$values[position() gt $shown]"/>
-  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else if ($kind = 'agent-groups') then 'User Agent groups' else if ($kind = 'paths') then 'Paths' else if ($kind = 'directories') then 'Directories' else 'User Agents'"/>
-  <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else if ($kind = 'agent-groups') then 'Group' else if ($kind = 'paths') then 'Path' else if ($kind = 'directories') then 'Directory' else 'User Agent'"/>
+  <xsl:variable name="title" select="if ($kind = 'ranges') then 'Client ranges' else if ($kind = 'addresses') then 'Client addresses' else if ($kind = 'agent-groups') then 'User Agent groups' else if ($kind = 'paths') then 'Paths' else if ($kind = 'directories') then 'Directories' else if ($kind = 'methods') then 'Methods' else 'User Agents'"/>
+  <xsl:variable name="column" select="if ($kind = 'ranges') then 'Range' else if ($kind = 'addresses') then 'Address' else if ($kind = 'agent-groups') then 'Group' else if ($kind = 'paths') then 'Path' else if ($kind = 'directories') then 'Directory' else if ($kind = 'methods') then 'Method' else 'User Agent'"/>
     <div class="request-count-list">
     <div class="table-scroll" tabindex="0" role="group" aria-label="{$title}"><sortable-table>
     <table class="basic-table request-counts-table" aria-label="{concat('Requests by ', lower-case($column))}">
@@ -1429,6 +1458,8 @@
             <xsl:if test="position() gt $shown"><xsl:attribute name="class">request-more</xsl:attribute></xsl:if>
             <td class="request-value">
               <xsl:choose>
+                <!-- '-' too: the request lines without a method -->
+                <xsl:when test="$kind = 'methods'"><a href="{f:request-url($log, 'method', $value)}" title="Show only these requests"><xsl:value-of select="if ($value = '-') then '- (none)' else $value"/></a></xsl:when>
                 <xsl:when test="$kind = ('paths', 'directories')">
                   <!-- No filter selects the paths at the root only -->
                   <xsl:choose>
