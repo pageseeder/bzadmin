@@ -630,6 +630,9 @@ final class LogsXsltTest {
     assertTrue(none.contains("<p class=\"logging-ok\"><svg-icon name=\"ok\"></svg-icon> Logging writes events.</p>"), none);
     assertFalse(none.contains("logging-issues"), "No issue: " + none);
     assertFalse(html.contains("logging-status-about"), "No popover without logback: " + html);
+    String warnings = page("bzadmin-logs", "config", "logs-config", "ok",
+        "<logging-configuration framework='logback' verdict='writing'><issue type='console-only' severity='warning'/></logging-configuration>");
+    assertTrue(warnings.contains("<div class=\"warning callout\"><ul class=\"logging-issues\"><li class=\"warning\">Every appender that writes"), "No severity tag in the warning callout: " + warnings);
   }
 
   private static final String REQUEST_FILES = "<log-files origin='configured'><log-directory name='logs' path='/var/log' total='2' truncated='false'>"

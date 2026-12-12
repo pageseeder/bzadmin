@@ -129,7 +129,7 @@
       <xsl:when test="@verdict = 'writing'">
         <p class="logging-ok"><svg-icon name="ok"/><xsl:text> </xsl:text><xsl:value-of select="f:logging-verdict(@verdict)"/></p>
         <xsl:if test="issue">
-        <div class="warning callout"><xsl:apply-templates select="." mode="bzadmin-logs-config-issues"/></div>
+        <div class="warning callout"><xsl:apply-templates select="." mode="bzadmin-logs-config-issues"><xsl:with-param name="severity" select="false()"/></xsl:apply-templates></div>
         </xsl:if>
       </xsl:when>
       <xsl:otherwise>
@@ -240,12 +240,16 @@
   </xsl:if>
 </xsl:template>
 
-<!-- The issues of the logging configuration, with their severity -->
+<!--
+  The issues of the logging configuration, with their severity unless the callout already states it
+  (the warning callout only lists warnings)
+-->
 <xsl:template match="logging-configuration" mode="bzadmin-logs-config-issues">
+  <xsl:param name="severity" select="true()" as="xs:boolean"/>
   <xsl:if test="issue">
   <ul class="logging-issues">
     <xsl:for-each select="issue">
-      <li class="{@severity}"><span class="tag{if (@severity = 'error') then ' warning' else ''}"><xsl:value-of select="@severity"/></span><xsl:text> </xsl:text><xsl:sequence select="f:logging-issue(.)"/></li>
+      <li class="{@severity}"><xsl:if test="$severity"><span class="tag{if (@severity = 'error') then ' warning' else ''}"><xsl:value-of select="@severity"/></span><xsl:text> </xsl:text></xsl:if><xsl:sequence select="f:logging-issue(.)"/></li>
     </xsl:for-each>
   </ul>
   </xsl:if>
