@@ -142,6 +142,10 @@ with `aria-describedby`. Clearing or resizing the buffer resets the count and ex
 Neither the tables nor the count are live regions, avoiding announcements on every poll.
 Sample counts do not imply elapsed time because polling can pause.
 
+The live charts use `chart-path.js` to draw a smooth line through each series of consecutive
+samples. Each curve stays between its two readings. The gradient follows the same path,
+and a red dot marks the latest reading only when it is available.
+
 ### Java
 
 Every Java package declares `@org.jspecify.annotations.NullMarked` in `package-info.java`.

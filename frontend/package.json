@@ -1,6 +1,6 @@
 {
   "name": "berlioz-bzadmin",
-  "version": "0.14.2",
+  "version": "0.14.3",
   "description": "Frontend for the Berlioz admin overlay",
   "engines": {
     "node": ">=22.15"

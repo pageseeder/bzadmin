@@ -142,6 +142,7 @@
   --chart-slice-1: #066aa2;
   --chart-slice-2: #0198dc;
   --chart-slice-3: #f0f9ff;
+  --chart-current: var(--rainbow-red);
   --chart-series-1-line: #0198dc;
   --chart-series-1-fill: #0198dc;
   --chart-series-2-line: #066aa2;

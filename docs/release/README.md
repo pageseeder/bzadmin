@@ -2,6 +2,11 @@
 
 Version `0.14.0` is the first public release. Earlier versions were internal or development candidates.
 
+## Unreleased
+
+The System page’s CPU and memory charts now draw smooth lines with a gradient underneath.
+A red dot marks each available current value. Missing readings leave gaps.
+
 ## Upcoming 0.14.2
 
 The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release
