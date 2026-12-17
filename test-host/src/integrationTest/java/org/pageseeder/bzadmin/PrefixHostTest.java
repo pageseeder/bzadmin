@@ -84,6 +84,13 @@ final class PrefixHostTest {
   }
 
   @Test
+  void testsTheAdminPageAtItsPrefixFromOutside() throws Exception {
+    HttpResponse<String> response = host.get("/html/bzadmin/application?view=security");
+    assertEquals(200, response.statusCode(), response.body());
+    assertTrue(response.body().matches("(?s).*<code>curl -sI 'https?://[^'/]+/html/bzadmin/application'</code>.*"), response.body());
+  }
+
+  @Test
   void servesTheXmlOfPagesWithoutTheirHeader() throws Exception {
     HttpResponse<String> response = host.get("/xml/bzadmin/config");
     assertEquals(200, response.statusCode(), response.body());

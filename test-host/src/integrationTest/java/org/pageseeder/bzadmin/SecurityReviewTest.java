@@ -204,9 +204,16 @@ final class SecurityReviewTest {
       assertTrue(page.contains("<a href=\"https://www.ssllabs.com/ssltest/\" rel=\"noreferrer\">"), "Plain links, without the host");
       assertTrue(page.contains("<a href=\"#security-outside\">"), "Linked from the checks to verify");
       assertTrue(page.matches("(?s).*<pre><code>curl -sI 'https?://[^'/]+/'</code></pre>.*"), "A command for the site: " + example.name());
+      assertTrue(page.contains("<a href=\"https://internet.nl/\" rel=\"noreferrer\">"), "The domain");
+      assertTrue(page.contains("<a href=\"https://testssl.sh/\" rel=\"noreferrer\">"), "TLS on a private network");
+      assertTrue(page.matches("(?s).*<pre><code>curl -sI 'http://[^:'/]+/'</code></pre>.*"), "Plain HTTP on its default port: " + example.name());
+      assertTrue(page.matches("(?s).*<pre><code>curl -sI 'https?://[^'/]+/bzadmin/application\\.html'</code></pre>.*"), "An admin page: " + example.name());
+      assertTrue(page.matches("(?s).*<pre><code>testssl\\.sh 'https://[^'/]+'</code></pre>.*"), "A TLS test: " + example.name());
       assertTrue(page.contains("class=\"button small hollow security-command-copy\""), "A command to copy");
       if (example == HostExample.FALLBACK) {
         assertTrue(page.contains("<code>curl -sI '" + HostExample.PROXY_ORIGIN + "/'</code>"), "The site as the proxy forwards it");
+        assertTrue(page.contains("<code>curl -sI '" + HostExample.PROXY_ORIGIN + "/bzadmin/application.html'</code>"), "The admin page as the proxy forwards it");
+        assertTrue(page.contains("<code>testssl.sh '" + HostExample.PROXY_ORIGIN + "'</code>"), "The TLS test as the proxy forwards it");
       }
       assertTrue(page.contains("id=\"security-metrics\""), "Key metrics");
       assertTrue(page.contains(Container.tomcat() ? "set <code>maxDays</code>" : "<code>retainDays</code>"), "The container's request log");

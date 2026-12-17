@@ -1734,6 +1734,7 @@
 <xsl:template match="check[@id = 'proxy-restrictions']" mode="bzadmin-security-fix">
   <p>Check that the proxy restricts <code>/bzadmin</code> to the administrators' networks or users, and blocks the Berlioz control parameters
     (<code>berlioz-reload</code>, <code>berlioz-profile</code>) unless they are needed from outside.</p>
+  <xsl:call-template name="bzadmin-security-outside-link"/>
 </xsl:template>
 
 <xsl:template match="check[@id = 'direct-access']" mode="bzadmin-security-fix">
@@ -1763,13 +1764,17 @@
       <li><a href="https://developer.mozilla.org/en-US/observatory" rel="noreferrer">Mozilla HTTP Observatory</a>: the security headers of a page,
         including <code>Content-Security-Policy</code> and <code>Strict-Transport-Security</code>, and its cookies.</li>
       <li><a href="https://csp-evaluator.withgoogle.com/" rel="noreferrer">CSP Evaluator</a>: a closer look at a <code>Content-Security-Policy</code>.</li>
+      <li><a href="https://internet.nl/" rel="noreferrer">Internet.nl</a>: the domain of the site, such as DNSSEC, CAA and IPv6, as well as HTTPS,
+        and in a separate test the email of the domain, such as DMARC.</li>
     </ul>
     <p>Or with <code>curl</code>, from outside the network:</p>
     <xsl:variable name="location" select="/root/header/location"/>
     <!-- An IPv6 address in brackets -->
     <xsl:variable name="host" select="if (contains($location/@host, ':') and not(starts-with($location/@host, '['))) then concat('[', $location/@host, ']') else string($location/@host)"/>
     <xsl:variable name="default-port" select="not(string($location/@port)) or ($location/@scheme = 'http' and $location/@port = '80') or ($location/@scheme = 'https' and $location/@port = '443')"/>
-    <xsl:variable name="site" select="concat($location/@scheme, '://', $host, if ($default-port) then '' else concat(':', $location/@port), /root/header/path/@context)"/>
+    <xsl:variable name="origin" select="concat($location/@scheme, '://', $host, if ($default-port) then '' else concat(':', $location/@port))"/>
+    <xsl:variable name="context" select="string(/root/header/path/@context)"/>
+    <xsl:variable name="site" select="concat($origin, $context)"/>
     <ul class="security-commands">
       <li>
         <p>The headers of a page, such as <code>Server</code> and <code>Strict-Transport-Security</code>:</p>
@@ -1784,9 +1789,30 @@
         </xsl:call-template>
       </li>
       <li>
+        <p>Plain HTTP, which should redirect to HTTPS:</p>
+        <xsl:call-template name="bzadmin-security-command">
+          <xsl:with-param name="command" select="concat('curl -sI ', f:shell-quote(concat('http://', $host, $context, '/')))"/>
+        </xsl:call-template>
+      </li>
+      <li>
+        <p>An admin page, from a network without access to it: the proxy should refuse the request. A login page or a <code>401</code> from the application means that it got through.</p>
+        <xsl:call-template name="bzadmin-security-command">
+          <xsl:with-param name="command" select="concat('curl -sI ', f:shell-quote(concat($origin, f:to-path('/bzadmin/application'))))"/>
+        </xsl:call-template>
+      </li>
+      <li>
         <p>The container's own port, which should not answer: replace <code>8080</code> with the port of its connector.</p>
         <xsl:call-template name="bzadmin-security-command">
           <xsl:with-param name="command" select="concat('curl -sI ', f:shell-quote(concat('http://', $host, ':8080/')))"/>
+        </xsl:call-template>
+      </li>
+    </ul>
+    <p>For a site on a private network, or another port than 443, <a href="https://testssl.sh/" rel="noreferrer">testssl.sh</a> checks the TLS configuration
+      and certificate from a terminal that can reach the site, without an online tool:</p>
+    <ul class="security-commands">
+      <li>
+        <xsl:call-template name="bzadmin-security-command">
+          <xsl:with-param name="command" select="concat('testssl.sh ', f:shell-quote(if ($location/@scheme = 'https') then $origin else concat('https://', $host)))"/>
         </xsl:call-template>
       </li>
     </ul>

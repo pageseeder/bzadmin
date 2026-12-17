@@ -270,30 +270,55 @@ application cannot see. The other checks are always Verify:
 - **Proxy restrictions:** the proxy restricts `/bzadmin` and Berlioz control parameters.
 - **Direct access:** the container cannot be reached without the proxy.
 
-See [proxies](../access.md#proxies-and-context-paths).
+See [proxies](../access.md#proxies-and-context-paths) and [test from outside](#test-from-outside).
 
 ## Test from outside
 
 The Security view checks what the application can see from inside. Most of what it marks Verify is in front
 of it, and is best checked from the internet, as users reach the site. The view ends with a few tools that
-do so; they cannot reach a site on a private network.
+do so; the online tools cannot reach a site on a private network.
 
 - [Qualys SSL Labs](https://www.ssllabs.com/ssltest/): the TLS configuration and certificate, and HSTS.
   Tick "Do not show the results on the boards" to keep the host off its public lists.
 - [Mozilla HTTP Observatory](https://developer.mozilla.org/en-US/observatory): the security headers of a
   page, including `Content-Security-Policy` and `Strict-Transport-Security`, and its cookies.
 - [CSP Evaluator](https://csp-evaluator.withgoogle.com/): a closer look at a `Content-Security-Policy`.
+- [Internet.nl](https://internet.nl/): the domain of the site, such as DNSSEC, CAA and IPv6, as well as HTTPS,
+  and in a separate test the email of the domain, such as DMARC.
 
 Or with `curl`, from outside the network:
 
 ```sh
 curl -sI https://example.org/              # headers: Server, Strict-Transport-Security, Set-Cookie
 curl -s https://example.org/missing-page   # an error page: no version or stack trace
+curl -sI http://example.org/               # plain HTTP: should redirect to HTTPS
+curl -sI https://example.org/bzadmin/application.html   # an admin page: the proxy should refuse it
 curl -sI http://example.org:8080/          # the container's own port: should not answer
 ```
 
-The view shows these commands with the scheme, host, port and context path of the admin request, each with
-a Copy button; replace `8080` with the port of the container's connector.
+Request the admin page from a network that should not have access to it. A login page or a `401` from the
+application means that the request got past the proxy.
+
+For a site on a private network, or another port than 443, [testssl.sh](https://testssl.sh/) checks the TLS
+configuration and certificate from a terminal that can reach the site, without an online tool:
+
+```sh
+testssl.sh https://example.org
+```
+
+The view shows these commands for the host and context path of the admin request, each with a Copy button;
+replace `8080` with the port of the container's connector.
 
 The view links to these tools without sending them anything: nothing reaches them unless the admin opens
 a link, and never the host name.
+
+### Other tools
+
+The view does not list these, which need more care or belong elsewhere:
+
+- [HSTS preload](https://hstspreload.org/) submits a domain to the list that browsers include. It applies to
+  every subdomain and is slow to undo: submit a domain only when all of them will always use HTTPS.
+- Active scanners, such as [ZAP](https://www.zaproxy.org/) or [Nuclei](https://github.com/projectdiscovery/nuclei),
+  send requests that can change data or load the site. Run them only with authorization, preferably on a staging host.
+- Known vulnerabilities in libraries are best found in the build of the host, for example with
+  [OWASP Dependency-Check](https://owasp.org/www-project-dependency-check/) or [Trivy](https://trivy.dev/).

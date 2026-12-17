@@ -25,6 +25,10 @@ them, whether the audit log records every operation, and whether the root logger
 how to check the retention of the container's request log. The Configuration view of the Logs page shows the retention of
 each file appender. See [security checks](../guides/security.md#logging).
 
+Its Test from outside section also has commands to check that plain HTTP redirects to HTTPS and that the proxy refuses
+admin pages, a testssl.sh command for the TLS configuration of a site on a private network, and a link to Internet.nl
+for the domain (DNSSEC, CAA, IPv6 and email). See [test from outside](../guides/security.md#test-from-outside).
+
 Options that apply at once, such as Hide idle threads or Full width, are shown as switches instead of checkboxes.
 
 Select boxes are as high as text inputs, in Safari too.
