@@ -111,6 +111,13 @@
       color: var(--text-muted);
       border-bottom: none;
     }
+    /* The time on one line: the message wraps instead, anywhere in a long path or class name */
+    time {
+      white-space: nowrap;
+    }
+    td:last-child {
+      overflow-wrap: anywhere;
+    }
   }
 
   /* recent events */
