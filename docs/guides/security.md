@@ -90,7 +90,7 @@ elsewhere.
 
 ## Logging
 
-These checks read the configuration of logback, and need logback 1.5 or later. The
+These checks, except the last, read the configuration of logback, and need logback 1.5 or later. The
 [Configuration view](../design/logging-configuration.md) of the Logs page shows the appenders, with the
 retention of each.
 
@@ -128,6 +128,22 @@ records are lost without any error, so this needs attention in every environment
 ```xml
 <logger name="org.pageseeder.bzadmin.audit" level="INFO"/>
 ```
+
+### Log level
+
+At `DEBUG` or `TRACE`, libraries can log what they process, such as headers, parameters and tokens, and the
+files grow much faster. These levels on the root logger need attention in production. Set it to `INFO` or
+`WARN`, and a finer level only on the loggers that need it. The check does not judge the levels of other
+loggers: the Configuration view of the Logs page lists them.
+
+### Request log retention
+
+The container's request log records the address, user name and URL of every request. The application cannot
+read its configuration, so this is always Verify. Check that old files are deleted:
+
+- **Jetty** deletes them after 31 days by default: `retainDays` of the `RequestLogWriter` (with Jetty's
+  distribution, `jetty.requestlog.retainDays` in `start.d/requestlog.ini`). With 0, it keeps them for ever.
+- **Tomcat** keeps them for ever by default: set `maxDays` of the `AccessLogValve`, in `server.xml`.
 
 ## Sessions
 

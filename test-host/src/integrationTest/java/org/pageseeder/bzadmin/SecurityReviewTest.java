@@ -31,13 +31,14 @@ final class SecurityReviewTest {
   /** The checks, in the order of the view. */
   private static final List<String> CHECKS = List.of("environment", "access-ceiling", "berlioz-mapping", "admin-filter",
       "admin-filter-coverage", "admin-filter-order", "fallback-login", "local-proxy", "configuration-load", "control-network",
-      "control-key", "error-detail", "profiling", "log-retention", "log-location", "audit-log", "session-tracking", "session-cookie-secure", "session-cookie-http-only",
+      "control-key", "error-detail", "profiling", "log-retention", "log-location", "audit-log", "log-level",
+      "request-log-retention", "session-tracking", "session-cookie-secure", "session-cookie-http-only",
       "session-cookie-prefix", "session-timeout", "jsp-servlet", "directory-listing", "default-servlet-writes",
       "server-header", "error-pages", "request-https", "client-address", "https-everywhere", "proxy-restrictions", "direct-access");
 
   /** The categories of the checks, in the same order. */
   private static final List<String> CATEGORIES = List.of("admin", "admin", "admin", "admin", "admin", "admin", "admin", "admin",
-      "berlioz", "berlioz", "berlioz", "berlioz", "berlioz", "logging", "logging", "logging", "session", "session", "session", "session", "session",
+      "berlioz", "berlioz", "berlioz", "berlioz", "berlioz", "logging", "logging", "logging", "logging", "logging", "session", "session", "session", "session", "session",
       "container", "container", "container", "container", "container", "transport", "transport", "transport", "transport", "transport");
 
   @ParameterizedTest
@@ -82,6 +83,10 @@ final class SecurityReviewTest {
       assertEquals("observed", check(review, "log-location", "result"));
       assertEquals("all", check(review, "audit-log", "records"));
       assertEquals("observed", check(review, "audit-log", "result"));
+      assertEquals("INFO", check(review, "log-level", "level"));
+      assertEquals("observed", check(review, "log-level", "result"));
+      assertEquals("verify", check(review, "request-log-retention", "result"));
+      assertEquals(Container.tomcat() ? "tomcat" : "jetty", check(review, "request-log-retention", "container"));
 
       // Sessions: configured in web-container.xml, the container's defaults elsewhere
       if (example == HostExample.CONTAINER) {
@@ -204,6 +209,7 @@ final class SecurityReviewTest {
         assertTrue(page.contains("<code>curl -sI '" + HostExample.PROXY_ORIGIN + "/'</code>"), "The site as the proxy forwards it");
       }
       assertTrue(page.contains("id=\"security-metrics\""), "Key metrics");
+      assertTrue(page.contains(Container.tomcat() ? "set <code>maxDays</code>" : "<code>retainDays</code>"), "The container's request log");
       assertTrue(page.contains("id=\"security-server-header\" data-result=\"verify\""));
       if (example != HostExample.CONTAINER) {
         assertTrue(page.contains("id=\"security-session-tracking\" data-result=\"attention\""), example.name());

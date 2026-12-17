@@ -97,7 +97,7 @@ final class SecurityChecks {
     /** Berlioz's own settings. */
     BERLIOZ,
 
-    /** The log files and the audit log of the logging framework. */
+    /** The log files, audit log and level of the logging framework, and the container's request log. */
     LOGGING,
 
     /** Sessions and their cookie. */
@@ -314,6 +314,23 @@ final class SecurityChecks {
     else records = level == EventLevel.WARN ? "refused" : "all";
     return new Check("audit-log", Category.LOGGING, "all".equals(records) ? Result.OBSERVED : Result.ATTENTION)
         .fact("records", records).fact("level", level.toString()).fact("output", output);
+  }
+
+  /**
+   * @param level The level of the root logger: {@code DEBUG} and {@code TRACE} are for development.
+   */
+  static Check logLevel(EventLevel level, Environment env) {
+    boolean fine = level.compareTo(EventLevel.INFO) < 0;
+    Result result = fine ? env.developmentOnly(Result.ATTENTION) : Result.OBSERVED;
+    return new Check("log-level", Category.LOGGING, result).fact("level", level.toString());
+  }
+
+  /**
+   * @param container {@code jetty}, {@code tomcat} or {@code other}.
+   * @return always verify: the request log is set in the container's own configuration.
+   */
+  static Check requestLogRetention(String container) {
+    return new Check("request-log-retention", Category.LOGGING, Result.VERIFY).fact("container", container);
   }
 
   /**

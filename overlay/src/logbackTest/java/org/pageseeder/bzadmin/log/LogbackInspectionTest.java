@@ -427,6 +427,9 @@ final class LogbackInspectionTest {
     // Inherited from its closest ancestor, before the logger exists
     this.context.getLogger("org.pageseeder").setLevel(Level.WARN);
     assertEquals(EventLevel.WARN, review().auditLevel());
+    assertEquals(EventLevel.INFO, review().rootLevel());
+    root().setLevel(Level.DEBUG);
+    assertEquals(EventLevel.DEBUG, review().rootLevel());
     Logger logger = this.context.getLogger(audit);
     logger.setLevel(Level.INFO);
     assertEquals(EventLevel.INFO, review().auditLevel());

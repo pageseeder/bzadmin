@@ -163,6 +163,16 @@ final class SecurityChecksTest {
   }
 
   @Test
+  void flagsAFineRootLevel() {
+    assertDevelopmentOnly(env -> SecurityChecks.logLevel(EventLevel.TRACE, env));
+    assertDevelopmentOnly(env -> SecurityChecks.logLevel(EventLevel.DEBUG, env));
+    for (EventLevel level : List.of(EventLevel.INFO, EventLevel.WARN, EventLevel.ERROR, EventLevel.OFF)) {
+      assertEveryEnvironment(OBSERVED, env -> SecurityChecks.logLevel(level, env));
+    }
+    assertEquals("DEBUG", SecurityChecks.logLevel(EventLevel.DEBUG, PRODUCTION).facts.get("level"));
+  }
+
+  @Test
   void judgesTheClientAddressFromItsForwarding() {
     // Applied, by Jetty (the header lists the address) or Tomcat (which marks the request)
     Check applied = SecurityChecks.clientAddress("198.18.0.1", false, "x-forwarded-for", true, PRODUCTION);
@@ -269,7 +279,8 @@ final class SecurityChecksTest {
   @Test
   void asksToVerifyTheContainerConfiguration() {
     for (String container : new String[]{"jetty", "tomcat", "other"}) {
-      for (Check check : List.of(SecurityChecks.serverHeader(container), SecurityChecks.errorPages(container))) {
+      for (Check check : List.of(SecurityChecks.requestLogRetention(container),
+          SecurityChecks.serverHeader(container), SecurityChecks.errorPages(container))) {
         assertEquals(VERIFY, check.result, container);
         assertEquals(container, check.facts.get("container"));
       }

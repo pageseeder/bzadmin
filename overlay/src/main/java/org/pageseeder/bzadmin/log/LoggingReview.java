@@ -9,8 +9,8 @@ import org.pageseeder.bzadmin.log.LoggingConfiguration.Retention;
 
 /**
  * What the Security view checks of the logging framework ({@code docs/design/security.md}): what
- * limits the files of its appenders, whether they are in the web application, and whether the audit
- * log is written. It has counts and the level of the audit logger, no path and no name.
+ * limits the files of its appenders, whether they are in the web application, whether the audit log
+ * is written, and the level of the root logger. It has counts and the levels of the root and audit loggers, no path and no name.
  *
  * <p>Every file appender counts, started or not: one that stopped because the disk is full still
  * has no limit.
@@ -23,12 +23,15 @@ public final class LoggingReview {
 
   private final LoggingConfiguration configuration;
 
+  private final EventLevel rootLevel;
+
   private final EventLevel auditLevel;
 
   private final boolean auditOutput;
 
-  private LoggingReview(LoggingConfiguration configuration, EventLevel auditLevel, boolean auditOutput) {
+  private LoggingReview(LoggingConfiguration configuration, EventLevel rootLevel, EventLevel auditLevel, boolean auditOutput) {
     this.configuration = configuration;
+    this.rootLevel = rootLevel;
     this.auditLevel = auditLevel;
     this.auditOutput = auditOutput;
   }
@@ -43,7 +46,10 @@ public final class LoggingReview {
   static @Nullable LoggingReview of(LoggingConfiguration configuration) {
     LoggingConfiguration.Logger audit = configuration.audit;
     if (!configuration.inspected() || audit == null || audit.effectiveLevel == null) return null;
-    return new LoggingReview(configuration, audit.effectiveLevel, audit.output);
+    // The root logger is always listed, first
+    EventLevel root = configuration.loggers.get(0).effectiveLevel;
+    if (root == null) return null;
+    return new LoggingReview(configuration, root, audit.effectiveLevel, audit.output);
   }
 
   /**
@@ -92,6 +98,13 @@ public final class LoggingReview {
       if (isServed(root, a.file, true) || isServed(root, a.archives, false)) exposed++;
     }
     return exposed;
+  }
+
+  /**
+   * @return the level of the root logger.
+   */
+  public EventLevel rootLevel() {
+    return this.rootLevel;
   }
 
   /**

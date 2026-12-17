@@ -1040,7 +1040,7 @@
                   <xsl:when test="$id = 'admin-filter-coverage' and $security/check[@id = 'admin-filter']/@declared = 'false'">
                     <p class="muted">Not applicable: AdminFilter is not declared.</p>
                   </xsl:when>
-                  <xsl:when test="$category/@name = 'logging' and not($security/check[@category = 'logging'])">
+                  <xsl:when test="$category/@name = 'logging' and not($security/check[@id = 'log-retention'])">
                     <p class="muted">Not available: needs logback 1.5 or later.</p>
                   </xsl:when>
                   <xsl:otherwise><p class="muted">Not available: the container does not report it.</p></xsl:otherwise>
@@ -1195,6 +1195,14 @@
       <why>The logger <code>org.pageseeder.bzadmin.audit</code> records who did what in the admin pages: operations at <code>INFO</code>, refused operations and failed logins at <code>WARN</code>. A higher level, or no appender, loses them without any error.</why>
       <location>logback configuration</location>
     </check>
+    <check id="log-level" label="Log level" link="logging">
+      <why>At <code>DEBUG</code> or <code>TRACE</code>, libraries can log what they process, such as request headers, parameters, queries and tokens, and the log files grow much faster. This is the level of the root logger: other loggers can have their own.</why>
+      <location>logback configuration</location>
+    </check>
+    <check id="request-log-retention" label="Request log retention">
+      <why>The container's request log records the address, user name and URL of every request. Kept without limit, it fills the disk and keeps personal data longer than needed. It is set in the container's own configuration, which the application cannot read.</why>
+      <location>Container configuration</location>
+    </check>
   </category>
   <category name="session" title="Sessions">
     <check id="session-tracking" label="Tracking mode">
@@ -1284,7 +1292,7 @@
   </xsl:choose>
 </xsl:template>
 
-<xsl:template match="check[@id = ('server-header', 'error-pages')]" mode="bzadmin-security-where">
+<xsl:template match="check[@id = ('request-log-retention', 'server-header', 'error-pages')]" mode="bzadmin-security-where">
   <xsl:choose>
     <xsl:when test="@container = 'jetty'"><code>jetty.xml</code></xsl:when>
     <xsl:when test="@container = 'tomcat'"><code>server.xml</code></xsl:when>
@@ -1402,6 +1410,10 @@
   </xsl:choose>
 </xsl:template>
 
+<xsl:template match="check[@id = 'log-level']" mode="bzadmin-security">
+  <code><xsl:value-of select="@level"/></code> for the root logger
+</xsl:template>
+
 <!-- A number of appenders, from a fact of a logging check -->
 <xsl:function name="f:appenders" as="xs:string">
   <xsl:param name="count" as="xs:string"/>
@@ -1456,7 +1468,7 @@
   </xsl:choose>
 </xsl:template>
 
-<xsl:template match="check[@id = ('server-header', 'error-pages', 'https-everywhere', 'proxy-restrictions', 'direct-access')]" mode="bzadmin-security">
+<xsl:template match="check[@id = ('request-log-retention', 'server-header', 'error-pages', 'https-everywhere', 'proxy-restrictions', 'direct-access')]" mode="bzadmin-security">
   <xsl:text>Cannot be seen by the application</xsl:text>
 </xsl:template>
 
@@ -1578,6 +1590,22 @@
   &lt;appender-ref ref="FILE"/&gt;
 &lt;/logger&gt;</code></pre>
   <p>Leave out the <code>appender-ref</code> if the root logger already has that appender.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'log-level']" mode="bzadmin-security-fix">
+  <p><xsl:call-template name="bzadmin-security-unless-development"/>set the level of the root logger to <code>INFO</code> or <code>WARN</code>,
+    and a finer level only on the loggers that need it, while they need it.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'request-log-retention']" mode="bzadmin-security-fix">
+  <p>If the container writes a request log, check that old files are deleted, and that none is in the web application outside <code>WEB-INF</code>.
+    <xsl:choose>
+      <xsl:when test="@container = 'jetty'">In Jetty, <code>retainDays</code> of the <code>RequestLogWriter</code> is 31 days by default; 0 keeps the files for ever
+        (with Jetty's distribution, <code>jetty.requestlog.retainDays</code> in <code>start.d/requestlog.ini</code>).</xsl:when>
+      <xsl:when test="@container = 'tomcat'">Tomcat's <code>AccessLogValve</code> keeps the files for ever by default: set <code>maxDays</code>.</xsl:when>
+      <xsl:otherwise>See the container's own configuration.</xsl:otherwise>
+    </xsl:choose>
+  </p>
 </xsl:template>
 
 <xsl:template match="check[@id = 'session-tracking']" mode="bzadmin-security-fix">

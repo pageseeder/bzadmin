@@ -77,9 +77,10 @@ public final class GetSecurityReview implements Generator {
         .name().toLowerCase(Locale.ROOT), env));
     checks.add(SecurityChecks.profiling(GlobalSettings.has(BerliozOption.PROFILE), env));
     logging(context, env, checks);
+    String container = ContainerServlets.container(req.getEnvironment().getServerInfo());
+    checks.add(SecurityChecks.requestLogRetention(container));
     if (context != null) sessions(context, env, checks);
     if (context != null) containerServlets(context, checks);
-    String container = ContainerServlets.container(req.getEnvironment().getServerInfo());
     checks.add(SecurityChecks.serverHeader(container));
     checks.add(SecurityChecks.errorPages(container));
     checks.add(SecurityChecks.requestHttps("https".equalsIgnoreCase(req.getLocation().scheme())));
@@ -132,7 +133,7 @@ public final class GetSecurityReview implements Generator {
   }
 
   /**
-   * The log files and the audit log: left out when the logging framework cannot be inspected, and the
+   * The log files, the audit log and the root level: left out when the logging framework cannot be inspected, and the
    * location of the files also when the web application is not in a directory.
    */
   private static void logging(@Nullable ServletContext context, Environment env, List<Check> checks) {
@@ -143,6 +144,7 @@ public final class GetSecurityReview implements Generator {
     String root = context != null ? context.getRealPath("/") : null;
     if (root != null) checks.add(SecurityChecks.logLocation(review.exposed(Path.of(root)), review.unknown()));
     checks.add(SecurityChecks.auditLog(review.auditLevel(), review.auditOutput()));
+    checks.add(SecurityChecks.logLevel(review.rootLevel(), env));
   }
 
   /**

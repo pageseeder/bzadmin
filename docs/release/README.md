@@ -19,9 +19,10 @@ on large screens. The browser remembers both.
 In the Requests view of the Logs page, the Path and Referrer filters accept an asterisk at the start as well as at
 the end: `*.php` shows the requests for a file extension, and `*login*` those with the text anywhere in the path.
 
-The Security view of the Application page has three logging checks, with logback 1.5 or later: whether log files are
+The Security view of the Application page has logging checks. With logback 1.5 or later: whether log files are
 limited (rolled, and their archives deleted), whether they are in the web application where the container can serve
-them, and whether the audit log records every operation. The Configuration view of the Logs page shows the retention of
+them, whether the audit log records every operation, and whether the root logger is at `DEBUG` or `TRACE`. It also says
+how to check the retention of the container's request log. The Configuration view of the Logs page shows the retention of
 each file appender. See [security checks](../guides/security.md#logging).
 
 ## Upcoming 0.14.2
