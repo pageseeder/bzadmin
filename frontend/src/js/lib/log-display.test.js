@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { loadLogSize, saveLogSize, toLogSize } from './log-size.js';
+import { loadLogSize, loadLogWide, saveLogSize, saveLogWide, toLogSize } from './log-display.js';
 
 const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 
@@ -40,12 +40,26 @@ test('remembers the size, but not the default', () => {
   assert.equal(loadLogSize(), 'default');
 });
 
-test('uses the default when the storage is blocked', () => {
+test('remembers the full width apart from the size', () => {
+  const storage = memory();
+  useStorage({ value: storage });
+  assert.equal(loadLogWide(), false);
+  saveLogWide(true);
+  assert.equal(loadLogWide(), true);
+  assert.equal(loadLogSize(), 'default');
+  saveLogWide(false);
+  assert.equal(storage.items.size, 0);
+  assert.equal(loadLogWide(), false);
+});
+
+test('uses the defaults when the storage is blocked', () => {
   useStorage({
     get() {
       throw new Error('blocked');
     }
   });
   assert.equal(loadLogSize(), 'default');
+  assert.equal(loadLogWide(), false);
   assert.doesNotThrow(() => saveLogSize('smaller'));
+  assert.doesNotThrow(() => saveLogWide(true));
 });

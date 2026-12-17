@@ -14,7 +14,12 @@ The Files view selects a file with a form (`#switch-logs`) that works without sc
 
 A line without a level, such as a stack trace, is shown in the colour of the line with a level that it follows. The lines that Berlioz prints on the console (`[BERLIOZ_INIT]` and others starting with `[BERLIOZ_`), in files that capture the standard output, have their prefix in pink (`.berlioz-prefix`), and the class `warn` or `error` from their own status only (`WARN`, `FAIL`). They neither take the level of the lines before them nor pass theirs on. Only lines that start with the prefix are recognized, so not those with a timestamp or ANSI codes before it. The development host's `devConsoleLogSamples` writes a sample of the current console format and one of the legacy format.
 
-The "Text size" selector of a raw log has three sizes, Default, Smaller and Smallest, so that fewer lines wrap on large screens; none is larger than the default. The script shows the selector, applies the size as `data-rawlog-size` on the page, so that it stays when another file is shown, and remembers it in the browser's `localStorage` (`bzadmin.rawlog-size`, see `lib/log-size.js`). It is not sent to the server. When storage is blocked, the size lasts until the page is left.
+A raw log has two display options, so that fewer lines wrap on large screens. They are independent:
+
+- **Text size:** Default, Smaller or Smallest; none is larger than the default.
+- **Full width:** the log file shown (`#log-content`, with its heading and forms) takes the width of the window less a margin, the only content wider than the page. Off by default. The checkbox is not shown when the window has no more room than the page. The list of files and the other views keep the page width.
+
+The script shows the options and applies them as `data-rawlog-size` and `data-rawlog-wide` on the page, so that they stay when another file is shown. It remembers them in the browser's `localStorage` (`bzadmin.rawlog-size` and `bzadmin.rawlog-wide`, see `lib/log-display.js`); they are not sent to the server. When storage is blocked, they last until the page is left.
 
 ## Compressed log files
 

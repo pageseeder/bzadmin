@@ -909,15 +909,18 @@
     <xsl:when test="log"><a href="{f:to-path('/bzadmin/logs/raw')}?name={encode-for-uri(log/@name)}"><i><xsl:value-of select="log/@name"/></i></a></xsl:when>
     <xsl:otherwise><i><xsl:value-of select="no-log/@name"/></i></xsl:otherwise>
   </xsl:choose></h2>
-  <!-- Shown by the script, which applies and remembers the size -->
+  <!-- Shown by the script, which applies and remembers the width and the size -->
   <xsl:if test="log">
-  <label class="rawlog-size" hidden="hidden">Text size
-    <select id="rawlog-size" autocomplete="off">
-      <option value="default">Default</option>
-      <option value="smaller">Smaller</option>
-      <option value="smallest">Smallest</option>
-    </select>
-  </label>
+  <div class="rawlog-options" hidden="hidden">
+    <label class="rawlog-wide"><input type="checkbox" id="rawlog-wide" autocomplete="off"/> Full width</label>
+    <label>Text size
+      <select id="rawlog-size" autocomplete="off">
+        <option value="default">Default</option>
+        <option value="smaller">Smaller</option>
+        <option value="smallest">Smallest</option>
+      </select>
+    </label>
+  </div>
   </xsl:if>
   </div>
   <xsl:if test="no-log[@reason = 'busy']">

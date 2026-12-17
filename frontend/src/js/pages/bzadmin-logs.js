@@ -4,7 +4,7 @@ import { describeMatches, highlightPattern, isProblem, matches, toFilter, MAX_FI
 /** The most occurrences of the filter highlighted, so that a short filter stays fast. */
 const MAX_HIGHLIGHTS = 2000;
 import { fetchDocument, post, reloadFragment, swapFragment } from '../lib/http.js';
-import { loadLogSize, saveLogSize, toLogSize } from '../lib/log-size.js';
+import { loadLogSize, loadLogWide, saveLogSize, saveLogWide, toLogSize } from '../lib/log-display.js';
 
 /** The maximum number of lines of a raw log kept in the page when new lines are added. */
 const MAX_LINES = 5000;
@@ -15,22 +15,30 @@ const page = document.querySelector(
 );
 if (page) {
   /**
-   * Applies a text size to the raw log: on the page, so that it stays when another file is shown,
-   * and in the selector, which is part of the swapped content.
+   * Shows the text size and width of the raw log, kept on the page so that they stay when another
+   * file is shown, in their controls, which are part of the swapped content.
    */
-  const applyLogSize = (size) => {
-    page.dataset.rawlogSize = size;
-    const select = page.querySelector('#rawlog-size');
-    if (!select) return;
-    select.value = size;
-    select.closest('label').hidden = false;
+  const showLogOptions = () => {
+    const options = page.querySelector('.rawlog-options');
+    if (!options) return;
+    options.querySelector('#rawlog-size').value = page.dataset.rawlogSize;
+    options.querySelector('#rawlog-wide').checked = page.dataset.rawlogWide === 'true';
+    options.hidden = false;
   };
-  applyLogSize(loadLogSize());
+  page.dataset.rawlogSize = loadLogSize();
+  page.dataset.rawlogWide = loadLogWide();
+  showLogOptions();
 
   // When choosing the text size of the raw log
   on(page, 'change', '#rawlog-size', (event, select) => {
-    applyLogSize(toLogSize(select.value));
+    page.dataset.rawlogSize = toLogSize(select.value);
     saveLogSize(select.value);
+  });
+
+  // When showing the raw log at the width of the window, or of the page
+  on(page, 'change', '#rawlog-wide', (event, checkbox) => {
+    page.dataset.rawlogWide = checkbox.checked;
+    saveLogWide(checkbox.checked);
   });
 
   /** Shows a log file in place of the list of files, and of their size by date, or of the log file shown. */
@@ -47,7 +55,7 @@ if (page) {
     );
     if (!doc) return;
     page.querySelector('#log-days')?.remove();
-    applyLogSize(page.dataset.rawlogSize);
+    showLogOptions();
   };
 
   // When selecting a log file to view
@@ -87,7 +95,7 @@ if (page) {
     // The file was rotated or truncated: show it again from its end
     if (log.dataset.reset === 'true') {
       content.replaceChildren(...document.adoptNode(fetched).childNodes);
-      applyLogSize(page.dataset.rawlogSize);
+      showLogOptions();
       // A compressed log has no new lines to show
       const anchor = content.querySelector('#follow-log [type=submit]') ?? content.querySelector('pre.rawlog');
       flash(anchor, 'The log file was replaced: showing its end');

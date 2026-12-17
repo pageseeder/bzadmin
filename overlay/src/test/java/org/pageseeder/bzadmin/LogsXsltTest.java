@@ -294,15 +294,16 @@ final class LogsXsltTest {
   }
 
   @Test
-  void offersTheTextSizesOfARawLogToTheScript() throws Exception {
+  void offersTheWidthAndTextSizesOfARawLogToTheScript() throws Exception {
     String html = compact(page("bzadmin-logs-raw", "logs-raw", "ok",
         "<log id='0123456789abcdef' name='app.log' size='20' truncated='false' reset='false' cursor='00ff.12.3'>"
         + "<line position='0' n='1'>one</line></log>"));
-    assertTrue(html.contains("<label class=\"rawlog-size\" hidden>"), "Hidden without script: " + html);
+    assertTrue(html.contains("<div class=\"rawlog-options\" hidden>"), "Hidden without script: " + html);
+    assertTrue(html.contains("<input type=\"checkbox\" id=\"rawlog-wide\" autocomplete=\"off\"> Full width</label>"), html);
     assertTrue(html.contains("<option value=\"default\">Default</option><option value=\"smaller\">Smaller</option>"
         + "<option value=\"smallest\">Smallest</option>"), html);
     String missing = page("bzadmin-logs-raw", "logs-raw", "ok", "<no-log name='gone.log'/>");
-    assertFalse(missing.contains("rawlog-size"), "Nothing to resize: " + missing);
+    assertFalse(missing.contains("rawlog-options"), "Nothing to resize: " + missing);
   }
 
   @Test

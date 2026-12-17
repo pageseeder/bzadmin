@@ -177,7 +177,7 @@
   }
 
   /* raw logs */
-  /* The name of the file, and the size of the text on the right */
+  /* The name of the file, and the width and text size on the right */
   .rawlog-heading {
     display: flex;
     flex-wrap: wrap;
@@ -189,14 +189,26 @@
       overflow-wrap: anywhere;
     }
   }
-  .rawlog-size:not([hidden]) {
+  .rawlog-options:not([hidden]) {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    font-weight: normal;
-    white-space: nowrap;
+    gap: var(--space-2) var(--space-5);
+    label {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-weight: normal;
+      white-space: nowrap;
+    }
     select {
       width: auto;
+    }
+    /* The window has no more room than the page */
+    @media (width < 78rem) {
+      .rawlog-wide {
+        display: none;
+      }
     }
   }
   #earlier-log p {
@@ -252,6 +264,14 @@
       font-variant-numeric: tabular-nums;
       user-select: none;
     }
+  }
+
+  /*
+    At full width, the log file shown extends beyond the page width on large screens, centred in the window; the rest of the page does not. The margin left in the window is wider than a scrollbar,
+    which 100vw includes.
+  */
+  &[data-rawlog-wide='true'] #log-content:has(.rawlog) {
+    margin-inline: min(0px, 50% - 50vw + 2rem);
   }
 
   /* The text size chosen for the log file shown, so that fewer lines wrap on large screens */
