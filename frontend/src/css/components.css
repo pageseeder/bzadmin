@@ -270,6 +270,78 @@ meter {
   }
 }
 
+/*
+  Switches: an option that applies at once, `<label><input type="checkbox" role="switch"/> Name</label>`.
+  A native checkbox, so that it works with the keyboard, in forms and with `:checked`, without script
+*/
+input[role='switch'] {
+  --switch-track: var(--dark-neutral);
+  --switch-thumb: var(--surface);
+
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  width: 1.75rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--switch-track);
+  cursor: pointer;
+  transition: background-color var(--duration-fast);
+  vertical-align: middle;
+
+  &::before {
+    content: '';
+    display: block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background: var(--switch-thumb);
+    transition: translate var(--duration-fast);
+  }
+  &:checked {
+    --switch-track: var(--accent);
+
+    &::before {
+      translate: 0.75rem;
+    }
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* Backgrounds are removed in forced colours: the system colours instead */
+  @media (forced-colors: active) {
+    --switch-track: ButtonText;
+    --switch-thumb: ButtonFace;
+    forced-color-adjust: none;
+
+    &:checked {
+      --switch-track: Highlight;
+      --switch-thumb: HighlightText;
+    }
+    &:disabled {
+      --switch-track: GrayText;
+      opacity: 1;
+    }
+  }
+}
+
+label:has(> input[role='switch']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+  font-weight: normal;
+
+  &:has(> :disabled) {
+    cursor: not-allowed;
+  }
+}
+
 /* Dialogs (see the bzadmin-dialog template): a fixed header and footer around a body that scrolls */
 .dialog {
   background: var(--surface-floating);

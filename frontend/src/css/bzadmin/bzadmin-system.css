@@ -170,9 +170,6 @@
     margin: 0;
   }
   .threads-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25em;
     margin-inline-start: var(--space-3);
   }
 }

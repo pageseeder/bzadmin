@@ -25,6 +25,8 @@ them, whether the audit log records every operation, and whether the root logger
 how to check the retention of the container's request log. The Configuration view of the Logs page shows the retention of
 each file appender. See [security checks](../guides/security.md#logging).
 
+Options that apply at once, such as Hide idle threads or Full width, are shown as switches instead of checkboxes.
+
 ## Upcoming 0.14.2
 
 The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release

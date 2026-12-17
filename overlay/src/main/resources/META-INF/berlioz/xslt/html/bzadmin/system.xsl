@@ -784,8 +784,8 @@
           <option value="{current-grouping-key()}"><xsl:value-of select="concat(current-grouping-key(), ' (', f:count(count(current-group())), ')')"/></option>
         </xsl:for-each-group>
       </select>
-      <label class="threads-toggle"><input type="checkbox" id="hide-daemon-threads" autocomplete="off"/> Hide daemon threads</label>
-      <label class="threads-toggle"><input type="checkbox" id="hide-idle-threads" autocomplete="off"/> Hide idle threads</label>
+      <label class="threads-toggle"><input type="checkbox" role="switch" id="hide-daemon-threads" autocomplete="off"/> Hide daemon threads</label>
+      <label class="threads-toggle"><input type="checkbox" role="switch" id="hide-idle-threads" autocomplete="off"/> Hide idle threads</label>
       <span id="threads-scope" class="threads-scope" role="status" hidden="hidden"></span>
     </div>
     <p id="threads-delta" class="threads-delta">

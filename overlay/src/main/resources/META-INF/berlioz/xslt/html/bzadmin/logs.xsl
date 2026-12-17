@@ -801,7 +801,7 @@
       <div class="events-filter" hidden="hidden">
         <label for="filter-events">Filter events</label>
         <input type="search" id="filter-events" maxlength="256" autocomplete="off" spellcheck="false" aria-describedby="filter-events-status"/>
-        <label class="events-filter-problems"><input type="checkbox" id="filter-events-problems" autocomplete="off" aria-describedby="filter-events-status"/> Only warnings and errors</label>
+        <label class="events-filter-problems"><input type="checkbox" role="switch" id="filter-events-problems" autocomplete="off" aria-describedby="filter-events-status"/> Only warnings and errors</label>
         <span id="filter-events-status" class="events-filter-status" role="status"/>
       </div>
       <form id="set-threshold" action="{f:xml-url('/bzadmin/api/logs/recent/threshold')}" method="post">
@@ -921,7 +921,7 @@
   <!-- Shown by the script, which applies and remembers the width and the size -->
   <xsl:if test="log">
   <div class="rawlog-options" hidden="hidden">
-    <label class="rawlog-wide"><input type="checkbox" id="rawlog-wide" autocomplete="off"/> Full width</label>
+    <label class="rawlog-wide"><input type="checkbox" role="switch" id="rawlog-wide" autocomplete="off"/> Full width</label>
     <label>Text size
       <select id="rawlog-size" autocomplete="off">
         <option value="default">Default</option>
@@ -1048,7 +1048,7 @@
                   <xsl:with-param name="requests-only" select="not($all)"/>
                 </xsl:apply-templates>
               </select>
-              <label class="request-log-all"><input type="checkbox" id="request-log-all" name="all" value="true">
+              <label class="request-log-all"><input type="checkbox" role="switch" id="request-log-all" name="all" value="true">
                 <xsl:if test="$all"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
                 <xsl:if test="empty($request-files)"><xsl:attribute name="disabled">disabled</xsl:attribute></xsl:if>
               </input> Show all log files</label>
@@ -1588,7 +1588,7 @@
   The table of the requests by address range, address, User Agent, group of User Agent, path, directory, method,
   referrer or host of the referrer, with its notes.
   The first 10 values are shown, the others returned by the generator (up to 100, 50 ranges) only when
-  the checkbox under the table is checked, without script (:has in the CSS); the Other row of each
+  the switch under the table is on, without script (:has in the CSS); the Other row of each
   state counts what it does not show, so that the shares add up.
 -->
 <xsl:template match="ranges|addresses|agents|agent-groups|paths|directories|methods|referers|referer-hosts" mode="bzadmin-request-count-table">
@@ -1670,7 +1670,7 @@
     </table>
     </sortable-table></div>
     <xsl:if test="$more">
-      <p class="request-more-toggle"><label><input type="checkbox"/> Show the top <xsl:value-of select="f:count(count($values))"/></label></p>
+      <p class="request-more-toggle"><label><input type="checkbox" role="switch"/> Show the top <xsl:value-of select="f:count(count($values))"/></label></p>
     </xsl:if>
     </div>
     <xsl:if test="number(@not-path) gt 0">
@@ -1704,7 +1704,7 @@
 
 <!--
   The most recent requests that match, most recent first, with their referrer and User Agent as
-  columns that a checkbox shows (by CSS, without script)
+  columns that a switch shows (by CSS, without script)
 -->
 <xsl:template match="rows" mode="bzadmin-request-rows">
   <xsl:param name="log" as="element(request-log)"/>
@@ -1716,7 +1716,7 @@
         <xsl:otherwise>The <xsl:value-of select="f:count(@kept)"/><xsl:value-of select="if (@kept = '1') then ' request' else ' requests'"/> that match.</xsl:otherwise>
       </xsl:choose>
       <xsl:text> Bytes are as logged by the server: Jetty's default format includes the response headers, while Tomcat's and Apache's usual formats count the body only.</xsl:text></p>
-    <p class="request-details-toggle"><label><input type="checkbox" id="show-request-details"/> Show the referrer and User Agent</label></p>
+    <p class="request-details-toggle"><label><input type="checkbox" role="switch" id="show-request-details"/> Show the referrer and User Agent</label></p>
     <div class="table-scroll" tabindex="0" role="group" aria-label="Most recent requests"><sortable-table>
     <table class="basic-table request-rows-table" aria-label="Most recent requests">
       <thead>

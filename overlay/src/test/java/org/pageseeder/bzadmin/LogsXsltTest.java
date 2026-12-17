@@ -299,7 +299,7 @@ final class LogsXsltTest {
         "<log id='0123456789abcdef' name='app.log' size='20' truncated='false' reset='false' cursor='00ff.12.3'>"
         + "<line position='0' n='1'>one</line></log>"));
     assertTrue(html.contains("<div class=\"rawlog-options\" hidden>"), "Hidden without script: " + html);
-    assertTrue(html.contains("<input type=\"checkbox\" id=\"rawlog-wide\" autocomplete=\"off\"> Full width</label>"), html);
+    assertTrue(html.contains("<input type=\"checkbox\" role=\"switch\" id=\"rawlog-wide\" autocomplete=\"off\"> Full width</label>"), html);
     assertTrue(html.contains("<option value=\"default\">Default</option><option value=\"smaller\">Smaller</option>"
         + "<option value=\"smallest\">Smallest</option>"), html);
     String missing = page("bzadmin-logs-raw", "logs-raw", "ok", "<no-log name='gone.log'/>");
@@ -473,9 +473,9 @@ final class LogsXsltTest {
     assertTrue(html.contains("<input type=\"search\" id=\"filter-events\" maxlength=\"256\""), html);
     assertTrue(html.contains("aria-describedby=\"filter-events-status\""), html);
     assertTrue(html.contains("<span id=\"filter-events-status\" class=\"events-filter-status\" role=\"status\"></span></div>"), "In the filter: " + html);
-    assertTrue(html.contains("<input type=\"checkbox\" id=\"filter-events-problems\""), "The warnings and errors only: " + html);
+    assertTrue(html.contains("<input type=\"checkbox\" role=\"switch\" id=\"filter-events-problems\""), "The warnings and errors only: " + html);
     assertTrue(html.contains("> Only warnings and errors</label>"), "A visible label: " + html);
-    assertTrue(html.contains("<tr class=\"info\">"), "The level that the checkbox filters by: " + html);
+    assertTrue(html.contains("<tr class=\"info\">"), "The level that the switch filters by: " + html);
     assertTrue(html.indexOf("<div class=\"panel recent-events-panel\">") < html.indexOf("filter-events"), "In the panel: " + html);
     // What the filter matches beyond the text shown: the full logger and thread names
     assertTrue(html.contains("title=\"org.example.service.OrderService (http-worker-3)\""), html);
@@ -743,7 +743,7 @@ final class LogsXsltTest {
   void listsOnlyTheRequestLogsUnlessAsked() throws Exception {
     String html = requests("", content("logs-requests", "ok", "<no-log reason='no-file'/>"));
     assertFalse(html.contains("<option value=\"fedcba9876543210\""), "Not app.log: " + html);
-    assertTrue(html.contains("<input type=\"checkbox\" id=\"request-log-all\" name=\"all\" value=\"true\"> Show all log files"), html);
+    assertTrue(html.contains("<input type=\"checkbox\" role=\"switch\" id=\"request-log-all\" name=\"all\" value=\"true\"> Show all log files"), html);
     String all = requests("<parameter name='all'>true</parameter>", content("logs-requests", "ok", "<no-log reason='no-file'/>"));
     assertTrue(all.contains("<option value=\"fedcba9876543210\">app.log (2 KB)</option>"), all);
     assertTrue(all.contains("id=\"request-log-all\" name=\"all\" value=\"true\" checked>"), all);
@@ -950,17 +950,17 @@ final class LogsXsltTest {
         .replaceFirst("<ranges .*?</ranges>", ranges.toString())
         .replaceFirst("<addresses .*?</addresses>", addresses.toString());
     String html = requests("", content("logs-requests", "ok", log));
-    // The 11th address is hidden until the checkbox is checked
+    // The 11th address is hidden until the switch is on
     assertTrue(html.contains("<tr><td class=\"request-value\"><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;ip=203.0.113.10\""), html);
     assertTrue(html.contains("<tr class=\"request-more\"><td class=\"request-value\"><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;ip=203.0.113.11\""), html);
-    assertTrue(html.contains("<label><input type=\"checkbox\"> Show the top 25</label>"), html);
-    assertTrue(html.contains("<label><input type=\"checkbox\"> Show the top 12</label>"), html);
+    assertTrue(html.contains("<label><input type=\"checkbox\" role=\"switch\"> Show the top 25</label>"), html);
+    assertTrue(html.contains("<label><input type=\"checkbox\" role=\"switch\"> Show the top 12</label>"), html);
     // Other while hidden counts the 15 hidden addresses (1019 down to 1005) and the others
     assertTrue(html.contains("<tr class=\"request-other request-other-shown\"><td data-sort=\"\">Other (20 values)</td><td class=\"number\" data-sort=\"15185\">15,185</td>"), html);
     assertTrue(html.contains("<tr class=\"request-other request-other-all\"><td data-sort=\"\">Other (5 values)</td><td class=\"number\" data-sort=\"5\">5</td>"), html);
     // Ranges have no Other of their own: only the one of the hidden ranges (2 + 1)
     assertTrue(html.contains("<tr class=\"request-other request-other-shown\"><td data-sort=\"\">Other (2 values)</td><td class=\"number\" data-sort=\"3\">3</td>"), html);
-    // A table with no more values than shown has no checkbox and one Other
+    // A table with no more values than shown has no switch and one Other
     assertFalse(html.contains("Show the top 3<"), "Not for the groups: " + html);
     assertTrue(html.contains("<tr class=\"request-other\"><td data-sort=\"\">Other (1 value)</td>"), html);
   }
@@ -977,7 +977,7 @@ final class LogsXsltTest {
     // Each status tag in the colour of its class in the chart
     assertTrue(html.contains("<span class=\"tag request-status slot-3\">404</span>"), html);
     assertTrue(html.contains("<td class=\"number\" data-sort=\"-1\">—</td>"), "No bytes: " + html);
-    assertTrue(html.contains("<input type=\"checkbox\" id=\"show-request-details\">"), html);
+    assertTrue(html.contains("<input type=\"checkbox\" role=\"switch\" id=\"show-request-details\">"), html);
     assertTrue(html.contains("The last 2 of the 10 requests that match. Bytes are as logged by the server: Jetty's default format includes the response headers"), html);
   }
 

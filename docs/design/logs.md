@@ -17,7 +17,7 @@ A line without a level, such as a stack trace, is shown in the colour of the lin
 A raw log has two display options, so that fewer lines wrap on large screens. They are independent:
 
 - **Text size:** Default, Smaller or Smallest; none is larger than the default.
-- **Full width:** the log file shown (`#log-content`, with its heading and forms) takes the width of the window less a margin, the only content wider than the page. Off by default. The checkbox is not shown when the window has no more room than the page. The list of files and the other views keep the page width.
+- **Full width:** the log file shown (`#log-content`, with its heading and forms) takes the width of the window less a margin, the only content wider than the page. Off by default. The switch is not shown when the window has no more room than the page. The list of files and the other views keep the page width.
 
 The script shows the options and applies them as `data-rawlog-size` and `data-rawlog-wide` on the page, so that they stay when another file is shown. It remembers them in the browser's `localStorage` (`bzadmin.rawlog-size` and `bzadmin.rawlog-wide`, see `lib/log-display.js`); they are not sent to the server. When storage is blocked, they last until the page is left.
 
@@ -258,10 +258,10 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 - The Status panel has a switch, Status (shown first) and Method, with the same two radio buttons and no script; without methods (an empty result), there is no switch. Methods are a table with their count and share, without a chart: methods have no fixed colours, and a few values need none.
 - Paths have their own panel, with the same switch: Paths, shown first, and Directories. With a status filter, such as `status=404`, the panel shows the most requested missing paths.
 - Referrers have their own panel after Paths, with the same switch: Hosts, shown first, and URLs (the referrers as logged). The hosts include the site's own, which the generator cannot tell apart. With a status filter, such as `status=404`, the panel shows the pages that link to missing ones. A log in the NCSA format has no referrers, and no panel.
-- A table of counts with more values than it shows has a checkbox under it, "Show the top *n*", that shows the others with CSS (`:has()`), without script. Each state has its own Other row: while the values are hidden, it counts them with the generator's Other, so that the shares add up to 100% either way. Sorting keeps the hidden values hidden, so the values shown are always the largest.
+- A table of counts with more values than it shows has a switch under it, "Show the top *n*", that shows the others with CSS (`:has()`), without script. Each state has its own Other row: while the values are hidden, it counts them with the generator's Other, so that the shares add up to 100% either way. Sorting keeps the hidden values hidden, so the values shown are always the largest.
 - Values in the tables link to the same view with that value added as a filter (`status` with a code or class, `ip` with a range's CIDR or an address, `agent` with the string, its first 256 characters when longer, `agent-group` with a group, `path` with a path, its start and `*` when it was cut, or a directory and `*`, `method` with a method, `-` included, `hour` with an hour of the chart or of its table, `referer-host` with a host, `-` included, `referer` with a referrer, `-` included, its start and `*` when it was cut), so filters can be added without typing them. `-`, addresses that are names and the directory `/` are not links: no filter selects only the paths at the root.
 - The filters in effect are a list under the key metrics, labelled "Filtered by", in the order of the generator: each item has the name of the filter, its value in `<code>`, and a link that removes it (an icon, with "Remove this filter" as its title and "Remove the *name* filter" as hidden text). The link is the same view without that filter, the others and the number of rows kept (`f:request-url` with an empty value), so it works without script, and with script it is shown in place like the other links. With more than one filter, "Show every request" after the list removes them all; with one, its remove link does. The list is a `<ul role="list">`, since Safari drops the semantics of a list without markers, laid out as a flex box rather than with `display: contents`, which may drop them too.
-- Rows are in a `<sortable-table>`, most recent first, with the time, client (and user), request (its query, from `?`, in the muted colour of secondary text), status and bytes as columns. The referrer and User Agent are in the row's tooltip, and a checkbox shows them as columns with CSS (`:has()`), without script.
+- Rows are in a `<sortable-table>`, most recent first, with the time, client (and user), request (its query, from `?`, in the muted colour of secondary text), status and bytes as columns. The referrer and User Agent are in the row's tooltip, and a switch shows them as columns with CSS (`:has()`), without script.
 - The filters form works without script, as a `GET` form. With script, `bzadmin-logs.js` replaces `#request-log-view` in place, puts the file and filters in the address (`history.pushState`, without blank filters or the default number of rows) and shows the analysis again on Back and Forward. A response that is not OK (an invalid filter, a file gone, too many reads) is opened as a page, which explains it.
 
 ### Privacy and security
@@ -310,7 +310,7 @@ Tests: the matching rule is a function in `frontend/src/js/lib/` with its own te
 
 Since 0.14.3.
 
-A checkbox after the text filter, "Only warnings and errors" (`#filter-events-problems`), shows only the events at `WARN` or `ERROR`. Like the text filter, it narrows what the page already shows, without a read or a change to `GetRecentEvents`, and it is shown by the script only. It does not change the capture threshold: the other events are still captured, and shown again when it is cleared.
+A switch after the text filter, "Only warnings and errors" (`#filter-events-problems`), shows only the events at `WARN` or `ERROR`. Like the text filter, it narrows what the page already shows, without a read or a change to `GetRecentEvents`, and it is shown by the script only. It does not change the capture threshold: the other events are still captured, and shown again when it is cleared.
 
 - **With the text filter:** an event must match both. Escape in the text field clears the text only.
 - **Level:** read from the class of the row (`warn`, `error`), not from its text.
@@ -318,7 +318,7 @@ A checkbox after the text filter, "Only warnings and errors" (`#filter-events-pr
 - **Refresh, threshold and key metrics:** as for the text filter: it applies again to the new rows, and the key metrics still count every event kept.
 - **Address:** kept as `level=warn`, next to `q`; a parameter of the page only. Other values are ignored.
 
-Tests: `event-filter.test.js` covers the levels and the status line; `LogsXsltTest` the checkbox, its label and the class of the rows.
+Tests: `event-filter.test.js` covers the levels and the status line; `LogsXsltTest` the switch, its label and the class of the rows.
 
 ## Implementation and tests
 

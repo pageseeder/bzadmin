@@ -990,7 +990,7 @@
     </xsl:when>
   </xsl:choose>
   <div class="panel security-controls">
-    <label class="security-filter"><input type="checkbox" id="security-action-only"/> Only what needs attention or to be verified</label>
+    <label class="security-filter"><input type="checkbox" role="switch" id="security-action-only"/> Only what needs attention or to be verified</label>
     <dl class="security-results" aria-label="Results">
       <div><dt><span class="tag warning">Attention</span></dt><dd>Should change</dd></div>
       <div><dt><span class="tag verify">Verify</span></dt><dd>Check on the host</dd></div>
