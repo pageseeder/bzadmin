@@ -38,7 +38,8 @@ final class DiagnosticsTest {
   void summarisesTheVersions() throws Exception {
     Document xml = summary(host);
     assertEquals(System.getProperty("bzadmin.version"), xpath(xml, "//component[@name='bzadmin']/@version"));
-    assertTrue(xpath(xml, "//component[@name='berlioz']/@version").startsWith("0.14."), "Berlioz from its manifest");
+    assertEquals(System.getProperty("bzadmin.berlioz.expected"), xpath(xml, "//component[@name='berlioz']/@version"),
+        "Berlioz from its manifest");
     String java = xpath(xml, "//component[@name='java']/@version");
     assertTrue(java.startsWith(System.getProperty("bzadmin.java.expected")), java);
     assertEquals("net.sf.saxon.TransformerFactoryImpl", xpath(xml, "//component[@name='xslt']/@factory"));

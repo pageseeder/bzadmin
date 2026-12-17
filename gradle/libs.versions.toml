@@ -1,5 +1,9 @@
 [versions]
+# The minimum Berlioz of the overlay: it compiles and runs its unit tests against it, and publishes it as its
+# dependency. Raise it only when the overlay needs a newer API, not because a newer version is available
 berlioz = "0.14.7"
+# The latest Berlioz, for the test host (dev server and packaged-host tests); `-PtestBerlioz=minimum` selects the other
+latest-berlioz = "0.14.8"
 logback = "1.5.38"
 slf4j = "2.0.20"
 xmlwriter = "1.1.1"
@@ -25,6 +29,8 @@ jspecify = "1.0.1"
 slf4j-api              = { module = "org.slf4j:slf4j-api",                                  version.ref = "slf4j" }
 berlioz                = { module = "org.pageseeder.berlioz:pso-berlioz",                   version.ref = "berlioz" }
 berlioz-kickstart      = { module = "org.pageseeder.berlioz:pso-berlioz-kickstart",         version.ref = "berlioz" }
+latest-berlioz         = { module = "org.pageseeder.berlioz:pso-berlioz",                   version.ref = "latest-berlioz" }
+latest-berlioz-kickstart = { module = "org.pageseeder.berlioz:pso-berlioz-kickstart",       version.ref = "latest-berlioz" }
 xmlwriter              = { module = "org.pageseeder.xmlwriter:pso-xmlwriter",               version.ref = "xmlwriter" }
 glassfish-json         = { module = "org.glassfish:javax.json",                             version.ref = "glassfish-json" }
 junit-bom              = { module = "org.junit:junit-bom",                                  version.ref = "junit-jupiter" }

@@ -25,11 +25,18 @@ val frontendVersion: String by extra
 // The static files of the overlay, which Jetty only serves from JARs (see overlayStaticJar)
 val overlayStaticDir = overlayProject.layout.projectDirectory.dir("src/main/resources/META-INF/resources")
 
+// The Berlioz of the host (`-PtestBerlioz=minimum`): the latest by default, for the dev server and the packaged-host
+// tests; the minimum of the overlay to qualify it. The host's version wins over the overlay's, as in any host
+val testBerlioz = providers.gradleProperty("testBerlioz").getOrElse("latest")
+require(testBerlioz in listOf("latest", "minimum")) { "testBerlioz must be latest or minimum: $testBerlioz" }
+val berlioz = if (testBerlioz == "latest") libs.latest.berlioz.asProvider() else libs.berlioz.asProvider()
+val berliozKickstart = if (testBerlioz == "latest") libs.latest.berlioz.kickstart else libs.berlioz.kickstart
+
 dependencies {
   implementation(overlayProject)
 
   // Used by SecurityHeadersFilter
-  implementation(libs.berlioz)
+  implementation(berlioz)
 
   // Required for Web App
   providedCompile(libs.servlet.api)
@@ -41,7 +48,7 @@ dependencies {
   runtimeOnly(libs.saxon.he)
   runtimeOnly(libs.logback.core)
   runtimeOnly(libs.logback.classic)
-  runtimeOnly(libs.berlioz.kickstart)
+  runtimeOnly(berliozKickstart)
 
   // The cache managers of DevCacheManagers: EHCache 2, and JCache with EHCache 3 and Caffeine
   implementation(libs.ehcache)
@@ -369,7 +376,10 @@ require(testJdk >= 11) { "testJdk must be 11 or later: $testJdk" }
 val testContainer = providers.gradleProperty("testContainer").getOrElse("jetty10")
 require(testContainer in listOf("jetty10", "tomcat9")) { "testContainer must be jetty10 or tomcat9: $testContainer" }
 
-fun Test.runOnHost(war: Provider<RegularFile>) {
+// The Berlioz version a host's tests expect
+val berliozExpected = if (testBerlioz == "latest") libs.versions.latest.berlioz else libs.versions.berlioz.asProvider()
+
+fun Test.runOnHost(war: Provider<RegularFile>, berliozVersion: Provider<String> = berliozExpected) {
   group = "verification"
   testClassesDirs = integrationTest.output.classesDirs
   classpath = integrationTest.runtimeClasspath
@@ -382,6 +392,7 @@ fun Test.runOnHost(war: Provider<RegularFile>) {
   systemProperty("bzadmin.frontend.version", frontendVersion)
   systemProperty("bzadmin.java.expected", testJdk.toString())
   systemProperty("bzadmin.container", testContainer)
+  systemProperty("bzadmin.berlioz.expected", berliozVersion.get())
   systemProperty("berlioz.mode", "test")
   // Disposable log directory (logback-test.xml in the fixtures), and a sensitive system property
   val logs = layout.buildDirectory.dir("test-logs/$name").get().asFile
@@ -397,7 +408,7 @@ fun Test.runOnHost(war: Provider<RegularFile>) {
 }
 
 val hostTest = tasks.register<Test>("hostTest") {
-  description = "Runs the packaged-host tests (Java 11 and Jetty 10, or -PtestJdk and -PtestContainer)"
+  description = "Runs the packaged-host tests (Java 11, Jetty 10 and the latest Berlioz, or -PtestJdk, -PtestContainer and -PtestBerlioz)"
   runOnHost(warTestHost.flatMap { it.archiveFile })
   systemProperty("bzadmin.fixtures.output", layout.buildDirectory.dir("test-fixtures").get().asFile.path)
   val noLogback = warNoLogbackHost.flatMap { it.archiveFile }
@@ -441,7 +452,8 @@ val warStagedHost = tasks.register<War>("warStagedHost") {
 
 tasks.register<Test>("hostTestStaged") {
   description = "Runs the packaged-host tests against the staged overlay (Java 11 and Jetty 10, or -PtestJdk and -PtestContainer)"
-  runOnHost(warStagedHost.flatMap { it.archiveFile })
+  // The consumer declares the minimum Berlioz, which a host that declares only the overlay gets
+  runOnHost(warStagedHost.flatMap { it.archiveFile }, libs.versions.berlioz.asProvider())
   val staged = stagingRepo.get().dir("org/pageseeder/berlioz/pso-bzadmin/$version").asFile
   systemProperty("bzadmin.staged.jar", staged.resolve("pso-bzadmin-$version.jar").path)
   // A snapshot is published under the timestamp of its latest build, from the Maven metadata

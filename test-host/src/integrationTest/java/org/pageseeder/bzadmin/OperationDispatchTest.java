@@ -413,7 +413,7 @@ final class OperationDispatchTest {
      * <p>Errors that Berlioz sends to the error page of the container ({@code berlioz.errors.handle}
      * is false in the test host) have the headers of that page, outside the admin URLs: the container
      * resets the response for it. Here, Berlioz's {@code ErrorHandlerServlet} ({@code no-store}) or
-     * the {@code error} service of the host ({@code no-cache}).
+     * the {@code error} service of the host ({@code no-cache}, {@code private, no-cache} since Berlioz 0.14.8).
      */
     @Test
     void neverStoresResponses() throws Exception {
@@ -440,7 +440,7 @@ final class OperationDispatchTest {
       for (HttpResponse<String> response : errors) {
         assertTrue(response.statusCode() >= 400, response.uri().toString());
         String cacheControl = response.headers().firstValue("Cache-Control").orElse("");
-        assertTrue(cacheControl.equals("no-store") || cacheControl.equals("no-cache"), response.uri() + ": " + cacheControl);
+        assertTrue(List.of("no-store", "no-cache", "private, no-cache").contains(cacheControl), response.uri() + ": " + cacheControl);
       }
       assertTrue(host.get("/bzadmin/services/lookup.src?url=/bzadmin/config").headers().firstValue("ETag").isPresent(), "ETag kept");
       HttpResponse<String> html = host.get("/bzadmin/config.html");
