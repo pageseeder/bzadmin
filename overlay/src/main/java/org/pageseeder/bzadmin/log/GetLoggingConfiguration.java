@@ -118,36 +118,13 @@ public final class GetLoggingConfiguration implements Generator {
 
   private static void details(LoggingConfiguration c, OutputWriter out) {
     out.startArray("appenders", ContextOption.JSON_ONLY);
-    for (LoggingConfiguration.Appender a : c.appenders) {
-      out.startObject("appender");
-      out.field("id", a.id);
-      out.optionalField("name", a.name);
-      out.field(CLASS, a.className);
-      out.field("started", a.started);
-      out.field("writes", a.writes);
-      if (a.capture) out.field("capture", true);
-      out.optionalField("file", a.file);
-      if (a.retention != null) out.field("retention", a.retention.toString());
-      if (a.maxHistory > 0) out.field("max-history", a.maxHistory);
-      out.optionalField("holder", a.holder);
-      out.field("loggers", String.join(" ", a.loggers));
-      out.endObject();
-    }
+    for (LoggingConfiguration.Appender a : c.appenders) appender(a, out);
     out.endArray();
 
     out.startObject("loggers");
     out.field("total", c.loggerTotal);
     out.startArray(ITEMS, ContextOption.JSON_ONLY);
-    for (LoggingConfiguration.Logger l : c.loggers) {
-      out.startObject("logger");
-      out.field("name", l.name);
-      if (l.level != null) out.field("level", l.level.toString());
-      if (l.effectiveLevel != null) out.field("effective-level", l.effectiveLevel.toString());
-      out.field("additive", l.additive);
-      out.field("output", l.output);
-      out.field("appenders", String.join(" ", l.appenders));
-      out.endObject();
-    }
+    for (LoggingConfiguration.Logger l : c.loggers) logger(l, out);
     out.endArray();
     out.endObject();
 
@@ -170,20 +147,49 @@ public final class GetLoggingConfiguration implements Generator {
     out.field("warnings", c.warnings);
     out.field("infos", c.infos);
     out.startArray(ITEMS, ContextOption.JSON_ONLY);
-    for (LoggingConfiguration.Status s : c.statuses) {
-      out.startObject("status");
-      out.field("level", s.level);
-      out.field("time", Instant.ofEpochMilli(s.time).toString());
-      out.optionalField("origin", s.origin);
-      out.field("message", s.message);
-      out.startArray("causes", ContextOption.JSON_ONLY);
-      for (LoggingConfiguration.Cause cause : s.causes) {
-        out.startObject("cause");
-        out.field(CLASS, cause.className);
-        out.optionalField("message", cause.message);
-        out.endObject();
-      }
-      out.endArray();
+    for (LoggingConfiguration.Status s : c.statuses) status(s, out);
+    out.endArray();
+    out.endObject();
+  }
+
+  private static void appender(LoggingConfiguration.Appender a, OutputWriter out) {
+    out.startObject("appender");
+    out.field("id", a.id);
+    out.optionalField("name", a.name);
+    out.field(CLASS, a.className);
+    out.field("started", a.started);
+    out.field("writes", a.writes);
+    if (a.capture) out.field("capture", true);
+    out.optionalField("file", a.file);
+    if (a.retention != null) out.field("retention", a.retention.toString());
+    if (a.maxHistory > 0) out.field("max-history", a.maxHistory);
+    out.optionalField("holder", a.holder);
+    out.field("loggers", String.join(" ", a.loggers));
+    out.endObject();
+  }
+
+  private static void logger(LoggingConfiguration.Logger l, OutputWriter out) {
+    out.startObject("logger");
+    out.field("name", l.name);
+    if (l.level != null) out.field("level", l.level.toString());
+    if (l.effectiveLevel != null) out.field("effective-level", l.effectiveLevel.toString());
+    out.field("additive", l.additive);
+    out.field("output", l.output);
+    out.field("appenders", String.join(" ", l.appenders));
+    out.endObject();
+  }
+
+  private static void status(LoggingConfiguration.Status s, OutputWriter out) {
+    out.startObject("status");
+    out.field("level", s.level);
+    out.field("time", Instant.ofEpochMilli(s.time).toString());
+    out.optionalField("origin", s.origin);
+    out.field("message", s.message);
+    out.startArray("causes", ContextOption.JSON_ONLY);
+    for (LoggingConfiguration.Cause cause : s.causes) {
+      out.startObject("cause");
+      out.field(CLASS, cause.className);
+      out.optionalField("message", cause.message);
       out.endObject();
     }
     out.endArray();
