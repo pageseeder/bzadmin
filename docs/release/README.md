@@ -27,6 +27,8 @@ each file appender. See [security checks](../guides/security.md#logging).
 
 Options that apply at once, such as Hide idle threads or Full width, are shown as switches instead of checkboxes.
 
+Select boxes are as high as text inputs, in Safari too.
+
 ## Upcoming 0.14.2
 
 The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release

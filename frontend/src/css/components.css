@@ -249,7 +249,6 @@ meter {
   flex: 1 1 auto;
   min-width: 0;
   border: 1px solid var(--border);
-  padding: var(--space-3);
 }
 
 .input-group-label {

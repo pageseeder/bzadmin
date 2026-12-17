@@ -92,6 +92,8 @@ foreground/background roles; disabled buttons use explicit text, background and 
 roles without suppressing pointer hover explanations. Keyboard focus uses an offset
 `:focus-visible` outline across links, controls and summaries. The shared page shell starts
 with a “Skip to content” link, visible on focus, targeting the main landmark without JavaScript.
+Selects are as high as text inputs in every browser: `base.css` removes their native appearance and draws the arrow
+as a `background-image`, so set their `background-color`, never the `background` shorthand.
 Options that apply at once are switches (`components.css`): `<label><input type="checkbox" role="switch"/> Name</label>`.
 The role alone styles the checkbox and its label, without a class or script; it stays a native checkbox, so scripts
 listen to `change`, and CSS uses `:has(:checked)`. Use a plain checkbox for a choice that applies only when its form is submitted.
