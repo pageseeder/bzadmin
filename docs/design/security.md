@@ -38,6 +38,9 @@ The generator decides the result of each check and writes its category and facts
 | `berlioz` | `control-key` | `configured` (`true` or `false`) | `observed`. Never the key, its length or a strength score |
 | `berlioz` | `error-detail` | `value` of `berlioz.errors.detail` (`minimal`, `standard`, `full`; an unrecognized value is reported as `minimal`, as Berlioz treats it) | `full`: `attention` in production, `observed` in dev., `verify` when unset. Otherwise `observed` |
 | `berlioz` | `profiling` | `enabled` (`berlioz.profile`) | `true`: `attention` in production, `observed` in dev., `verify` when unset. `false`: `observed` |
+| `logging` | `log-retention` | `never-rolled`, `never-deleted`, `time-limited`, `size-limited`, `unknown`: the number of file appenders for each [retention](logging-configuration.md#appenders) | `never-rolled` or `never-deleted` above 0: `attention` in production, `verify` when unset. Otherwise `unknown` above 0: `verify` in every environment. Otherwise `time-limited` above 0: `observed` in dev., otherwise `verify` (logback has no accessor for `totalSizeCap`). Otherwise `observed` |
+| `logging` | `log-location` | `exposed` (the number of appenders with a file or archives in the web application, outside `WEB-INF` and `META-INF`), `unknown` (as `log-retention`) | `attention` in every environment when `exposed` is above 0. Otherwise `verify` when `unknown` is above 0, otherwise `observed` |
+| `logging` | `audit-log` | `records` (`all`, `refused` or `none`), `level` (the effective level of `org.pageseeder.bzadmin.audit`), `output` (whether an appender that writes receives its events) | `all`: `observed`. Otherwise `attention` in every environment: with `refused` (level `WARN`), successful operations are not recorded |
 | `session` | `session-tracking` | `modes` (`ServletContext.getEffectiveSessionTrackingModes()`: `COOKIE`, `URL`, `SSL`) | `URL` included: `observed` in dev., otherwise `attention` (session IDs in URLs leak through logs, history and the `Referer` header). Otherwise `observed` |
 | `session` | `session-cookie-secure` | `configured` (`SessionCookieConfig.isSecure()`) | `observed` when `true`. Otherwise `verify`: `false` is also the value when nothing is configured, and containers can set the attribute themselves, so the page says to check the `Set-Cookie` header |
 | `session` | `session-cookie-http-only` | `configured` (`SessionCookieConfig.isHttpOnly()`) | As `session-cookie-secure` |
@@ -55,6 +58,16 @@ The generator decides the result of each check and writes its category and facts
 | `transport` | `direct-access` | None | Always `verify`: whether the container is reachable without the proxy |
 
 A check whose source is unavailable is left out, and the page shows "Not available" in its row, rather than guessing: for example the servlet context outside a request that the filter processed, a container that does not implement a Servlet 4.0 method, or one that does not report its servlet registrations. Absent is not `observed`.
+
+### Logging
+
+The logging checks read logback's configuration as it is now, as the Configuration view of the Logs page does ([logging configuration](logging-configuration.md)), through `LoggingReview`. They are left out without logback 1.5 or later, and `log-location` also when the web application is not in a directory (`ServletContext.getRealPath("/")` is `null`).
+
+- **Every file appender counts**, started or not: one that stopped because the disk is full still has no limit.
+- **Retention** is what logback enforces. The application cannot see another tool, such as `logrotate`, that rotates the files; the fix says so.
+- **Location** compares paths as configured and with symbolic links resolved: the directory of the file and, for a rolling file, the directory of its archives up to the first conversion word of the file name pattern. It opens no file and writes no path.
+- **Audit** follows levels, additivity and appenders. It does not read turbo filters or the filters of an appender, which can also drop events. When the logger does not exist yet, its closest ancestor applies; the check does not create it.
+- **Unknown** are custom rolling policies, a fixed window without a size-based trigger, `SiftingAppender` (which creates appenders as events come), and appenders past the limit of the inspection, counted as one. Other appenders that write to files without extending logback's `FileAppender` are not seen, nor are the container's request logs.
 
 ### Client address
 
@@ -118,14 +131,14 @@ The heading has an info button whose popover says what the view is: checks of wh
 
 A one-line note follows when the environment hint needs action: an alert for an invalid value, a warning for `development` (it makes development settings look acceptable), and an accent note when it is not set. There is none for `production`, which the key metric shows. The popover of the Environment hint check explains what each value does.
 
-A panel follows with, on the left, a filter, "Only what needs attention or to be verified", which hides the observed and unavailable rows and the categories left without a row (in CSS, without script), and on the right, the legend of the results, in a few words each. They stack on a narrow screen. Then each category is a table with its heading, in the order above: Admin access, Berlioz configuration, Sessions, Container, Network and transport. The tables have the same four columns, which line up:
+A panel follows with, on the left, a filter, "Only what needs attention or to be verified", which hides the observed and unavailable rows and the categories left without a row (in CSS, without script), and on the right, the legend of the results, in a few words each. They stack on a narrow screen. Then each category is a table with its heading, in the order above: Admin access, Berlioz configuration, Logging, Sessions, Container, Network and transport. The tables have the same four columns, which line up:
 
 | Column | Content |
 | --- | --- |
 | Check | The name of the check, with an info button whose popover says **why it matters**: the same guidance as the [security checks guide](../guides/security.md), so that the page is self-contained and links to no external page from a check. |
 | Result | Attention uses the warning tag, Observed the plain tag, and Verify an outlined tag, so no result reads as a pass. |
 | Finding | A short fact, such as `full`, "Not configured in the application" or "Cannot be seen by the application". For Attention, a "How to fix" disclosure in the warning colour, open; for Verify, a "What to check" disclosure in the accent colour, closed. An open disclosure has a tinted background with an edge in its colour. They depend on the facts (Jetty or Tomcat, the uncovered roots) and, for a setting acceptable only in development without a hint, start with "Unless this host is used for development". |
-| Where | Where the check is set: a property (`berlioz.errors.detail`), a part of `web.xml`, a container file (`jetty.xml`, `server.xml`, from the facts), the proxy or the network. A global setting links to the Config page, the fallback login to its Login view. |
+| Where | Where the check is set: a property (`berlioz.errors.detail`), a part of `web.xml`, a container file (`jetty.xml`, `server.xml`, from the facts), the proxy or the network. A global setting links to the Config page, the fallback login to its Login view, the logging checks to the Configuration view of the Logs page. |
 
 Rows are in a fixed order, not sortable. The page has no colour or wording that suggests a score.
 
@@ -133,13 +146,14 @@ The view ends with **Test from outside** (`#security-outside`): most of what is 
 
 ## Constraints
 
-- **Read-only:** opening the view reads settings and servlet context values only. It changes no state, sends no request, opens no file and does not create a session.
+- **Read-only:** opening the view reads settings, servlet context values and the configuration of the logging framework only. It changes no state, sends no request, opens no file and does not create a session.
 - **No secrets:** never the password, hash, control key, user names or the values of unrecognized settings. Facts are fixed vocabularies, booleans and numbers, except the session cookie name, which is shown only when it has a standard prefix.
 - **No inference beyond the settings:** the view does not claim what cookies browsers receive, which control URLs are reachable from outside, or what the transport guarantees. It says what the host must check instead.
-- **Reuse:** the fallback-login status comes from `GetAdminLogin.status`, the mapping and filter checks from `InstallationCheck` and `BerliozMappings`, the load status from Berlioz's load diagnostics, and the ceiling from `AccessCeiling`. The container facts come from `ContainerServlets`, which the Overview uses too. No check duplicates a rule kept elsewhere.
+- **Reuse:** the fallback-login status comes from `GetAdminLogin.status`, the mapping and filter checks from `InstallationCheck` and `BerliozMappings`, the load status from Berlioz's load diagnostics, and the ceiling from `AccessCeiling`. The container facts come from `ContainerServlets`, which the Overview uses too, and the logging facts from the inspection of the Logs page. No check duplicates a rule kept elsewhere.
 - **No probing:** the container checks read registrations and parameters only. They do not request a directory, a `.jsp` file or a `PUT`, which would be a request and could have side effects.
 
 ## Tests
 
 - **Unit tests** (`SecurityChecksTest`): the result of each check for every environment (unset, `development`, `production`, invalid), from the facts. The container facts from servlet registrations (`ContainerServlets`): Jetty's and Tomcat's parsing of each parameter, the precedence of Jetty's context parameter, `NoJspServlet`, JSP engines found by name or class but not by mapping, the handler of the JSP extensions (an engine, the default servlet for an unmapped extension, Berlioz's `NotFoundServlet` on Jetty and on Tomcat, another servlet, nothing, and the most exposed of several), no default servlet, and an unknown class.
+- **Logback tests** (`LogbackInspectionTest`): the retention of each rolling policy, a size cap without a maximum history, unknown appenders, files and archives in the web application (directly, by a relative path or by a link) and in `WEB-INF`, and the audit logger by level, additivity and ancestor.
 - **Packaged-host tests** (`SecurityReviewTest`): the view for each `HostExample`. They check the order and categories of the checks, its facts against the test hosts' descriptors and configuration (`web-container.xml` configures sessions; the others keep the container's defaults), on each test container: on Jetty 10, `NoJspServlet` (no JSP engine in the test hosts) handling the JSP extensions and no listings, which Kickstart's web fragment turns off, with welcome files from servlets; on Tomcat 9, an active JSP servlet mapped to `*.jsp` (Jasper, as a Tomcat has it) handling them and listings off. `PrefixHostTest`, without Kickstart, checks Jetty's own defaults: listings allowed and needing attention. They also check the environment hint switched by a configuration reload, the absence of the fixture secrets in every format and of `Set-Cookie`, that the page has a table for each category, the filter and the disclosures, and that only the Security view shows the checks.

@@ -132,7 +132,18 @@ the status is computed from and what "writes" means.
 Each appender once, by identity: an ID within the response, its name, its class, whether it is started and
 whether it writes, its file for a `FileAppender` (`getFile()`, as the log directories already show), the loggers it
 is attached to, and the appender that holds it, if any. Appenders that are not started come first. At most 200.
-No other property is read: encoders, patterns, hosts, users or passwords of network appenders are not shown.
+Since 0.14.3, what limits its files (`retention`), absent for an appender that does not write to files:
+
+| `retention` | Condition |
+| --- | --- |
+| `never-rolled` | A `FileAppender` that is not a `RollingFileAppender`. |
+| `never-deleted` | A time-based rolling policy without `maxHistory`: logback then ignores `totalSizeCap` too, with a WARN status. |
+| `time-limited` | A time-based rolling policy with `maxHistory`, reported as `max-history`: a number of periods of the file name pattern, not of days or files. logback has no accessor for `totalSizeCap` or the `maxFileSize` of `SizeAndTimeBasedRollingPolicy`, so whether the total size is limited is not reported. |
+| `size-limited` | A fixed window with a size-based trigger: the size and the number of files are limited. |
+| `unknown` | Any other rolling policy or trigger, or a `SiftingAppender`. |
+
+The directory of the archives is read from the file name pattern for the [Security view](security.md#logging), and
+not written. No other property is read: encoders, patterns, hosts, users or passwords of network appenders are not shown.
 
 ### Loggers
 
@@ -191,7 +202,7 @@ Configuration view. It writes the details only with `view=config`.
   <resets count="1" last="2026-11-10T01:02:03Z"/>
   <!-- With view=config -->
   <appender id="a2" name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender" started="false"
-            writes="false" file="/var/log/app/app.log" loggers="ROOT"/>
+            writes="false" file="/var/log/app/app.log" retention="time-limited" max-history="30" loggers="ROOT"/>
   <appender id="a1" name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender" started="true" writes="true" loggers="ROOT"/>
   <appender id="a3" name="bzadmin-recent-events" class="org.pageseeder.bzadmin.log.LogbackBackend$Capture"
             started="true" writes="false" capture="true" loggers="ROOT"/>

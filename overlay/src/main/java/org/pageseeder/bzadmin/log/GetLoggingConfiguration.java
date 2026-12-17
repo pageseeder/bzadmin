@@ -27,7 +27,8 @@ import org.pageseeder.bzadmin.log.LoggingConfiguration.Verdict;
  *   <issue type="stopped-appender" severity="error" appender="a2" name="FILE"/>
  *   <resets count="1" last="2026-11-10T01:02:03Z"/>
  *   <!-- With view=config -->
- *   <appender id="a2" name="FILE" class="..." started="false" writes="false" file="/var/log/app/app.log" loggers="ROOT"/>
+ *   <appender id="a2" name="FILE" class="..." started="false" writes="false" file="/var/log/app/app.log"
+ *             retention="never-rolled" loggers="ROOT"/>
  *   <loggers total="1">
  *     <logger name="ROOT" level="INFO" effective-level="INFO" additive="true" output="true" appenders="a1 a2"/>
  *   </loggers>
@@ -126,6 +127,8 @@ public final class GetLoggingConfiguration implements Generator {
       out.field("writes", a.writes);
       if (a.capture) out.field("capture", true);
       out.optionalField("file", a.file);
+      if (a.retention != null) out.field("retention", a.retention.toString());
+      if (a.maxHistory > 0) out.field("max-history", a.maxHistory);
       out.optionalField("holder", a.holder);
       out.field("loggers", String.join(" ", a.loggers));
       out.endObject();

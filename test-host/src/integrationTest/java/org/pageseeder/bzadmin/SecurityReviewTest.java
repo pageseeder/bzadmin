@@ -31,13 +31,13 @@ final class SecurityReviewTest {
   /** The checks, in the order of the view. */
   private static final List<String> CHECKS = List.of("environment", "access-ceiling", "berlioz-mapping", "admin-filter",
       "admin-filter-coverage", "admin-filter-order", "fallback-login", "local-proxy", "configuration-load", "control-network",
-      "control-key", "error-detail", "profiling", "session-tracking", "session-cookie-secure", "session-cookie-http-only",
+      "control-key", "error-detail", "profiling", "log-retention", "log-location", "audit-log", "session-tracking", "session-cookie-secure", "session-cookie-http-only",
       "session-cookie-prefix", "session-timeout", "jsp-servlet", "directory-listing", "default-servlet-writes",
       "server-header", "error-pages", "request-https", "client-address", "https-everywhere", "proxy-restrictions", "direct-access");
 
   /** The categories of the checks, in the same order. */
   private static final List<String> CATEGORIES = List.of("admin", "admin", "admin", "admin", "admin", "admin", "admin", "admin",
-      "berlioz", "berlioz", "berlioz", "berlioz", "berlioz", "session", "session", "session", "session", "session",
+      "berlioz", "berlioz", "berlioz", "berlioz", "berlioz", "logging", "logging", "logging", "session", "session", "session", "session", "session",
       "container", "container", "container", "container", "container", "transport", "transport", "transport", "transport", "transport");
 
   @ParameterizedTest
@@ -73,6 +73,15 @@ final class SecurityReviewTest {
       assertEquals("true", check(review, "control-key", "configured"));
       assertEquals("minimal", check(review, "error-detail", "value"));
       assertEquals("false", check(review, "profiling", "enabled"));
+
+      // Logging: a plain file appender of the root logger, outside the web application
+      assertEquals("1", check(review, "log-retention", "never-rolled"));
+      assertEquals("0", check(review, "log-retention", "unknown"));
+      assertEquals("verify", check(review, "log-retention", "result"));
+      assertEquals("0", check(review, "log-location", "exposed"));
+      assertEquals("observed", check(review, "log-location", "result"));
+      assertEquals("all", check(review, "audit-log", "records"));
+      assertEquals("observed", check(review, "audit-log", "result"));
 
       // Sessions: configured in web-container.xml, the container's defaults elsewhere
       if (example == HostExample.CONTAINER) {
@@ -157,10 +166,13 @@ final class SecurityReviewTest {
       review = review(admin);
       assertEquals("production", xpath(review, "//security-review/@environment"));
       assertEquals("attention", check(review, "profiling", "result"));
+      assertEquals("attention", check(review, "log-retention", "result"));
+      assertTrue(admin.get("/bzadmin/application.html?view=security").body().contains("1 appender never rolled"), "The finding");
       // Development: expected
       environment(host, config, original, "development", "<berlioz profile=\"true\">");
       review = review(admin);
       assertEquals("observed", check(review, "profiling", "result"));
+      assertEquals("observed", check(review, "log-retention", "result"));
       assertEquals("observed", check(review, "session-tracking", "result"));
       // Invalid: as unset, and reported without its value
       environment(host, config, original, "fixture-secret-environment", "<berlioz>");
@@ -176,7 +188,7 @@ final class SecurityReviewTest {
         assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "No session: " + format);
       }
       String page = admin.get("/bzadmin/application.html?view=security").body();
-      for (String category : List.of("admin", "berlioz", "session", "container", "transport")) {
+      for (String category : List.of("admin", "berlioz", "logging", "session", "container", "transport")) {
         assertTrue(page.contains("id=\"security-category-" + category + "\""), category);
       }
       assertTrue(page.contains("popovertarget=\"security-info-control-key\""), "Why each check matters");

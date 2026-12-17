@@ -3,6 +3,7 @@ package org.pageseeder.bzadmin.log;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -32,6 +33,7 @@ import ch.qos.logback.core.joran.spi.JoranException;
 import ch.qos.logback.core.status.ErrorStatus;
 import ch.qos.logback.core.status.WarnStatus;
 import org.pageseeder.bzadmin.log.LoggingConfiguration.Issue;
+import org.pageseeder.bzadmin.log.LoggingConfiguration.Retention;
 import org.pageseeder.bzadmin.log.LoggingConfiguration.Verdict;
 
 /**
@@ -337,6 +339,112 @@ final class LogbackInspectionTest {
     assertEquals("a.b", LogbackInspection.parent("a.b.c", "ROOT"));
     assertEquals("a.B", LogbackInspection.parent("a.B$Inner", "ROOT"));
     assertEquals("ROOT", LogbackInspection.parent("a", "ROOT"));
+  }
+
+  @Test
+  void readsWhatLimitsTheLogFiles() throws JoranException {
+    configure("<configuration>"
+        + rolling("UNLIMITED", "TimeBasedRollingPolicy", "app.%d.log", "")
+        // logback ignores a total size cap without a maximum history
+        + rolling("CAP_ONLY", "TimeBasedRollingPolicy", "cap.%d.log", "<totalSizeCap>1GB</totalSizeCap>")
+        + rolling("AGE", "TimeBasedRollingPolicy", "age.%d.log", "<maxHistory>30</maxHistory>")
+        + rolling("AGE_AND_SIZE", "SizeAndTimeBasedRollingPolicy", "both.%d.%i.log",
+            "<maxFileSize>1MB</maxFileSize><maxHistory>7</maxHistory><totalSizeCap>1GB</totalSizeCap>")
+        + "<appender name='WINDOW' class='ch.qos.logback.core.rolling.RollingFileAppender'><file>" + this.temp + "/window.log</file>"
+        + "<rollingPolicy class='ch.qos.logback.core.rolling.FixedWindowRollingPolicy'><fileNamePattern>" + this.temp + "/window.%i.log</fileNamePattern></rollingPolicy>"
+        + "<triggeringPolicy class='ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy'><maxFileSize>1MB</maxFileSize></triggeringPolicy>"
+        + "<encoder><pattern>%msg</pattern></encoder></appender>"
+        + "<appender name='CONSOLE' class='ch.qos.logback.core.ConsoleAppender'><encoder><pattern>%msg</pattern></encoder></appender>"
+        + "<root level='INFO'><appender-ref ref='UNLIMITED'/><appender-ref ref='CAP_ONLY'/><appender-ref ref='AGE'/>"
+        + "<appender-ref ref='AGE_AND_SIZE'/><appender-ref ref='WINDOW'/><appender-ref ref='CONSOLE'/></root></configuration>");
+    root().addAppender(file("plain", this.temp.resolve("plain.log")));
+    LoggingConfiguration c = this.backend.configuration();
+    assertEquals(Retention.NEVER_DELETED, appender(c, "UNLIMITED").retention);
+    assertEquals(Retention.NEVER_DELETED, appender(c, "CAP_ONLY").retention);
+    assertEquals(Retention.TIME_LIMITED, appender(c, "AGE").retention);
+    assertEquals(30, appender(c, "AGE").maxHistory);
+    assertEquals(Retention.TIME_LIMITED, appender(c, "AGE_AND_SIZE").retention);
+    assertEquals(7, appender(c, "AGE_AND_SIZE").maxHistory);
+    assertEquals(Retention.SIZE_LIMITED, appender(c, "WINDOW").retention);
+    assertEquals(Retention.NEVER_ROLLED, appender(c, "plain").retention);
+    assertNull(appender(c, "CONSOLE").retention);
+    LoggingReview review = review();
+    assertEquals(List.of(1, 2, 2, 1, 0), List.of(review.neverRolled(), review.neverDeleted(), review.timeLimited(),
+        review.sizeLimited(), review.unknown()));
+  }
+
+  @Test
+  void doesNotGuessTheLimitsOfOtherAppenders() {
+    ch.qos.logback.classic.sift.SiftingAppender sifting = new ch.qos.logback.classic.sift.SiftingAppender();
+    sifting.setContext(this.context);
+    sifting.setName("sifting");
+    root().addAppender(sifting);
+    assertEquals(1, review().unknown());
+    // Past the appenders listed, the limits are unknown, not absent
+    for (int i = 0; i < LoggingConfiguration.MAX_APPENDERS; i++) {
+      ConsoleAppender<ILoggingEvent> console = new ConsoleAppender<>();
+      console.setName("console" + i);
+      root().addAppender(console);
+    }
+    assertEquals(2, review().unknown());
+  }
+
+  @Test
+  void findsLogFilesInTheWebApplication() throws Exception {
+    Path webapp = Files.createDirectories(this.temp.resolve("webapp"));
+    root().addAppender(file("outside", this.temp.resolve("webapp-logs/app.log")));
+    root().addAppender(file("protected", webapp.resolve("WEB-INF/logs/app.log")));
+    assertEquals(0, review().exposed(webapp));
+    root().addAppender(file("direct", webapp.resolve("app.log")));
+    assertEquals(1, review().exposed(webapp));
+    root().addAppender(file("nested", webapp.resolve("WEB-INF/../logs/app.log")));
+    assertEquals(2, review().exposed(webapp));
+    // Only the link leads to the web application
+    Path link = Files.createSymbolicLink(this.temp.resolve("link"), webapp.resolve("logs"));
+    root().addAppender(file("linked", link.resolve("linked.log")));
+    assertEquals(3, review().exposed(webapp));
+  }
+
+  @Test
+  void findsArchivesInTheWebApplication() throws JoranException {
+    configure("<configuration>" + rolling("AGE", "TimeBasedRollingPolicy", "webapp/archives/age.%d.log", "<maxHistory>30</maxHistory>")
+        + "<root level='INFO'><appender-ref ref='AGE'/></root></configuration>");
+    assertEquals(1, review().exposed(this.temp.resolve("webapp")));
+    assertEquals(0, review().exposed(this.temp.resolve("other")));
+    assertEquals("/logs/", LogbackInspection.directory("/logs/%d{yyyy/MM, aux}/app.%d.log"));
+    assertNull(LogbackInspection.directory("app.%d.log"));
+    assertNull(LogbackInspection.directory(null));
+  }
+
+  @Test
+  void followsTheAuditLogger() {
+    String audit = "org.pageseeder.bzadmin.audit";
+    assertFalse(review().auditOutput(), "The capture does not write");
+    root().addAppender(file("app", this.temp.resolve("app.log")));
+    assertTrue(review().auditOutput());
+    assertEquals(EventLevel.INFO, review().auditLevel());
+    assertNull(this.context.exists(audit), "Not created by the inspection");
+    // Inherited from its closest ancestor, before the logger exists
+    this.context.getLogger("org.pageseeder").setLevel(Level.WARN);
+    assertEquals(EventLevel.WARN, review().auditLevel());
+    Logger logger = this.context.getLogger(audit);
+    logger.setLevel(Level.INFO);
+    assertEquals(EventLevel.INFO, review().auditLevel());
+    logger.setAdditive(false);
+    assertFalse(review().auditOutput(), "No appender of its own");
+  }
+
+  private LoggingReview review() {
+    LoggingReview review = LoggingReview.of(this.backend.configuration());
+    assertNotNull(review);
+    return review;
+  }
+
+  /** An appender with its file in the temporary folder, and a rolling policy with these options. */
+  private String rolling(String name, String policy, String pattern, String options) {
+    return "<appender name='" + name + "' class='ch.qos.logback.core.rolling.RollingFileAppender'><file>" + this.temp + "/" + name + ".log</file>"
+        + "<rollingPolicy class='ch.qos.logback.core.rolling." + policy + "'><fileNamePattern>" + this.temp + "/" + pattern + "</fileNamePattern>"
+        + options + "</rollingPolicy><encoder><pattern>%msg</pattern></encoder></appender>";
   }
 
   private Logger root() {

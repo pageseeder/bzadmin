@@ -7,7 +7,7 @@ application can observe about its own deployment. Each check has one of three re
 - **Verify:** something the application cannot establish from inside. The view says what to check on the host.
 - **Observed:** a fact, or a setting as expected.
 
-The checks are grouped by category, one table each: Admin access, Berlioz configuration, Sessions,
+The checks are grouped by category, one table each: Admin access, Berlioz configuration, Logging, Sessions,
 Container, and Network and transport. Each row has the check (its info button says why it matters), its
 result, a short finding, and where the check is set: a property, a part of `web.xml`, a container file, the
 proxy or the network. "Only what needs attention or to be verified" hides the rest.
@@ -87,6 +87,47 @@ default, or `standard` elsewhere.
 
 `berlioz.profile=true` records the time of each generator and transformation, for development. Leave it off
 elsewhere.
+
+## Logging
+
+These checks read the configuration of logback, and need logback 1.5 or later. The
+[Configuration view](../design/logging-configuration.md) of the Logs page shows the appenders, with the
+retention of each.
+
+### Log retention
+
+Log files without a limit fill the disk, and keep personal data longer than needed. A file that is never
+rolled, or archives that are never deleted, need attention in production. In logback, limit both the age and
+the total size:
+
+```xml
+<rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+  <fileNamePattern>/var/log/app/app.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+  <maxFileSize>50MB</maxFileSize>
+  <maxHistory>30</maxHistory>
+  <totalSizeCap>1GB</totalSizeCap>
+</rollingPolicy>
+```
+
+`maxHistory` limits the age of the archives, not their size, and logback ignores `totalSizeCap` without it.
+logback does not let the application read `totalSizeCap`, so files limited by age are marked Verify (Observed
+in development): check that the policy has one. If another tool, such as `logrotate`, rotates the files, the
+application cannot see it.
+
+### Log location
+
+The container can serve any file of the web application outside `WEB-INF` and `META-INF`. Log files or archives
+there need attention in every environment: write them elsewhere, and delete those left behind.
+
+### Audit log
+
+The logger `org.pageseeder.bzadmin.audit` records operations at `INFO`, and refused operations and failed
+logins at `WARN` (see [audit](../access.md#audit)). With a higher level, or without an appender that writes,
+records are lost without any error, so this needs attention in every environment:
+
+```xml
+<logger name="org.pageseeder.bzadmin.audit" level="INFO"/>
+```
 
 ## Sessions
 

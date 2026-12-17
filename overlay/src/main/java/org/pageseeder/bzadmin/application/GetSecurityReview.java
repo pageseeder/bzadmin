@@ -1,5 +1,6 @@
 package org.pageseeder.bzadmin.application;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -10,6 +11,7 @@ import javax.servlet.ServletContext;
 import javax.servlet.SessionCookieConfig;
 import javax.servlet.SessionTrackingMode;
 
+import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.BerliozOption;
 import org.pageseeder.berlioz.GlobalSettings;
 import org.pageseeder.berlioz.content.Generator;
@@ -30,13 +32,14 @@ import org.pageseeder.bzadmin.berlioz.BerliozMappings;
 import org.pageseeder.bzadmin.application.SecurityChecks.Check;
 import org.pageseeder.bzadmin.application.SecurityChecks.Environment;
 import org.pageseeder.bzadmin.application.SecurityChecks.Hint;
+import org.pageseeder.bzadmin.log.LoggingReview;
 
 /**
  * The checks of the Security view of the Application page ({@code docs/design/security.md}): what
  * the application can observe of its own deployment, each with its category and the result
  * {@code attention}, {@code observed} or {@code verify}.
  *
- * <p>It only reads settings, the servlet context and what {@code AdminFilter} recorded of the request's
+ * <p>It only reads settings, the servlet context, the configuration of the logging framework and what {@code AdminFilter} recorded of the request's
  * forwarding: it changes nothing, sends no request, opens no
  * file and does not create a session. It never writes a password, hash, key or user name. A check
  * whose source is not available is left out.
@@ -48,7 +51,7 @@ import org.pageseeder.bzadmin.application.SecurityChecks.Hint;
  * }</pre>
  *
  * @author Christophe Lauret
- * @version 0.14.2
+ * @version 0.14.3
  * @since 0.14.2
  */
 public final class GetSecurityReview implements Generator {
@@ -73,6 +76,7 @@ public final class GetSecurityReview implements Generator {
     checks.add(SecurityChecks.errorDetail(DetailLevel.parse(GlobalSettings.get(BerliozOption.ERROR_DETAIL))
         .name().toLowerCase(Locale.ROOT), env));
     checks.add(SecurityChecks.profiling(GlobalSettings.has(BerliozOption.PROFILE), env));
+    logging(context, env, checks);
     if (context != null) sessions(context, env, checks);
     if (context != null) containerServlets(context, checks);
     String container = ContainerServlets.container(req.getEnvironment().getServerInfo());
@@ -125,6 +129,20 @@ public final class GetSecurityReview implements Generator {
     boolean localProxy = "plain".equals(status) && "true".equals(GlobalSettings.get(AdminFilter.LOCAL_PROXY));
     checks.add(SecurityChecks.fallbackLogin(status, env));
     checks.add(SecurityChecks.localProxy(localProxy, env));
+  }
+
+  /**
+   * The log files and the audit log: left out when the logging framework cannot be inspected, and the
+   * location of the files also when the web application is not in a directory.
+   */
+  private static void logging(@Nullable ServletContext context, Environment env, List<Check> checks) {
+    LoggingReview review = LoggingReview.current();
+    if (review == null) return;
+    checks.add(SecurityChecks.logRetention(review.neverRolled(), review.neverDeleted(), review.timeLimited(),
+        review.sizeLimited(), review.unknown(), env));
+    String root = context != null ? context.getRealPath("/") : null;
+    if (root != null) checks.add(SecurityChecks.logLocation(review.exposed(Path.of(root)), review.unknown()));
+    checks.add(SecurityChecks.auditLog(review.auditLevel(), review.auditOutput()));
   }
 
   /**

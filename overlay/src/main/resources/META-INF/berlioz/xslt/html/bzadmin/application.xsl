@@ -1040,6 +1040,9 @@
                   <xsl:when test="$id = 'admin-filter-coverage' and $security/check[@id = 'admin-filter']/@declared = 'false'">
                     <p class="muted">Not applicable: AdminFilter is not declared.</p>
                   </xsl:when>
+                  <xsl:when test="$category/@name = 'logging' and not($security/check[@category = 'logging'])">
+                    <p class="muted">Not available: needs logback 1.5 or later.</p>
+                  </xsl:when>
                   <xsl:otherwise><p class="muted">Not available: the container does not report it.</p></xsl:otherwise>
                 </xsl:choose>
               </td>
@@ -1050,7 +1053,10 @@
                 </xsl:choose>
                 <xsl:if test="@link">
                   <br/>
-                  <a href="{f:to-path('/bzadmin/config')}{if (@link = 'login') then '?view=login' else ''}"><xsl:value-of select="if (@link = 'login') then 'Login view' else 'Config'"/></a>
+                  <xsl:choose>
+                    <xsl:when test="@link = 'logging'"><a href="{f:to-path('/bzadmin/logs')}?view=config">Logs configuration</a></xsl:when>
+                    <xsl:otherwise><a href="{f:to-path('/bzadmin/config')}{if (@link = 'login') then '?view=login' else ''}"><xsl:value-of select="if (@link = 'login') then 'Login view' else 'Config'"/></a></xsl:otherwise>
+                  </xsl:choose>
                 </xsl:if>
               </td>
             </tr>
@@ -1174,6 +1180,20 @@
     <check id="profiling" label="Profiling" link="config">
       <why>Records the time of each generator and transformation, for development: a cost on every request, and timings in responses.</why>
       <location><code>berlioz.profile</code></location>
+    </check>
+  </category>
+  <category name="logging" title="Logging">
+    <check id="log-retention" label="Log retention" link="logging">
+      <why>Log files without a limit fill the disk, which can stop the application and lose later events; a client that causes many errors can make them grow faster. They also keep personal data, such as addresses and user names, longer than needed. <code>maxHistory</code> limits the age of the archives, not their size: only <code>totalSizeCap</code> does, and logback ignores it without <code>maxHistory</code>.</why>
+      <location>logback configuration</location>
+    </check>
+    <check id="log-location" label="Log location" link="logging">
+      <why>The container can serve the files of the web application to anyone, except those in <code>WEB-INF</code> and <code>META-INF</code>. Log files show addresses, user names, paths and the details of errors.</why>
+      <location>logback configuration</location>
+    </check>
+    <check id="audit-log" label="Audit log" link="logging">
+      <why>The logger <code>org.pageseeder.bzadmin.audit</code> records who did what in the admin pages: operations at <code>INFO</code>, refused operations and failed logins at <code>WARN</code>. A higher level, or no appender, loses them without any error.</why>
+      <location>logback configuration</location>
     </check>
   </category>
   <category name="session" title="Sessions">
@@ -1355,6 +1375,39 @@
   <xsl:value-of select="if (@enabled = 'true') then 'On' else 'Off'"/>
 </xsl:template>
 
+<xsl:template match="check[@id = 'log-retention']" mode="bzadmin-security">
+  <xsl:variable name="findings" select="(
+    if (@never-rolled != '0') then concat(f:appenders(@never-rolled), ' never rolled') else (),
+    if (@never-deleted != '0') then concat(f:appenders(@never-deleted), ' with archives never deleted') else (),
+    if (@time-limited != '0') then concat(f:appenders(@time-limited), ' limited by age, with a total size the application cannot see') else (),
+    if (@size-limited != '0') then concat(f:appenders(@size-limited), ' limited by size') else (),
+    if (@unknown != '0') then concat(f:appenders(@unknown), ' with unknown limits') else ())"/>
+  <xsl:value-of select="if (exists($findings)) then string-join($findings, '; ') else 'No file appender'"/>
+</xsl:template>
+
+<xsl:template match="check[@id = 'log-location']" mode="bzadmin-security">
+  <xsl:choose>
+    <xsl:when test="@exposed != '0'"><xsl:value-of select="f:appenders(@exposed)"/> with files in the web application, outside <code>WEB-INF</code></xsl:when>
+    <xsl:when test="@unknown != '0'">Unknown for <xsl:value-of select="f:appenders(@unknown)"/></xsl:when>
+    <xsl:otherwise>No log file where the container can serve it</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template match="check[@id = 'audit-log']" mode="bzadmin-security">
+  <xsl:choose>
+    <xsl:when test="@output = 'false'">Not written: no appender that writes receives it</xsl:when>
+    <xsl:when test="@records = 'none'">Not recorded: its level is <code><xsl:value-of select="@level"/></code></xsl:when>
+    <xsl:when test="@records = 'refused'">Records refused operations and failed logins only: its level is <code><xsl:value-of select="@level"/></code></xsl:when>
+    <xsl:otherwise>Records every operation and failed login</xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<!-- A number of appenders, from a fact of a logging check -->
+<xsl:function name="f:appenders" as="xs:string">
+  <xsl:param name="count" as="xs:string"/>
+  <xsl:sequence select="concat($count, if ($count = '1') then ' appender' else ' appenders')"/>
+</xsl:function>
+
 <xsl:template match="check[@id = 'session-tracking']" mode="bzadmin-security">
   <xsl:value-of select="if (normalize-space(@modes) = '') then 'No mode' else string-join(for $m in tokenize(@modes, ' ') return if ($m = 'URL') then 'URL rewriting' else if ($m = 'COOKIE') then 'Cookie' else $m, ', ')"/>
 </xsl:template>
@@ -1490,6 +1543,41 @@
 
 <xsl:template match="check[@id = 'profiling']" mode="bzadmin-security-fix">
   <p><xsl:call-template name="bzadmin-security-unless-development"/>remove <code>berlioz.profile</code>, or set it to <code>false</code>.</p>
+</xsl:template>
+
+<xsl:template match="check[@id = 'log-retention']" mode="bzadmin-security-fix">
+  <xsl:choose>
+    <xsl:when test="@never-rolled != '0' or @never-deleted != '0'">
+      <p><xsl:call-template name="bzadmin-security-unless-development"/>roll the files and limit their age and total size, unless another tool, such as <code>logrotate</code>, does so. For example:</p>
+      <pre><code>&lt;rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy"&gt;
+  &lt;fileNamePattern&gt;/var/log/app/app.%d{yyyy-MM-dd}.%i.log.gz&lt;/fileNamePattern&gt;
+  &lt;maxFileSize&gt;50MB&lt;/maxFileSize&gt;
+  &lt;maxHistory&gt;30&lt;/maxHistory&gt;
+  &lt;totalSizeCap&gt;1GB&lt;/totalSizeCap&gt;
+&lt;/rollingPolicy&gt;</code></pre>
+    </xsl:when>
+    <xsl:when test="@time-limited != '0'">
+      <p>Check that the rolling policies have a <code>totalSizeCap</code>: <code>maxHistory</code> does not limit the size of the files, and logback does not let the application read the cap.</p>
+    </xsl:when>
+  </xsl:choose>
+  <xsl:if test="@unknown != '0'">
+    <p>Check what limits the files of the appenders whose limits are unknown, such as a custom rolling policy or a <code>SiftingAppender</code>.</p>
+  </xsl:if>
+</xsl:template>
+
+<xsl:template match="check[@id = 'log-location']" mode="bzadmin-security-fix">
+  <xsl:choose>
+    <xsl:when test="@exposed != '0'"><p>Write the log files and their archives outside the web application, or in <code>WEB-INF</code>, then delete the files left there.</p></xsl:when>
+    <xsl:otherwise><p>Check that no appender writes in the web application outside <code>WEB-INF</code>.</p></xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template match="check[@id = 'audit-log']" mode="bzadmin-security-fix">
+  <p>Set the level of <code>org.pageseeder.bzadmin.audit</code> to <code>INFO</code><xsl:if test="@output = 'false'">, and attach an appender that writes to it or to the root logger</xsl:if>:</p>
+  <pre><code>&lt;logger name="org.pageseeder.bzadmin.audit" level="INFO"&gt;
+  &lt;appender-ref ref="FILE"/&gt;
+&lt;/logger&gt;</code></pre>
+  <p>Leave out the <code>appender-ref</code> if the root logger already has that appender.</p>
 </xsl:template>
 
 <xsl:template match="check[@id = 'session-tracking']" mode="bzadmin-security-fix">

@@ -20,6 +20,7 @@ import org.pageseeder.bzadmin.application.SecurityChecks.Check;
 import org.pageseeder.bzadmin.application.SecurityChecks.Environment;
 import org.pageseeder.bzadmin.application.SecurityChecks.Hint;
 import org.pageseeder.bzadmin.application.SecurityChecks.Result;
+import org.pageseeder.bzadmin.log.EventLevel;
 
 /**
  * The results of the Security view for each environment ({@code docs/design/security.md}).
@@ -117,6 +118,48 @@ final class SecurityChecksTest {
     assertEquals(ATTENTION, SecurityChecks.controlNetwork("lan", PRODUCTION).result);
     assertEquals(ATTENTION, SecurityChecks.controlNetwork("lan", UNSET).result);
     assertEquals(OBSERVED, SecurityChecks.controlNetwork("lan", DEVELOPMENT).result);
+  }
+
+  @Test
+  void flagsLogFilesWithoutLimit() {
+    assertEveryEnvironment(OBSERVED, env -> SecurityChecks.logRetention(0, 0, 0, 0, 0, env));
+    assertEveryEnvironment(OBSERVED, env -> SecurityChecks.logRetention(0, 0, 0, 2, 0, env));
+    assertDevelopmentOnly(env -> SecurityChecks.logRetention(1, 0, 0, 1, 0, env));
+    assertDevelopmentOnly(env -> SecurityChecks.logRetention(0, 1, 1, 0, 0, env));
+    // Limited by age only: the size cap cannot be read
+    assertEquals(VERIFY, SecurityChecks.logRetention(0, 0, 1, 0, 0, PRODUCTION).result);
+    assertEquals(VERIFY, SecurityChecks.logRetention(0, 0, 1, 0, 0, UNSET).result);
+    assertEquals(OBSERVED, SecurityChecks.logRetention(0, 0, 1, 0, 0, DEVELOPMENT).result);
+    // Unknown limits, without hiding a file that has none
+    assertEveryEnvironment(VERIFY, env -> SecurityChecks.logRetention(0, 0, 0, 1, 1, env));
+    assertEquals(ATTENTION, SecurityChecks.logRetention(1, 0, 0, 0, 1, PRODUCTION).result);
+    Check check = SecurityChecks.logRetention(1, 2, 3, 4, 5, PRODUCTION);
+    assertEquals(Category.LOGGING, check.category);
+    assertEquals(List.of("never-rolled", "never-deleted", "time-limited", "size-limited", "unknown"), List.copyOf(check.facts.keySet()));
+    assertEquals(List.of(1, 2, 3, 4, 5), List.copyOf(check.facts.values()));
+  }
+
+  @Test
+  void flagsLogFilesInTheWebApplication() {
+    assertEquals(OBSERVED, SecurityChecks.logLocation(0, 0).result);
+    assertEquals(VERIFY, SecurityChecks.logLocation(0, 1).result);
+    assertEquals(ATTENTION, SecurityChecks.logLocation(1, 1).result);
+  }
+
+  @Test
+  void flagsAnAuditLogThatLosesRecords() {
+    for (EventLevel level : List.of(EventLevel.TRACE, EventLevel.DEBUG, EventLevel.INFO)) {
+      assertEquals(OBSERVED, SecurityChecks.auditLog(level, true).result, level.name());
+      assertEquals("all", SecurityChecks.auditLog(level, true).facts.get("records"));
+    }
+    Check warn = SecurityChecks.auditLog(EventLevel.WARN, true);
+    assertEquals(ATTENTION, warn.result);
+    assertEquals("refused", warn.facts.get("records"));
+    assertEquals("none", SecurityChecks.auditLog(EventLevel.ERROR, true).facts.get("records"));
+    assertEquals("none", SecurityChecks.auditLog(EventLevel.OFF, true).facts.get("records"));
+    Check nowhere = SecurityChecks.auditLog(EventLevel.INFO, false);
+    assertEquals(ATTENTION, nowhere.result);
+    assertEquals("none", nowhere.facts.get("records"));
   }
 
   @Test

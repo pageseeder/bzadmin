@@ -608,7 +608,7 @@ final class LogsXsltTest {
       + "<issue type='startup-file-failed' severity='warning' location='webinf' path='config/logback-test.xml'/>"
       + "<resets count='1' last='2026-11-10T01:01:59Z'/>";
 
-  private static final String DETAILS = "<appender id='a2' name='FILE' class='ch.qos.logback.core.FileAppender' started='false' writes='false' file='/var/log/app.log' loggers='ROOT'/>"
+  private static final String DETAILS = "<appender id='a2' name='FILE' class='ch.qos.logback.core.FileAppender' started='false' writes='false' file='/var/log/app.log' retention='time-limited' max-history='30' loggers='ROOT'/>"
       + "<appender id='a1' name='CONSOLE' class='ch.qos.logback.core.ConsoleAppender' started='true' writes='true' loggers='ROOT'/>"
       + "<loggers total='2'><logger name='ROOT' level='INFO' effective-level='INFO' additive='true' output='true' appenders='a1 a2'/>"
       + "<logger name='org.example.Isolated' effective-level='INFO' additive='false' output='false' appenders=''/></loggers>"
@@ -633,6 +633,7 @@ final class LogsXsltTest {
     assertTrue(html.contains("<div class=\"alert callout\"><p><svg-icon name=\"warning\"></svg-icon> <b>Logging has problems: some events may be lost.</b>"), html);
     assertFalse(html.contains("<span class=\"muted\">logback 1.5.38</span>"), "The implementation only in the key metrics: " + html);
     assertTrue(html.contains("The appender <code>FILE</code> is not started: logback drops its events."), html);
+    assertTrue(html.replaceAll(">\\s+", ">").contains("<td>30 periods"), "Retention: " + html);
     assertTrue(html.contains("At startup, <code>[webinf]/config/logback-test.xml</code> failed to load, and Berlioz used a later file."), html);
     assertTrue(html.contains("<span class=\"tag warning\">not started</span>"), html);
     assertTrue(html.contains("<code>/var/log/app.log</code>"), html);

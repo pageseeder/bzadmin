@@ -19,11 +19,20 @@ import ch.qos.logback.core.ConsoleAppender;
 import ch.qos.logback.core.FileAppender;
 import ch.qos.logback.core.joran.spi.ConfigurationWatchList;
 import ch.qos.logback.core.joran.util.ConfigurationWatchListUtil;
+import ch.qos.logback.core.rolling.FixedWindowRollingPolicy;
+import ch.qos.logback.core.rolling.RollingFileAppender;
+import ch.qos.logback.core.rolling.RollingPolicy;
+import ch.qos.logback.core.rolling.RollingPolicyBase;
+import ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy;
+import ch.qos.logback.core.rolling.TimeBasedRollingPolicy;
+import ch.qos.logback.core.sift.SiftingAppenderBase;
 import ch.qos.logback.core.spi.AppenderAttachable;
 import ch.qos.logback.core.status.Status;
 import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.util.Redaction;
+import org.pageseeder.bzadmin.access.AdminFilter;
 import org.pageseeder.bzadmin.log.LoggingConfiguration.Issue;
+import org.pageseeder.bzadmin.log.LoggingConfiguration.Retention;
 import org.pageseeder.bzadmin.log.LoggingConfiguration.Severity;
 import org.pageseeder.bzadmin.log.LoggingConfiguration.Verdict;
 
@@ -34,7 +43,7 @@ import org.pageseeder.bzadmin.log.LoggingConfiguration.Verdict;
  * {@code AsyncAppender}), at least one of them writes, to {@value #MAX_NESTING} levels. The capture
  * appender of the recent events never writes. A logger <i>has output</i> when an appender that writes is
  * attached to it or, while additivity holds, to one of its ancestors. No property of an appender is read
- * other than its name, class, state and file.
+ * other than its name, class, state, file and, for a rolling file, the limits and the directory of its archives.
  */
 final class LogbackInspection {
 
@@ -118,6 +127,7 @@ final class LogbackInspection {
     List<LoggingConfiguration.Appender> sorted = new ArrayList<>(this.order);
     sorted.sort(Comparator.comparing((LoggingConfiguration.Appender a) -> a.started));
     b.appenders.addAll(sorted.subList(0, Math.min(sorted.size(), LoggingConfiguration.MAX_APPENDERS)));
+    b.moreAppenders = !this.unlisted.isEmpty();
 
     // Loggers, root first then by name
     listed.sort(Comparator.comparing((Logger l) -> l != root).thenComparing(Logger::getName));
@@ -125,6 +135,8 @@ final class LogbackInspection {
     for (Logger logger : listed.subList(0, Math.min(listed.size(), LoggingConfiguration.MAX_LOGGERS))) {
       b.loggers.add(logger(logger, hasOutput(output, logger.getName())));
     }
+
+    b.audit = audit(root, output);
 
     statuses(b, lastReset);
     for (TurboFilter filter : this.context.getTurboFilterList()) b.turboFilters.add(filter.getClass().getName());
@@ -173,6 +185,16 @@ final class LogbackInspection {
     }
   }
 
+  /**
+   * @return the audit logger or, when it does not exist yet, what it would inherit from its closest ancestor.
+   */
+  private LoggingConfiguration.Logger audit(Logger root, Map<String, Boolean> output) {
+    String name = AdminFilter.AUDIT_LOGGER;
+    // Looked up among the loggers found: getting a logger would create it
+    while (!output.containsKey(name)) name = parent(name, root.getName());
+    return logger(this.context.getLogger(name), hasOutput(output, name));
+  }
+
   private static boolean hasOutput(Map<String, Boolean> output, String name) {
     return Boolean.TRUE.equals(output.get(name));
   }
@@ -204,6 +226,7 @@ final class LogbackInspection {
     LoggingConfiguration.Appender recorded = new LoggingConfiguration.Appender("a" + (this.order.size() + 1),
         appender.getName(), appender.getClass().getName(), appender.isStarted(), writes(appender),
         appender == this.capture).at(file, holder != null ? holder.id : null);
+    retention(appender, recorded);
     this.appenders.put(appender, recorded);
     this.order.add(recorded);
     if (appender instanceof AppenderAttachable && nesting < MAX_NESTING) {
@@ -214,6 +237,43 @@ final class LogbackInspection {
       }
     }
     return recorded;
+  }
+
+  /**
+   * Records what limits the files of an appender, and the directory of its archives.
+   */
+  private static void retention(Appender<ILoggingEvent> appender, LoggingConfiguration.Appender recorded) {
+    if (appender instanceof SiftingAppenderBase) {
+      // Creates appenders as events come, which may write to files
+      recorded.retention = Retention.UNKNOWN;
+    } else if (appender instanceof RollingFileAppender) {
+      RollingFileAppender<ILoggingEvent> rolling = (RollingFileAppender<ILoggingEvent>) appender;
+      RollingPolicy policy = rolling.getRollingPolicy();
+      recorded.retention = Retention.UNKNOWN;
+      if (policy instanceof TimeBasedRollingPolicy) {
+        // Without a maximum history, logback also ignores a total size cap, which has no accessor
+        int history = ((TimeBasedRollingPolicy<?>) policy).getMaxHistory();
+        recorded.retention = history > 0 ? Retention.TIME_LIMITED : Retention.NEVER_DELETED;
+        recorded.maxHistory = Math.max(0, history);
+      } else if (policy instanceof FixedWindowRollingPolicy && rolling.getTriggeringPolicy() instanceof SizeBasedTriggeringPolicy) {
+        recorded.retention = Retention.SIZE_LIMITED;
+      }
+      if (policy instanceof RollingPolicyBase) recorded.archives = directory(((RollingPolicyBase) policy).getFileNamePattern());
+    } else if (appender instanceof FileAppender) {
+      recorded.retention = Retention.NEVER_ROLLED;
+    }
+  }
+
+  /**
+   * @param pattern The file name pattern of the archives, such as {@code /logs/app.%d{yyyy-MM-dd}.log}.
+   * @return the directory before its first conversion word, {@code null} when it has none.
+   */
+  static @Nullable String directory(@Nullable String pattern) {
+    if (pattern == null) return null;
+    int word = pattern.indexOf('%');
+    String start = word >= 0 ? pattern.substring(0, word) : pattern;
+    int separator = Math.max(start.lastIndexOf('/'), start.lastIndexOf(File.separatorChar));
+    return separator >= 0 ? start.substring(0, separator + 1) : null;
   }
 
   private boolean writes(Appender<ILoggingEvent> appender) {

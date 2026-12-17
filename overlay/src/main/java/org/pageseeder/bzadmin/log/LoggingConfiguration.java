@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * appenders and one scan of the status messages.
  *
  * @author Christophe Lauret
- * @version 0.14.1
+ * @version 0.14.3
  */
 final class LoggingConfiguration {
 
@@ -67,6 +67,30 @@ final class LoggingConfiguration {
     @Override
     public String toString() {
       return name().toLowerCase(Locale.ROOT);
+    }
+  }
+
+  /** What limits the log files that an appender keeps ({@code docs/design/logging-configuration.md}). */
+  enum Retention {
+
+    /** The file is never rolled: it grows without limit, unless something else rotates it. */
+    NEVER_ROLLED,
+
+    /** The files are rolled, but the archives are never deleted. */
+    NEVER_DELETED,
+
+    /** The archives are deleted after a number of periods; a cap on their size cannot be read. */
+    TIME_LIMITED,
+
+    /** The size and the number of files are limited. */
+    SIZE_LIMITED,
+
+    /** A policy, or an appender, whose limits are not known. */
+    UNKNOWN;
+
+    @Override
+    public String toString() {
+      return name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
   }
 
@@ -139,6 +163,15 @@ final class LoggingConfiguration {
     @Nullable String file;
 
     @Nullable String holder;
+
+    /** What limits its files, {@code null} for an appender that does not write to files. */
+    @Nullable Retention retention;
+
+    /** The number of periods kept, only when {@link Retention#TIME_LIMITED}. */
+    int maxHistory;
+
+    /** The directory of its archives, not written in any output, {@code null} when unknown. */
+    @Nullable String archives;
 
     final List<String> loggers = new ArrayList<>();
 
@@ -238,9 +271,15 @@ final class LoggingConfiguration {
 
   final List<Appender> appenders;
 
+  /** Whether there are more appenders than those listed. */
+  final boolean moreAppenders;
+
   final List<Logger> loggers;
 
   final int loggerTotal;
+
+  /** The audit logger: its effective level and whether it has output, {@code null} when not inspected. */
+  final @Nullable Logger audit;
 
   final List<Status> statuses;
 
@@ -269,6 +308,8 @@ final class LoggingConfiguration {
     this.verdict = b.verdict;
     this.issues = Collections.unmodifiableList(b.issues);
     this.appenders = Collections.unmodifiableList(b.appenders);
+    this.moreAppenders = b.moreAppenders;
+    this.audit = b.audit;
     this.loggers = Collections.unmodifiableList(b.loggers);
     this.loggerTotal = b.loggerTotal;
     this.statuses = Collections.unmodifiableList(b.statuses);
@@ -320,6 +361,10 @@ final class LoggingConfiguration {
     final List<Logger> loggers = new ArrayList<>();
 
     int loggerTotal;
+
+    boolean moreAppenders;
+
+    @Nullable Logger audit;
 
     final List<Status> statuses = new ArrayList<>();
 

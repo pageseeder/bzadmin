@@ -87,6 +87,10 @@ final class NoLogbackHostTest {
     assertEquals("unsupported", xpath(parse(host.get("/bzadmin/application.src").body()), "//logging/@configuration"));
     String html = host.get("/bzadmin/logs.html?view=config").body();
     assertTrue(html.contains("The logging configuration can only be inspected with logback."), html);
+    // Nor do the security checks guess
+    assertEquals("0", xpath(parse(host.get("/bzadmin/application.src?view=security").body()), "count(//security-review/check[@category='logging'])"));
+    String security = host.get("/bzadmin/application.html?view=security").body();
+    assertTrue(security.contains("Not available: needs logback 1.5 or later."), security);
   }
 
   @Test

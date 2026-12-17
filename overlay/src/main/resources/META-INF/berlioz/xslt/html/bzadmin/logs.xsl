@@ -142,7 +142,7 @@
   <section class="panel">
     <h3>Appenders</h3>
     <div class="table-scroll" tabindex="0" role="group" aria-label="Appenders"><table class="basic-table logging-appenders" aria-label="Appenders">
-      <thead><tr><th>Name</th><th>Class</th><th>State</th><th>File</th><th>Loggers</th></tr></thead>
+      <thead><tr><th>Name</th><th>Class</th><th>State</th><th>File</th><th>Retention</th><th>Loggers</th></tr></thead>
       <tbody>
         <xsl:for-each select="appender">
           <tr data-id="{@id}">
@@ -157,6 +157,15 @@
               </xsl:choose>
             </td>
             <td><xsl:if test="@file"><code><xsl:value-of select="@file"/></code></xsl:if></td>
+            <td>
+              <xsl:choose>
+                <xsl:when test="@retention = 'never-rolled'">Never rolled</xsl:when>
+                <xsl:when test="@retention = 'never-deleted'">Archives never deleted</xsl:when>
+                <xsl:when test="@retention = 'time-limited'"><xsl:value-of select="f:count(@max-history)"/> period<xsl:if test="@max-history != '1'">s</xsl:if></xsl:when>
+                <xsl:when test="@retention = 'size-limited'">Limited by size</xsl:when>
+                <xsl:when test="@retention = 'unknown'">Unknown</xsl:when>
+              </xsl:choose>
+            </td>
             <td><xsl:value-of select="tokenize(@loggers, ' ')" separator=", "/></td>
           </tr>
         </xsl:for-each>

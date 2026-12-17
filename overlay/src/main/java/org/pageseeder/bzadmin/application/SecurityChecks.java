@@ -7,13 +7,14 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
+import org.pageseeder.bzadmin.log.EventLevel;
 
 /**
  * The rules of the Security view: the result of each check from its facts and the environment hint
  * ({@code docs/design/security.md}). No setting is read here.
  *
  * @author Christophe Lauret
- * @version 0.14.2
+ * @version 0.14.3
  * @since 0.14.2
  */
 final class SecurityChecks {
@@ -95,6 +96,9 @@ final class SecurityChecks {
 
     /** Berlioz's own settings. */
     BERLIOZ,
+
+    /** The log files and the audit log of the logging framework. */
+    LOGGING,
 
     /** Sessions and their cookie. */
     SESSION,
@@ -261,6 +265,55 @@ final class SecurityChecks {
   static Check profiling(boolean enabled, Environment env) {
     Result result = enabled ? env.developmentOnly(Result.ATTENTION) : Result.OBSERVED;
     return new Check("profiling", Category.BERLIOZ, result).fact("enabled", enabled);
+  }
+
+  /**
+   * Each count is a number of appenders.
+   *
+   * @param neverRolled  Those with a file that only grows.
+   * @param neverDeleted Those whose archives are never deleted.
+   * @param timeLimited  Those that keep archives for a number of periods, whatever their size.
+   * @param sizeLimited  Those that limit the size and the number of files.
+   * @param unknown      Those whose limits are not known.
+   * @return attention when a file grows or its archives accumulate without limit, except in
+   *   development; otherwise verify when the limits are unknown, or do not include a size.
+   */
+  static Check logRetention(int neverRolled, int neverDeleted, int timeLimited, int sizeLimited, int unknown, Environment env) {
+    Result result;
+    if (neverRolled + neverDeleted > 0 && env != Environment.DEVELOPMENT) result = env.developmentOnly(Result.ATTENTION);
+    else if (unknown > 0) result = Result.VERIFY;
+    else if (timeLimited > 0) result = env.developmentOnly(Result.VERIFY);
+    else result = Result.OBSERVED;
+    return new Check("log-retention", Category.LOGGING, result)
+        .fact("never-rolled", neverRolled).fact("never-deleted", neverDeleted)
+        .fact("time-limited", timeLimited).fact("size-limited", sizeLimited).fact("unknown", unknown);
+  }
+
+  /**
+   * @param exposed The number of appenders whose files are in the web application, outside
+   *   {@code WEB-INF} and {@code META-INF}.
+   * @param unknown The number of appenders whose files are not known.
+   */
+  static Check logLocation(int exposed, int unknown) {
+    // No mode needs its log files to be served: in every environment
+    Result result;
+    if (exposed > 0) result = Result.ATTENTION;
+    else result = unknown > 0 ? Result.VERIFY : Result.OBSERVED;
+    return new Check("log-location", Category.LOGGING, result).fact("exposed", exposed).fact("unknown", unknown);
+  }
+
+  /**
+   * @param level  The effective level of the audit logger.
+   * @param output Whether an appender that writes receives its events.
+   * @return attention unless every record is written: operations are logged at {@code INFO}, refused
+   *   operations and failed logins at {@code WARN}.
+   */
+  static Check auditLog(EventLevel level, boolean output) {
+    String records;
+    if (!output || level.compareTo(EventLevel.WARN) > 0) records = "none";
+    else records = level == EventLevel.WARN ? "refused" : "all";
+    return new Check("audit-log", Category.LOGGING, "all".equals(records) ? Result.OBSERVED : Result.ATTENTION)
+        .fact("records", records).fact("level", level.toString()).fact("output", output);
   }
 
   /**
