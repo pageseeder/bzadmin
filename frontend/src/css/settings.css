@@ -111,6 +111,7 @@
   --error-fill-hover: var(--dark-rainbow-red);
   --error-on-fill: #fff;
   --error-subtle: #fff0f4;
+  --berlioz-text: #b3208a; /* the prefix of the console lines of Berlioz in a raw log, pink as its banner */
 
   /* The [app] label of the host's own classes (berlioz.admin.app-package), on --surface */
   --origin-app-text: #7a3497;

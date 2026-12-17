@@ -10,6 +10,9 @@ A red dot marks each available current value. Missing readings leave gaps.
 The Recent view of the Logs page has an option to show only warnings and errors. It combines with the
 text filter, stays in effect after Refresh and is kept in the address (`?level=warn`).
 
+Raw logs show the prefix of the startup and shutdown messages of Berlioz (`[BERLIOZ_INIT]`…) in pink. These
+messages no longer take the colour of an error or warning logged before them.
+
 ## Upcoming 0.14.2
 
 The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release

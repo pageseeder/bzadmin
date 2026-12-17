@@ -294,6 +294,32 @@ final class LogsXsltTest {
   }
 
   @Test
+  void marksTheConsoleLinesOfBerliozInARawLog() throws Exception {
+    String html = page("bzadmin-logs-raw", "logs-raw", "ok",
+        "<log id='0123456789abcdef' name='app.log' size='20' truncated='false' reset='false' cursor='00ff.12.3'>"
+        + "<line position='0' level='ERROR'>ERROR broken</line>"
+        + "<line position='1'>  at Example</line>"
+        + "<line position='2'>[BERLIOZ_INIT] Starting Berlioz 1.0, Java 17</line>"
+        + "<line position='3'>[BERLIOZ_INIT] OK   Mode        dev</line>"
+        + "<line position='4' level='INFO'>[BERLIOZ_INIT] INFO Config      x = y</line>"
+        + "<line position='5'>[BERLIOZ_INIT] FAIL Services    no service configuration</line>"
+        + "<line position='6' level='WARN'>[BERLIOZ_INIT] WARN Config      x = y</line>"
+        + "<line position='7'>[BERLIOZ_INIT] Failed to start after 1 ms</line>"
+        + "<line position='8'>[BERLIOZ_INIT] Lifecycle: (!) Unable to access</line>"
+        + "<line position='9'>[BERLIOZ_INIT] Config: FAIL -----</line>"
+        + "<line position='10' level='WARN'>[BERLIOZ_INIT] WARN Config      x = y</line>"
+        + "<line position='11'>printed by a library</line>"
+        + "<line position='12' level='WARN'>WARN about [BERLIOZ_INIT]</line>"
+        + "<line position='13'>  detail</line></log>");
+    String[] classes = {"error", "error", "", "", "", "error", "warn", "error", "warn", "error", "warn", "", "warn", "warn"};
+    for (int i = 0; i < classes.length; i++) {
+      assertTrue(html.contains("<span class=\"" + classes[i] + "\" data-position=\"" + i + "\">"), "Line " + i + ": " + html);
+    }
+    assertTrue(html.contains("<span class=\"berlioz-prefix\">[BERLIOZ_INIT]</span> OK   Mode        dev</span>\n"), html);
+    assertEquals(10, html.split("class=\"berlioz-prefix\"").length, "Only at the start of a line: " + html);
+  }
+
+  @Test
   void rendersARawLogWithEarlierLines() throws Exception {
     String html = page("bzadmin-logs-raw", "logs-raw", "ok",
         "<log id='0123456789abcdef' name='app.log' size='20' truncated='true' reset='false' cursor='00ff.20.0' before='00ff.12.0'>"

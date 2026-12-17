@@ -863,6 +863,42 @@
 </xsl:template>
 
 <!--
+  Whether a line of a log file was printed by Berlioz on the console, as it starts or stops, when the
+  file captures the standard output.
+
+  @param line The line
+-->
+<xsl:function name="f:is-berlioz-line" as="xs:boolean">
+  <xsl:param name="line" as="element(line)"/>
+  <xsl:sequence select="matches($line, '^\[BERLIOZ_[A-Z]+\]')"/>
+</xsl:function>
+
+<!--
+  The class of a line of a log file: its level, or for a line without one, such as a stack trace, the
+  level of the line it follows. The lines of Berlioz have the level of their own status only: they neither
+  take the level of the lines before them nor give theirs to the lines after.
+
+  @param line The line
+-->
+<xsl:function name="f:log-line-class" as="xs:string">
+  <xsl:param name="line" as="element(line)"/>
+  <xsl:choose>
+    <xsl:when test="f:is-berlioz-line($line)">
+      <!-- The status follows the prefix; the legacy console has '(!)' and 'Section: FAIL' -->
+      <xsl:variable name="message" select="replace($line, '^\[BERLIOZ_[A-Z]+\]\s*', '')"/>
+      <xsl:sequence select="if (matches($message, '^(FAIL\s|[A-Za-z]+: FAIL|(Berlioz f|F)ailed to )')) then 'error'
+                       else if (matches($message, '^(WARN\s|([A-Za-z]+: )?\(!\))')) then 'warn'
+                       else ''"/>
+    </xsl:when>
+    <xsl:when test="$line/@level"><xsl:sequence select="lower-case($line/@level)"/></xsl:when>
+    <xsl:otherwise>
+      <xsl:variable name="previous" select="$line/preceding-sibling::line[@level or f:is-berlioz-line(.)][1]"/>
+      <xsl:sequence select="if ($previous[not(f:is-berlioz-line(.))]) then lower-case($previous/@level) else ''"/>
+    </xsl:otherwise>
+  </xsl:choose>
+</xsl:function>
+
+<!--
   Displays the last lines of a log file
 -->
 <xsl:template match="content[@name='logs-raw']" mode="bzadmin-content">
@@ -902,10 +938,14 @@
   <xsl:apply-templates select="log[@compressed = 'true']" mode="bzadmin-logs-archive"/>
   <!-- One span per line, followed by a line feed, so that a selection copies the text alone: the line numbers are generated content -->
   <pre class="rawlog" data-reset="{log/@reset = 'true'}"><code><xsl:for-each select="descendant::line">
-    <span class="{if (@level) then lower-case(@level) else lower-case(preceding-sibling::line[@level][1]/@level)}" data-position="{@position}">
+    <span class="{f:log-line-class(.)}" data-position="{@position}">
       <xsl:if test="@n"><xsl:attribute name="data-n" select="@n"/></xsl:if>
       <xsl:if test="@incomplete = 'true'"><xsl:attribute name="data-incomplete">true</xsl:attribute></xsl:if>
-      <xsl:value-of select="text()"/>
+      <xsl:choose>
+        <!-- The prefix in its own colour, so that the lines of Berlioz stand out -->
+        <xsl:when test="f:is-berlioz-line(.)"><span class="berlioz-prefix"><xsl:value-of select="concat(substring-before(., ']'), ']')"/></span><xsl:value-of select="substring-after(., ']')"/></xsl:when>
+        <xsl:otherwise><xsl:value-of select="text()"/></xsl:otherwise>
+      </xsl:choose>
     </span><xsl:text>&#xA;</xsl:text>
   </xsl:for-each></code></pre>
   <!-- Below the lines, where the new lines are added -->

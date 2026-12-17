@@ -215,6 +215,10 @@
       font-size: inherit;
       color: inherit;
     }
+    /* The prefix of what Berlioz prints on the console as it starts and stops, whatever the level of the line */
+    .berlioz-prefix {
+      color: var(--berlioz-text);
+    }
     /* On the baseline of the first line of each log line; the following lines wrap under the text */
     span[data-n]::before {
       content: attr(data-n);

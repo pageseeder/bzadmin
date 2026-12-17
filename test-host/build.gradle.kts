@@ -195,8 +195,91 @@ val devRequestLogSamples = tasks.register("devRequestLogSamples") {
   }
 }
 
+// Log files that capture the standard output, as a container's do, so that the Files view of the Logs page has
+// the messages of Berlioz as it starts and stops to mark: one file in its current format, one in the legacy
+// format (berlioz.console=legacy). In each, Berlioz stops after an error, starts with problems, then without
+val devConsoleLogSamples = tasks.register("devConsoleLogSamples") {
+  description = "Adds captures of the console of Berlioz to the log directory of the dev server"
+  val dir = devLogsDir
+  doLast {
+    val rule = "=".repeat(63)
+    fun end(text: String) = text.padEnd(63, '-')
+    // The lines of Berlioz: the application stops, starts with problems, and starts without
+    val current = listOf(
+      """
+      Stopping Berlioz 0.14.8, Java 17
+            Root        /srv/example/webapp
+       FAIL Lifecycle   IndexListener failed to stop: java.lang.IllegalStateException: index is locked
+       Stopped in 35 ms with 1 error
+      """,
+      """
+      Starting Berlioz 0.14.8, Java 17
+            Root        /srv/example/webapp
+       OK   Config      [webinf]/config
+       OK   AppData     /srv/example/appdata
+       OK   Mode        dev (berlioz.mode)
+       OK   Logging     [webinf]/config/logback-dev.xml
+       INFO Config      berlioz.control.network = loopback: control parameters are authorized by client address
+       OK   Config      [webinf]/config/config-dev.xml (14 properties)
+                        berlioz.xslt.cache = auto
+       WARN Config      berlioz.errors.detail = full: error responses include exception details
+       FAIL Services    no service configuration
+                        looked for [webinf]/config/services.xml
+       Started in 412 ms with 1 error and 1 warning
+      """,
+      """
+      Starting Berlioz 0.14.8, Java 17
+            Root        /srv/example/webapp
+       OK   Mode        production (berlioz.mode)
+       OK   Config      [webinf]/config/config-production.xml (9 properties)
+       OK   Services    [webinf]/config/services.xml
+       OK   Lifecycle   no listeners
+       Started successfully in 298 ms
+      """).map { block ->
+        // The first line has the indent of the block, the others one space more for the gap after the prefix
+        block.trimIndent().lines().map { it.removePrefix(" ") }
+      }
+    val legacy = listOf(
+      listOf(rule, "Stopping Berlioz 0.14.8...", "Application Base: /srv/example/webapp/WEB-INF", "Lifecycle: Invoking listeners",
+        "(!) Unable to stop Lifecycle listener: IndexListener", "Bye now!", rule),
+      listOf(rule, "Starting Berlioz 0.14.8...", "Application base: /srv/example/webapp/WEB-INF",
+        "AppData: '/srv/example/appdata'", end("AppData: OK "), "Mode: 'dev'", end("Mode: OK "),
+        "(!) Could not find config.xml, config.properties, config-dev.xml or config-dev.properties", end("Config: FAIL "),
+        "(!) Could not find services.xml", end("Services: FAIL "), "Lifecycle: OK (No listener)", "Done!", rule),
+      listOf(rule, "Starting Berlioz 0.14.8...", "Application base: /srv/example/webapp/WEB-INF",
+        "AppData: default to Web application /WEB-INF folder", end("AppData: OK "), "Mode: 'production'", end("Mode: OK "),
+        "Services: found services.xml", end("Services: OK "), "Lifecycle: OK (No listener)", "Done!", rule))
+
+    for ((days, name, runs) in listOf(Triple(1, "console", current), Triple(2, "console-legacy", legacy))) {
+      val date = LocalDate.now().minusDays(days.toLong())
+      val file = dir.resolve("$name.$date.log")
+      if (file.exists()) continue
+      dir.mkdirs()
+      val (stop, problems, start) = runs
+      file.bufferedWriter().use { out ->
+        fun log(time: String, level: String, message: String) =
+          out.write("$date $time [main] ${level.padEnd(5)} o.p.berlioz.servlet.BerliozServlet - $message\n")
+        fun berlioz(phase: String, lines: List<String>) = lines.forEach { out.write("[BERLIOZ_$phase] $it\n") }
+        log("07:00:00.120", "INFO", "Loaded 42 services")
+        // Berlioz does not take the level of the error before it
+        log("07:00:01.480", "ERROR", "Generator failed: GetPsmlContent")
+        out.write("java.lang.IllegalStateException: index is locked\n")
+        out.write("\tat org.pageseeder.berlioz.servlet.BerliozServlet.doGet(BerliozServlet.java:148)\n")
+        berlioz("STOP", stop)
+        berlioz("INIT", problems)
+        // Nor does a line without a level take that of Berlioz
+        out.write("A line without a level, printed by a library\n")
+        log("07:05:12.007", "WARN", "Slow generator GetPsmlContent: 1250 ms")
+        berlioz("INIT", start)
+        log("07:10:03.251", "INFO", "Transformed home.psml in 18 ms")
+      }
+      file.setLastModified(date.atTime(7, 10, 3).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+    }
+  }
+}
+
 listOf("appRun", "appRunDebug", "appRunWar").forEach { name ->
-  tasks.named(name) { dependsOn(devLogSamples, devRequestLogSamples) }
+  tasks.named(name) { dependsOn(devLogSamples, devRequestLogSamples, devConsoleLogSamples) }
 }
 
 // Packaged-host tests: an embedded Jetty runs the web application plus the test fixtures of the
