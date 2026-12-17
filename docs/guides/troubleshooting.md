@@ -9,7 +9,7 @@
 | Login or operations fail behind a proxy | Configure trusted proxy handling in the container so scheme and host reflect HTTPS and the public origin. See [proxy guidance](../access.md#proxies-and-context-paths). |
 | Login, operations or assets fail behind a local development proxy | Forward every path, avoid `xfwd` with a plain HTTP host, and use `localhost` or HTTPS. See [local development proxies](../access.md#local-development-proxies). |
 | Pages are unstyled or changes do not appear | Check stale WAR-overlay files or a host stylesheet override; verify versioned frontend bundles. See [upgrades](upgrading.md). |
-| Local XSLT or service changes do not appear | Run `./gradlew :overlay:processResources`. Restart `appRunJarOverlay` after rebuilding the WAR. |
+| Local XSLT or service changes do not appear | Run `./gradlew :overlay:processResources`. Restart `appRunWar`, which rebuilds the WAR. |
 | Cache or recent events are unavailable | The host must supply the provider; register JCache/native Caffeine caches. Recent events require logback. |
 | A metric is absent | It may be unsupported or unavailable from that provider; absence does not mean zero. |
 | Logs or lists are truncated | The interface applies [resource limits](../design/build-contract.md#bounded-work-policy); use paging or cursors where offered. |

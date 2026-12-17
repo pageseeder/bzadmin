@@ -16,7 +16,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          # The last version is the default, which runs Gradle (17 or later, for berlioz-dev); the code and tests use 11
+          java-version: |
+            11
+            17
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -28,9 +31,9 @@ jobs:
       # Reproducible JARs (build contract): the clean build below must give the same bytes
       - name: Record JAR checksums
         run: |
-          ./gradlew --no-daemon :overlay:jar :overlay:sourcesJar
+          ./gradlew --no-daemon :overlay:jar :overlay:sourcesJar -Porg.gradle.java.installations.fromEnv=JAVA_HOME_11_X64
           (cd overlay/build/libs && sha256sum *.jar) > "$RUNNER_TEMP/jars.sha256"
-      - run: ./gradlew --no-daemon clean :overlay:test :test-host:hostTest :test-host:hostTestStaged check :overlay:checkDependencyBoundary
+      - run: ./gradlew --no-daemon clean :overlay:test :test-host:hostTest :test-host:hostTestStaged check :overlay:checkDependencyBoundary -Porg.gradle.java.installations.fromEnv=JAVA_HOME_11_X64
       - name: Check JARs are reproducible
         run: cd overlay/build/libs && sha256sum -c "$RUNNER_TEMP/jars.sha256"
       - name: Clean Maven consumer
@@ -40,7 +43,7 @@ jobs:
         with:
           name: test-reports
           path: '**/build/reports/tests/'
-  # The overlay and packaged-host tests on newer JDKs; Gradle runs on Java 11 and the code is compiled for 11
+  # The overlay and packaged-host tests on newer JDKs; Gradle runs on Java 17 and the code is compiled for 11
   newer-jdk:
     runs-on: ubuntu-latest
     strategy:
@@ -56,16 +59,17 @@ jobs:
           java-version: |
             ${{ matrix.jdk }}
             11
+            17
       - run: >-
           ./gradlew --no-daemon :overlay:test :test-host:hostTest
           -PtestJdk=${{ matrix.jdk }}
-          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_${{ matrix.jdk }}_X64
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_11_X64,JAVA_HOME_${{ matrix.jdk }}_X64
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-reports-jdk${{ matrix.jdk }}
           path: '**/build/reports/tests/'
-  # The packaged-host tests on Tomcat 9 (embedded) instead of Jetty 10, on Java 11 and 25; Gradle runs on Java 11
+  # The packaged-host tests on Tomcat 9 (embedded) instead of Jetty 10, on Java 11 and 25; Gradle runs on Java 17
   tomcat:
     runs-on: ubuntu-latest
     strategy:
@@ -81,10 +85,11 @@ jobs:
           java-version: |
             ${{ matrix.jdk }}
             11
+            17
       - run: >-
           ./gradlew --no-daemon :test-host:hostTest -PtestContainer=tomcat9
           -PtestJdk=${{ matrix.jdk }}
-          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_${{ matrix.jdk }}_X64
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_11_X64,JAVA_HOME_${{ matrix.jdk }}_X64
       - uses: actions/upload-artifact@v4
         if: always()
         with:

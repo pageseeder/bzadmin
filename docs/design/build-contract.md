@@ -8,7 +8,7 @@ This contract defines runtime requirements, provider ownership, distribution and
 | --- | --- | --- | --- |
 | Java | 11 or later. The overlay's bytecode is Java 11 (toolchain 11); so is Berlioz 0.14.7 (`org.gradle.jvm.version` 11). | Java 11 (Temurin 11.0.32.1), the reference, for all tests and release qualification. Java 17, 21 and 25 for the overlay and packaged-host tests. | Tests assert the runtime version (`bzadmin.java.expected`); `-PtestJdk` selects it (CI `newer-jdk` job). |
 | Berlioz | 0.14.7 or later in the 0.14 line (classpath services, JAR overlay stylesheets, group stylesheet fallback since 0.14.4; scoped `berlioz-reload`, load diagnostics and the generators and helpers of 0.14.5; the diagnostic snapshots, configuration load status, redaction by value and error dispatch fixes of 0.14.6; the redirect validation, forwarded-header and log escaping fixes of 0.14.7). | 0.14.7 | Host tests. |
-| Servlet | `javax.servlet`, Servlet 4 API. Berlioz 0.14.7 is compiled against `javax.servlet` and declares no servlet dependency (container-provided). Jakarta containers (Tomcat 10+, Jetty 11+ without an EE 8 environment) are not supported. | Jetty 10 (Gretty 3.1.9 and embedded Jetty 10.0.26), the reference. Tomcat 9 (embedded Tomcat 9.0.123) for the packaged-host tests, with its [known limitations](../release/0.14.1.md#known-limitations). | Host tests; `-PtestContainer=tomcat9` selects Tomcat (CI `tomcat` job). |
+| Servlet | `javax.servlet`, Servlet 4 API. Berlioz 0.14.7 is compiled against `javax.servlet` and declares no servlet dependency (container-provided). Jakarta containers (Tomcat 10+, Jetty 11+ without an EE 8 environment) are not supported. | Jetty 10 (embedded Jetty 10.0.26), the reference. The local dev server runs on Jetty 12 EE 8 (berlioz-dev 0.7.0), which is not qualification. Tomcat 9 (embedded Tomcat 9.0.123) for the packaged-host tests, with its [known limitations](../release/0.14.1.md#known-limitations). | Host tests; `-PtestContainer=tomcat9` selects Tomcat (CI `tomcat` job). |
 | XSLT processor | Host-provided; XSLT 2.0. Exactly one Saxon on the classpath. Saxon 12 is the reference (Saxon 13 requires Java 17). | Saxon-HE 12.10 | `StagedArtifactTest` (one Saxon, 12.x). |
 | Logging | SLF4J 2 API (from Berlioz); any backend, or none. The Logs page's recent events and capture threshold need logback (the overlay's optional adapter, `compileOnly`); its log files too, unless the host lists them in `berlioz.admin.logs`; its Configuration view needs logback 1.5. Without logback the page says so, and works. | logback 1.5.38 | Host tests; `NoLogbackHostTest` (host without logback); `logbackTest` (adapter). |
 | Cache | Optional, host-provided: EHCache 2.x (adapter compiled against the 2.6 API; the overlay no longer brings EHCache), JCache 1.1 managers that the host registers (`JCacheManagers`), and native Caffeine 3 caches that the host registers (`CaffeineCaches`). None is needed. | EHCache 2.6.11, 2.10.9.2, 2.11.1.3.11; JCache with EHCache 3.10.9 and Caffeine 3.1.8; native Caffeine 3.1.8 | `cacheTest*` runs (adapters, per library); host tests (EHCache 2.11, Caffeine JCache and native Caffeine); `NoCacheHostTest` (host without cache library). |
@@ -68,10 +68,9 @@ Releases are distributed on Maven Central under Apache License 2.0, starting wit
 
 ## Build
 
-- **Gradle** 8.14.5 (wrapper). Gradle 9 is blocked by Gretty 3.1.9 (the `test-host` wrapper), which uses the
-  deprecated `WarPluginConvention`; Gretty 4 only runs Jakarta containers. `test-host` applies `war` before Gretty
-  (otherwise Gretty creates the `implementation` configuration, also deprecated). The versions plugin (0.66.0) also calls `defaultDependencies` on the configurations of signing, sources and Javadoc, a Gradle 9
-  deprecation it has to fix. Nothing else is deprecated.
+- **Gradle** 8.14.8 (wrapper), run on Java 17 or later, which the berlioz-dev plugin of `test-host` requires. The
+  versions plugin (0.67.0) calls `defaultDependencies` on the configurations of sources and Javadoc, a Gradle 9
+  deprecation it has to fix.
 - **Java toolchain:** a JDK 11 must be installed (Gradle detects it; no automatic provisioning). The overlay
   compiles with toolchain 11, the `test-host` wrapper with `--release 11`, and the tests run on Java 11.
 - **Repositories:** Maven Central, and the Terracotta repository for EHCache 2.11 (the wrapper and the

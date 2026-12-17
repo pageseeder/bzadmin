@@ -4,17 +4,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.Random
 import java.util.zip.GZIPOutputStream
-import org.akhikhl.gretty.AppStartTask
 
 /*
  * Wrapper Berlioz application used to run the overlay locally.
  *
- *   appRun             overlay from the `overlay` sources, for development
- *   appRunJarOverlay   packaged JAR overlay in WEB-INF/lib
+ *   appRun       overlay from the `overlay` build folders, for development (appRunDebug with a debugger)
+ *   appRunWar    packaged WAR, with the JAR overlay in WEB-INF/lib
  */
 plugins {
   war
-  alias(libs.plugins.gretty)
+  alias(libs.plugins.berlioz.dev)
 }
 
 description = "Berlioz Admin UI (development application)"
@@ -23,9 +22,8 @@ evaluationDependsOn(":overlay")
 val overlayProject = project(":overlay")
 val frontendVersion: String by extra
 
-// Jetty only serves META-INF/resources from JARs, but Gretty puts the overlay
-// project on the classpath as a directory: serve its static files from the sources instead
-val overlayStaticDir = overlayProject.layout.projectDirectory.dir("src/main/resources/META-INF/resources").asFile
+// The static files of the overlay, which Jetty only serves from JARs (see overlayStaticJar)
+val overlayStaticDir = overlayProject.layout.projectDirectory.dir("src/main/resources/META-INF/resources")
 
 dependencies {
   implementation(overlayProject)
@@ -52,7 +50,7 @@ dependencies {
   implementation(libs.caffeine.jcache)
 }
 
-// Java 11 bytecode whatever the JDK running Gradle (and Gretty)
+// Java 11 bytecode whatever the JDK running Gradle (and the dev server)
 tasks.withType<JavaCompile>().configureEach {
   options.release.set(11)
 }
@@ -60,16 +58,39 @@ tasks.withType<JavaCompile>().configureEach {
 // The log files of the dev server (WEB-INF/config/logback-local.xml), for the Logs page
 val devLogsDir = layout.buildDirectory.dir("dev-logs").get().asFile
 
-// Property for local Jetty dev server
-gretty {
-  enableNaming = true
-  jvmArgs = listOf("-Dberlioz.mode=local", "-Dbzadmin.dev.logs=${devLogsDir.path}")
+// Local dev server (Jetty 12 EE8)
+berliozDev {
+  mode = "local"
   httpPort = 8999
-  httpsEnabled = true
   httpsPort = 8444
-  contextPath = "/"
-  servletContainer = "jetty10"
-  extraResourceBase(overlayStaticDir)
+  jvmArgs.add("-Dbzadmin.dev.logs=${devLogsDir.path}")
+}
+
+// berlioz-dev runs the overlay as a JAR, like any dependency: a change to its XSLT or services would need
+// a restart, and rebuilding the JAR would break the running server. So appRun uses the build folders of the
+// overlay instead, with its static files in a JAR of their own (a restart applies a change to those)
+val overlayStaticJar = tasks.register<Jar>("overlayStaticJar") {
+  description = "Assembles the static files of the overlay for the dev server"
+  archiveBaseName.set("bzadmin-static")
+  destinationDirectory.set(layout.buildDirectory.dir("dev-static"))
+  from(overlayStaticDir) { into("META-INF/resources") }
+}
+
+// As in the WAR, without what the container provides (the servlet API)
+val devClasspath = files(
+    sourceSets.main.map { it.output },
+    overlayProject.the<SourceSetContainer>().named("main").map { it.output },
+    overlayStaticJar,
+    configurations.runtimeClasspath.map { runtime ->
+      runtime.incoming.artifactView { componentFilter { it !is ProjectComponentIdentifier } }.files
+    }) - configurations.providedRuntime.get()
+
+listOf("appRun", "appRunDebug").forEach { name ->
+  tasks.named<JavaExec>(name) {
+    inputs.files(devClasspath)
+    // The launcher uses the last classpath given: this one replaces the plugin's
+    argumentProviders.add(CommandLineArgumentProvider { listOf("--classpath=${devClasspath.asPath}") })
+  }
 }
 
 // The web application (`war`) has the overlay JAR in WEB-INF/lib, and no copy of its static files
@@ -174,27 +195,12 @@ val devRequestLogSamples = tasks.register("devRequestLogSamples") {
   }
 }
 
-tasks.withType<AppStartTask>().configureEach {
-  dependsOn(devLogSamples, devRequestLogSamples)
-  // Gretty puts the overlay's resources folder on the classpath, without depending on the task that fills it
-  dependsOn(overlayProject.tasks.named("processResources"))
+listOf("appRun", "appRunDebug", "appRunWar").forEach { name ->
+  tasks.named(name) { dependsOn(devLogSamples, devRequestLogSamples) }
 }
 
-tasks.register<AppStartTask>("appRunJarOverlay") {
-  group = "pageseeder"
-  description = "Starts the web application with the JAR overlay, in interactive mode"
-  inplace = false
-  dependsOn(tasks.war)
-  resourceBase = tasks.war.get().archiveFile.get().asFile.path
-  // Gretty reuses the exploded web application between runs, so start from a clean one
-  doFirst {
-    delete(layout.buildDirectory.dir("serverBaseDir_${gretty.servletContainer}/webapps-exploded"))
-  }
-}
-
-// Packaged-host tests (not named `integrationTest`, which Gretty wraps with appBeforeIntegrationTest):
-// an embedded Jetty runs the web application plus the test fixtures of the overlay project
-// (a second JAR overlay and a filesystem group stylesheet)
+// Packaged-host tests: an embedded Jetty runs the web application plus the test fixtures of the
+// overlay project (a second JAR overlay and a filesystem group stylesheet)
 
 // The cache libraries of the test host (FixtureCacheManagers: EHCache 2 and Caffeine JCache) are
 // those of the web application

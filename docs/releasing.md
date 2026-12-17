@@ -15,13 +15,9 @@ publishes into a local Maven staging repository, then JReleaser checks metadata,
 generates checksums and uploads. The deployer enforces Central rules and is fixed to `stage = "UPLOAD"`.
 It never publishes automatically. `skipTag` and `skipRelease` prevent GitHub release/tag creation.
 
-The root build substitutes Gretty's legacy `bcprov-jdk15on` with JReleaser's
-`bcprov-jdk18on:1.85` on the plugin classpath to avoid duplicate Bouncy Castle classes
-and signing failures. This does not add an overlay runtime dependency.
-
 ## Local preparation
 
-Use JDK 11 and complete the qualification sequence in the [build contract](design/build-contract.md).
+Run Gradle on JDK 17 or later, with JDK 11 installed as the toolchain, and complete the qualification sequence in the [build contract](design/build-contract.md).
 Stage only the public overlay (the test host is never published):
 
 ```sh

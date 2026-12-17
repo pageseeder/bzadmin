@@ -27,7 +27,7 @@ To explore the development application:
 ./gradlew appRun
 ```
 
-With JDK 11 installed, open `https://localhost:8444/bzadmin/config.html`. The development host grants local loopback access; its authentication configuration is for local development only. See [Contributing](CONTRIBUTING.md) for setup and the edit/build loop.
+With JDK 17 or later running Gradle and JDK 11 installed, open `https://localhost:8444/bzadmin/config.html`. The development host grants local loopback access; its authentication configuration is for local development only. See [Contributing](CONTRIBUTING.md) for setup and the edit/build loop.
 
 ## Documentation
 

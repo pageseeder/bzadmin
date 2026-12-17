@@ -68,7 +68,7 @@ final class JettyContainer implements Container {
     if (settings.sourceWithoutControl) {
       webapp.addOverrideDescriptor(BerliozHost.class.getResource("web-override.xml").toExternalForm());
     }
-    // Processes WEB-INF/jetty-env.xml, as Gretty does with `enableNaming`
+    // Processes WEB-INF/jetty-env.xml
     webapp.addConfiguration(new EnvConfiguration(), new PlusConfiguration());
     server.setHandler(webapp);
     server.start();

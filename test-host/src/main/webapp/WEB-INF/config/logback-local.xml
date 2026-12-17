@@ -3,7 +3,7 @@
   Logging of the local dev server (berlioz.mode=local), which Berlioz loads in place of logback.xml.
 
   The log files go to the directory of the system property bzadmin.dev.logs (test-host/build/dev-logs,
-  set by Gretty), so that the Files view of the Logs page has files to show: the directories of
+  set by test-host/build.gradle.kts), so that the Files view of the Logs page has files to show: the directories of
   these file appenders are detected, since config-local.xml does not set berlioz.admin.logs.
   The task devLogSamples adds older dated files (see test-host/build.gradle.kts).
 -->

@@ -4,7 +4,7 @@ Read the [architecture and principles](docs/architecture.md) before changing int
 
 ## Setup
 
-Install JDK 11 and Node 22.15 or later. Use the Gradle wrapper. Frontend bundles are committed, so Java-only builds do not require Node; frontend changes require rebuilding them.
+Install JDK 17 or later to run Gradle, JDK 11 (the toolchain that compiles and tests the overlay) and Node 22.15 or later. Use the Gradle wrapper. Frontend bundles are committed, so Java-only builds do not require Node; frontend changes require rebuilding them.
 
 ```sh
 cd frontend
@@ -14,14 +14,17 @@ npm run build
 
 ## Commands
 
-### Backend (Gradle / Gretty)
+### Backend (Gradle / berlioz-dev)
 
 ```bash
-# Run local dev server (Jetty 10, http:8999, https:8444, context /) with the overlay from sources
+# Run local dev server (Jetty 12 EE8, http:8999, https:8444, context /) with the overlay from sources
 ./gradlew :test-host:appRun
 
-# Run the packaged overlay as a JAR in WEB-INF/lib
-./gradlew :test-host:appRunJarOverlay
+# Same, with a debugger on port 5005
+./gradlew :test-host:appRunDebug
+
+# Run the packaged WAR, with the overlay as a JAR in WEB-INF/lib
+./gradlew :test-host:appRunWar
 
 # Build the JAR overlay (output: overlay/build/libs/pso-bzadmin-<version>.jar)
 ./gradlew :overlay:jar
@@ -37,7 +40,7 @@ npm run build
 
 The local dev server runs with `-Dberlioz.mode=local`, which disables XSLT caching (`config-local.xml`). Admin pages are served at `/bzadmin/<section>.html`. The dev host maps Berlioz's `RedirectFilter` and `RelocationFilter` with example rules for the Redirects tab of the Config page (`WEB-INF/config/redirects.xml`, `relocations.xml`): edited rules apply after **Reload rules** on that tab (or **Reload all**), filters added to `web.xml` after a restart.
 
-Run in the background (no stdin), `appRun` stops straight after starting; keep stdin open with `tail -f /dev/null | ./gradlew :test-host:appRun`.
+Press ENTER to stop the server. Run in the background (no stdin), it keeps running until its task is stopped.
 
 ### Frontend (npm, from the `frontend/` directory)
 
@@ -60,7 +63,7 @@ npm test             # Node's test runner on src/js/**/*.test.js (the poller, th
 
 Prettier owns formatting (`frontend/.prettierrc.json`); `eslint-config-prettier` is last in the ESLint config so ESLint only checks code quality.
 
-The webpack dev server (`https://localhost:9000`) proxies every request to the Gretty backend at `https://localhost:8444`, so `./gradlew :test-host:appRun` must be running first. When webpack rebuilds it replaces the versioned files in `overlay/src/main/resources/META-INF/resources/`.
+The webpack dev server (`https://localhost:9000`) proxies every request to the dev server at `https://localhost:8444`, so `./gradlew :test-host:appRun` must be running first. When webpack rebuilds it replaces the versioned files in `overlay/src/main/resources/META-INF/resources/`.
 
 ESLint uses flat config (`frontend/eslint.config.js`, ESLint 10); the files to lint are set by its `files` pattern, not by CLI flags.
 
@@ -80,7 +83,7 @@ The packaged-host tests run on an embedded Jetty 10 by default. To run them on a
 
 `hostTestStaged` publishes to `build/staging-repo`, then a separate consumer build (`overlay/src/fixtures/consumer`, no `mavenLocal()`) resolves the overlay from there with the providers a host declares (Saxon 12 without a strict constraint), and the test host is assembled from those libraries.
 
-`hostTest` uses its own `integrationTest` source set with only JUnit and Jetty on the classpath (Berlioz would also discover services on parent classloaders), and is not named `integrationTest` because Gretty would start the dev server around it. Test fixtures (a second JAR overlay, a filesystem stub, a services module, `config-test.xml` and the host's authentication filter `FixtureAuthentication` a forwarding servlet `FixtureForward` (`/fixture-forward/*` → `/bzadmin/*`), `FixtureInclude` (`/fixture-include/<path>` includes `<path>.src`) and `FixtureError` (`/fixture-error/<code>`; error pages 418 → `/bzadmin/config.src`, 451 → `/bzadmin/api/cache/clear.src`) in `src/fixtures/java`; the fixture JAR's `fixture-admin-*` services use bzadmin generators outside `/bzadmin/*`, packaged in the fixture JAR, never published) are in `overlay/src/fixtures/`. The test host uses a web descriptor from `test-host/src/integrationTest/resources/org/pageseeder/bzadmin/` (`web.xml` by default; others for a missing, mis-mapped or misordered `AdminFilter`, the filter without authentication `web-filter-only.xml`, and a host unaware of bzadmin `web-accidental.xml`), not the WAR's, with `web-override.xml` over each so that `*.src` responds without Berlioz control authorization (kickstart's `BerliozSource` requires it since Berlioz 0.14.5); `BerliozHost.startWithoutLogback()` runs the same host without logback (`warNoLogbackHost`, `hostTest` only: `NoLogbackHostTest`), and `startMinimal()` without logback or any cache library (`warMinimalHost`, `web-no-cache.xml`: `MinimalHostTest`). `FixtureStaticCache` (in `web.xml`, `web-container.xml`, `web-fallback.xml`) records the static files served in the `static-web-caching` EHCache 2 cache under `GET_<path>`, for the operation tests. `BerliozHost` sends requests as the fixture user `operator` (`post` adds `X-Requested-With`; `send`, `postRaw` and `raw` send exactly the given headers, `postRaw` and `raw` over a socket for `Origin` and paths as given) (header `X-Fixture-User`) unless `as(user)` says otherwise (`viewer`, `role-operator`, `role-viewer`, `user`, `revoked` (an `AdminAccess` without permission), `null` for anonymous). The host examples of `docs/access.md` are `HostExample`s, each with its descriptor: `FILTER` (`web.xml`), `CONTAINER` (`web-container.xml`: container BASIC with `realm.properties`, over a real HTTPS connector whose keystore the `testKeystore` task makes, plus a plain connector, `plain()`; `web-container-401.xml` adds the error page that hosts declared for Berlioz 0.14.5, which lost the challenges of non-GET requests, a static 401 error page `fixture-401.txt`, to check that it still works, started with `BerliozHost.startWithDescriptor`), `FALLBACK` (`web-fallback.xml`: the fallback login, mode `test-fallback` with `config-test-fallback.xml`, behind a TLS-terminating proxy simulated with `X-Forwarded-*` headers (each request from its own `X-Forwarded-For` address, so failed logins are not throttled), `direct()` without them); `BerliozHost.start(example)` identifies the same user names per example (BASIC password `fixture-secret-password-<user>`). `AccessPolicyTest.FilterAfterAuthentication` and `OperationDispatchTest.Cases` run for every example: put shared policy cases there. The test host runs with `berlioz.mode=test` (unless its descriptor sets the context parameter), and the secrets in its global configuration start with `fixture-secret` so tests can check that no format exposes them. `web-redirects.xml` (`RedirectsTest`) registers Berlioz's `RedirectFilter` once per status of the Redirects view and `RelocationFilter` once; the test writes their files into the deployed `WEB-INF` before the first request (links, a file outside `WEB-INF` and one over Berlioz's 1,000,000-byte limit cannot be packaged), and the filters load them before the tests run; `RedirectsPartial` and the filter without `config` are mapped to their own paths only. Tests tagged `known-defect` assert a current failure; replace them when fixing it.
+`hostTest` uses its own `integrationTest` source set with only JUnit and Jetty on the classpath (Berlioz would also discover services on parent classloaders). Test fixtures (a second JAR overlay, a filesystem stub, a services module, `config-test.xml` and the host's authentication filter `FixtureAuthentication` a forwarding servlet `FixtureForward` (`/fixture-forward/*` → `/bzadmin/*`), `FixtureInclude` (`/fixture-include/<path>` includes `<path>.src`) and `FixtureError` (`/fixture-error/<code>`; error pages 418 → `/bzadmin/config.src`, 451 → `/bzadmin/api/cache/clear.src`) in `src/fixtures/java`; the fixture JAR's `fixture-admin-*` services use bzadmin generators outside `/bzadmin/*`, packaged in the fixture JAR, never published) are in `overlay/src/fixtures/`. The test host uses a web descriptor from `test-host/src/integrationTest/resources/org/pageseeder/bzadmin/` (`web.xml` by default; others for a missing, mis-mapped or misordered `AdminFilter`, the filter without authentication `web-filter-only.xml`, and a host unaware of bzadmin `web-accidental.xml`), not the WAR's, with `web-override.xml` over each so that `*.src` responds without Berlioz control authorization (kickstart's `BerliozSource` requires it since Berlioz 0.14.5); `BerliozHost.startWithoutLogback()` runs the same host without logback (`warNoLogbackHost`, `hostTest` only: `NoLogbackHostTest`), and `startMinimal()` without logback or any cache library (`warMinimalHost`, `web-no-cache.xml`: `MinimalHostTest`). `FixtureStaticCache` (in `web.xml`, `web-container.xml`, `web-fallback.xml`) records the static files served in the `static-web-caching` EHCache 2 cache under `GET_<path>`, for the operation tests. `BerliozHost` sends requests as the fixture user `operator` (`post` adds `X-Requested-With`; `send`, `postRaw` and `raw` send exactly the given headers, `postRaw` and `raw` over a socket for `Origin` and paths as given) (header `X-Fixture-User`) unless `as(user)` says otherwise (`viewer`, `role-operator`, `role-viewer`, `user`, `revoked` (an `AdminAccess` without permission), `null` for anonymous). The host examples of `docs/access.md` are `HostExample`s, each with its descriptor: `FILTER` (`web.xml`), `CONTAINER` (`web-container.xml`: container BASIC with `realm.properties`, over a real HTTPS connector whose keystore the `testKeystore` task makes, plus a plain connector, `plain()`; `web-container-401.xml` adds the error page that hosts declared for Berlioz 0.14.5, which lost the challenges of non-GET requests, a static 401 error page `fixture-401.txt`, to check that it still works, started with `BerliozHost.startWithDescriptor`), `FALLBACK` (`web-fallback.xml`: the fallback login, mode `test-fallback` with `config-test-fallback.xml`, behind a TLS-terminating proxy simulated with `X-Forwarded-*` headers (each request from its own `X-Forwarded-For` address, so failed logins are not throttled), `direct()` without them); `BerliozHost.start(example)` identifies the same user names per example (BASIC password `fixture-secret-password-<user>`). `AccessPolicyTest.FilterAfterAuthentication` and `OperationDispatchTest.Cases` run for every example: put shared policy cases there. The test host runs with `berlioz.mode=test` (unless its descriptor sets the context parameter), and the secrets in its global configuration start with `fixture-secret` so tests can check that no format exposes them. `web-redirects.xml` (`RedirectsTest`) registers Berlioz's `RedirectFilter` once per status of the Redirects view and `RelocationFilter` once; the test writes their files into the deployed `WEB-INF` before the first request (links, a file outside `WEB-INF` and one over Berlioz's 1,000,000-byte limit cannot be packaged), and the filters load them before the tests run; `RedirectsPartial` and the filter without `config` are mapped to their own paths only. Tests tagged `known-defect` assert a current failure; replace them when fixing it.
 
 
 ## Making changes
