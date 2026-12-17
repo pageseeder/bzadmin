@@ -517,6 +517,19 @@ final class LogsXsltTest {
     assertTrue(errors.contains("<dt>Last error</dt><dd class=\"key-metric-value\">None</dd>"), errors);
   }
 
+  /** Such as from Bastille's GetRecentLogsEvents, when the host still declares it for these services. */
+  @Test
+  void showsTheCapturedEventsAsNotAvailableWithoutTheirCount() throws Exception {
+    String html = page("bzadmin-logs-recent", "logs-recent", "ok",
+        "<recent-logs level='INFO'>"
+        + "<event level='WARN' logger='org.example.Service' timestamp='1792710125000' datetime='2026-10-22T23:02:05Z' message='c'/>"
+        + "</recent-logs>");
+    assertFalse(html.contains("NaN"), html);
+    assertTrue(html.contains("<svg-icon name=\"info-circle\"></svg-icon></button></dt><dd class=\"key-metric-value muted\" title=\"Not available\">"
+        + "<span role=\"img\" aria-label=\"Not available\">—</span></dd><dd class=\"key-metric-detail\">Since startup</dd>"), html);
+    assertTrue(html.contains("The events captured since the application started, of which only the most recent are kept"), html);
+  }
+
   @Test
   void summarisesTheLogFilesInKeyMetrics() throws Exception {
     String html = logsPage("bzadmin-logs", "files", RECENT, "<log-files origin='detected'>"

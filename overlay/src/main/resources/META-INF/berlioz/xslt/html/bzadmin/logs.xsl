@@ -690,7 +690,8 @@
 <!--
   The errors and warnings among the events kept, the last error and the events captured; a level
   below the capture threshold is not available, since its events are not captured. Replaced with
-  the events when they are refreshed (#recent-metrics).
+  the events when they are refreshed (#recent-metrics). The number captured is not available when the
+  events come from another generator, such as Bastille's GetRecentLogsEvents declared by the host.
 
   @param levels The levels, from the lowest
 -->
@@ -723,8 +724,8 @@
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Captured'"/>
-      <xsl:with-param name="value" select="f:count(@captured)"/>
-      <xsl:with-param name="detail" select="concat('Since startup; last ', f:count(@capacity), ' kept')"/>
+      <xsl:with-param name="value" select="if (@captured castable as xs:integer) then f:count(@captured) else ()"/>
+      <xsl:with-param name="detail" select="if (@capacity castable as xs:integer) then concat('Since startup; last ', f:count(@capacity), ' kept') else 'Since startup'"/>
       <xsl:with-param name="info" as="node()*">
         <button type="button" class="info-button link-button" popovertarget="recent-info-capacity" aria-label="About the events kept"><svg-icon name="info-circle"/></button>
       </xsl:with-param>
@@ -783,7 +784,7 @@
     <p>Captured from <xsl:value-of select="@backend"/><xsl:if test="@version"><xsl:text> </xsl:text><xsl:value-of select="@version"/></xsl:if> by an appender that bzadmin attaches to the root logger, and kept in memory: they are lost when the application restarts, and events of loggers that are not additive do not reach it.</p>
     <p>The capture threshold selects which of the events that the application logs are kept here; it does not change what the application logs. The levels of its loggers decide that: with the root logger at INFO and a logger set to DEBUG, a DEBUG threshold captures the DEBUG events of that logger, and of the loggers that inherit its level, but no others. <a href="{f:to-path('/bzadmin/logs')}?view=config">See the levels of the loggers</a>.</p>
   </div>
-  <p id="recent-info-capacity" class="info-popover" popover="">The events captured since the application started, of which the last <xsl:value-of select="@capacity"/> are kept, set by the global property <code>berlioz.admin.logs.recent-capacity</code> (1 to 4096).</p>
+  <p id="recent-info-capacity" class="info-popover" popover="">The events captured since the application started, of which <xsl:value-of select="if (@capacity) then concat('the last ', @capacity) else 'only the most recent'"/> are kept, set by the global property <code>berlioz.admin.logs.recent-capacity</code> (1 to 4096).</p>
   <!-- The controls -->
   <div class="panel recent-events-panel">
     <div class="recent-events-toolbar">
