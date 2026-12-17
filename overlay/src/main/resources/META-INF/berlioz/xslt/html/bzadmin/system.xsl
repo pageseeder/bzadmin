@@ -38,8 +38,8 @@
   <explanation name="pool-metaspace">The metadata of the loaded classes, in native memory outside the heap, including the Compressed Class Space. It grows as classes load, mostly at startup, and shrinks only when their class loader is collected. No maximum by default (<code>-XX:MaxMetaspaceSize</code>). Usage that keeps growing once the application has started, such as after each reload, points to a class loader leak, until an <code>OutOfMemoryError: Metaspace</code>.</explanation>
   <explanation name="pool-compressed-class-space">The part of Metaspace that holds the class structures referred to by compressed pointers, also counted in Metaspace. Its maximum is reserved at startup (<code>-XX:CompressedClassSpaceSize</code>, 1 GB by default) and depends on the number of classes, not on their size: reaching it causes an <code>OutOfMemoryError: Compressed class space</code>.</explanation>
   <explanation name="pool-code-cache">Native code compiled by the JIT compiler, in segments: <b>non-nmethods</b> (code of the JVM itself, such as the interpreter), <b>profiled nmethods</b> (code compiled with profiling, short-lived, replaced as it is optimized) and <b>non-profiled nmethods</b> (fully optimized code, long-lived). A single <b>CodeCache</b> when it is not segmented. It fills as code warms up, then levels off. When it is full, the JVM stops compiling and the application slows down, with the warning “CodeCache is full” in the log: raise <code>-XX:ReservedCodeCacheSize</code>.</explanation>
-  <explanation name="disk-free">Space this JVM can write on each volume that holds the application, the application data, the logs or the temporary folder, as the operating system reports it. Folders on the same volume share its space, so each volume is shown once, with what it holds. <b>Usable</b> excludes the space the system reserves for itself (on Linux, often 5% of the volume for the root user); <b>free</b> includes it. Quotas, such as those of NFS or XFS, are not visible to the JVM, so less may be writable than shown.</explanation>
-  <explanation name="storage">The volumes where the application writes, each once with the folders it holds: the <b>application</b> (the web application, with <code>WEB-INF</code>), the <b>app data</b> (the application data folder of Berlioz), the <b>logs</b> (the folders of the log files) and <b>temp</b> (the temporary folder of the JVM, <code>java.io.tmpdir</code>, for uploads and temporary files). The type is the file system as the operating system reports it. A total that the file system does not report, or reports implausibly, is not shown.</explanation>
+  <explanation name="disk-free">How full each volume that holds the application, the application data, the logs or the temporary folder is, for all its contents, not only the files of this application, as the operating system reports it. Folders on the same volume share its space, so each volume is shown once, with what it holds. <b>Full</b> is the share of the volume this JVM cannot write, the space reserved for the system included, so it can differ from the use that <code>df</code> reports; <b>left</b> is the <b>usable</b> space, what this JVM can write. <b>Usable</b> excludes the space the system reserves for itself (on Linux, often 5% of the volume for the root user); <b>free</b> includes it. Quotas, such as those of NFS or XFS, are not visible to the JVM, so less may be writable than shown.</explanation>
+  <explanation name="storage">The volumes where the application writes, each once with the folders it holds: the <b>application</b> (the web application, with <code>WEB-INF</code>), the <b>app data</b> (the application data folder of Berlioz), the <b>logs</b> (the folders of the log files) and <b>temp</b> (the temporary folder of the JVM, <code>java.io.tmpdir</code>, for uploads and temporary files). <b>Full</b> is the share of the volume this JVM cannot write, for all its contents, not only the files of this application. The type is the file system as the operating system reports it. A total that the file system does not report, or reports implausibly, is not shown.</explanation>
 </xsl:variable>
 
 <!--
@@ -277,8 +277,9 @@
 </xsl:template>
 
 <!--
-  The usable space of each volume, the lowest first, at most four (the Storage panel lists them all);
-  a warning under 10% of the volume, or under 1 GB on a volume of 2 GB or more.
+  How full each volume is, the fullest first, at most four (the Storage panel lists them all): the space
+  this JVM cannot write, as a share of the volume, so that the meter fills up like those of the CPU and memory;
+  a warning under 10% usable, or under 1 GB on a volume of 2 GB or more.
 -->
 <xsl:template match="storage" mode="system-key-metrics">
   <xsl:variable name="volumes" as="element(volume)*">
@@ -287,30 +288,36 @@
     </xsl:perform-sort>
   </xsl:variable>
   <xsl:for-each select="$volumes[position() le 4]">
-    <xsl:variable name="ratio" select="if (@total and @usable) then number(@usable) div number(@total) else ()" as="xs:double?"/>
+    <xsl:variable name="full" select="f:storage-full(.)" as="xs:double?"/>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="id" select="concat('metric-volume-', position())"/>
       <xsl:with-param name="label" select="string-join(location/f:storage-role(@role), ' · ')"/>
-      <xsl:with-param name="value" select="if (exists($ratio)) then f:to-percent($ratio) else if (@usable) then f:size(@usable) else ()"/>
+      <xsl:with-param name="value" select="if (exists($full)) then concat(f:to-percent($full), ' full') else if (@usable) then concat(f:size(@usable), ' left') else ()"/>
       <xsl:with-param name="zero-muted" select="false()"/>
       <xsl:with-param name="warning" select="f:storage-low(.)"/>
       <xsl:with-param name="meter" as="element()?">
-        <xsl:if test="exists($ratio)"><meter min="0" max="1" low="0.1" high="0.2" optimum="1" value="{$ratio}"/></xsl:if>
+        <xsl:if test="exists($full)"><meter min="0" max="1" low="0.8" high="0.9" optimum="0" value="{$full}"/></xsl:if>
       </xsl:with-param>
       <xsl:with-param name="detail" select="f:system-join((
-          if (exists($ratio)) then concat(f:size(@usable), ' usable of ', f:size(@total)) else if (@usable) then 'Total not reported' else (),
+          if (exists($full)) then concat(f:size(@usable), ' left of ', f:size(@total)) else if (@usable) then 'Total not reported' else (),
           @type/string()))"/>
-      <xsl:with-param name="info" as="node()*"><xsl:call-template name="system-info"><xsl:with-param name="name" select="'disk-free'"/><xsl:with-param name="label" select="'Usable space'"/></xsl:call-template></xsl:with-param>
+      <xsl:with-param name="info" as="node()*"><xsl:call-template name="system-info"><xsl:with-param name="name" select="'disk-free'"/><xsl:with-param name="label" select="'Volume space'"/></xsl:call-template></xsl:with-param>
     </xsl:call-template>
   </xsl:for-each>
   <xsl:if test="empty($volumes)">
     <xsl:call-template name="bzadmin-key-metric">
-      <xsl:with-param name="label" select="'Usable space'"/>
+      <xsl:with-param name="label" select="'Volume space'"/>
       <xsl:with-param name="value" select="()"/>
-      <xsl:with-param name="info" as="node()*"><xsl:call-template name="system-info"><xsl:with-param name="name" select="'disk-free'"/><xsl:with-param name="label" select="'Usable space'"/></xsl:call-template></xsl:with-param>
+      <xsl:with-param name="info" as="node()*"><xsl:call-template name="system-info"><xsl:with-param name="name" select="'disk-free'"/><xsl:with-param name="label" select="'Volume space'"/></xsl:call-template></xsl:with-param>
     </xsl:call-template>
   </xsl:if>
 </xsl:template>
+
+<!-- How full a volume is: the share of its total space that this JVM cannot write, or nothing without a total -->
+<xsl:function name="f:storage-full" as="xs:double?">
+  <xsl:param name="volume" as="element(volume)"/>
+  <xsl:sequence select="if ($volume/@total and $volume/@usable) then 1 - number($volume/@usable) div number($volume/@total) else ()"/>
+</xsl:function>
 
 <!-- Whether a volume is low on space: under 10%, or under 1 GB unless the volume is smaller than 2 GB -->
 <xsl:function name="f:storage-low" as="xs:boolean">
@@ -588,7 +595,7 @@
   <h2>Storage <xsl:call-template name="system-info"><xsl:with-param name="name" select="'storage'"/><xsl:with-param name="label" select="'Storage'"/></xsl:call-template></h2>
   <div class="table-scroll" tabindex="0" role="group" aria-label="Volumes"><table class="basic-table storage-table" aria-label="Volumes">
     <thead>
-      <tr><th class="roles">Holds</th><th class="type">File system</th><th class="size">Usable</th><th class="size">Free</th><th class="size">Total</th></tr>
+      <tr><th class="roles">Holds</th><th class="type">File system</th><th class="size">Full</th><th class="size">Usable</th><th class="size">Free</th><th class="size">Total</th></tr>
     </thead>
     <tbody>
     <xsl:for-each select="volume">
@@ -603,10 +610,16 @@
           <xsl:if test="$note"><br/><small class="muted"><xsl:value-of select="$note"/></small></xsl:if>
         </td>
         <td class="size">
+          <xsl:variable name="full" select="f:storage-full(.)" as="xs:double?"/>
+          <xsl:choose>
+            <xsl:when test="exists($full)"><xsl:value-of select="f:to-percent($full)"/></xsl:when>
+            <xsl:otherwise><span class="muted">Not reported</span></xsl:otherwise>
+          </xsl:choose>
+        </td>
+        <td class="size">
           <xsl:choose>
             <xsl:when test="@usable">
               <xsl:value-of select="f:size(@usable)"/>
-              <xsl:if test="@total"> (<xsl:value-of select="f:to-percent(number(@usable) div number(@total))"/>)</xsl:if>
               <xsl:if test="f:storage-low(.)"><xsl:text> </xsl:text><span class="tag warning">Low</span></xsl:if>
             </xsl:when>
             <xsl:otherwise><span class="muted">Not reported</span></xsl:otherwise>
@@ -619,7 +632,7 @@
     <xsl:for-each select="location">
       <tr class="location muted">
         <td class="roles"><xsl:value-of select="f:storage-role(@role)"/></td>
-        <td colspan="4">
+        <td colspan="5">
           <xsl:choose>
             <xsl:when test="@status = 'not-configured' and @role = 'appdata'">No application data folder</xsl:when>
             <xsl:when test="@status = 'not-configured'">Not configured</xsl:when>

@@ -647,18 +647,21 @@ final class DiagnosticsXsltTest {
         + "</storage>");
     assertTrue(html.contains("class=\"choice active\" aria-current=\"page\">Storage</a>"), html);
     assertTrue(html.contains("href=\"/ctx/bzadmin/x.html?view=storage\""), html);
-    // The lowest first, each named by what it holds
+    // The fullest first, each named by what it holds
     String metrics = metrics(html);
     assertTrue(metrics.startsWith("<div class=\"key-metric warning\" id=\"metric-volume-1\"><dt>Logs</dt>"), metrics);
-    assertTrue(metrics.contains("<dd class=\"key-metric-value\">5.0%</dd>"), metrics);
-    assertTrue(metrics.contains("<dd class=\"key-metric-detail\">50 GB usable of 1 TB · overlay</dd>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-value\">95.0% full</dd>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-detail\">50 GB left of 1 TB · overlay</dd>"), metrics);
     assertTrue(metrics.contains("<div class=\"key-metric\" id=\"metric-volume-2\"><dt>Application · Temp</dt>"), metrics);
-    assertTrue(metrics.contains("<dd class=\"key-metric-detail\">12 GB usable of 32 GB · ext4</dd>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-detail\">12 GB left of 32 GB · ext4</dd>"), metrics);
     // The panel: every volume, its type, and the locations not on a volume
     assertTrue(html.contains("<td class=\"roles\">Application, Temp</td><td class=\"type\"><code>ext4</code></td>"), html);
     assertTrue(html.contains("Container layer: the space of the host"), html);
-    assertTrue(html.contains("50 GB (5.0%) <span class=\"tag warning\">Low</span>"), html);
-    assertTrue(html.contains("<td class=\"roles\">App data</td><td colspan=\"4\">No application data folder</td>"), html);
+    assertTrue(metrics.contains("<meter min=\"0\" max=\"1\" low=\"0.8\" high=\"0.9\" optimum=\"0\" value=\"0.95\""), metrics);
+    assertTrue(html.contains("<th class=\"size\">Full</th><th class=\"size\">Usable</th>"), html);
+    assertTrue(html.contains("<td class=\"size\">95.0%</td><td class=\"size\">50 GB <span class=\"tag warning\">Low</span></td>"), html);
+    assertTrue(html.contains("<td class=\"size\">62.5%</td><td class=\"size\">12 GB</td>"), html);
+    assertTrue(html.contains("<td class=\"roles\">App data</td><td colspan=\"5\">No application data folder</td>"), html);
     assertTrue(html.contains("<h2>Application files</h2>"), html);
     assertTrue(html.contains("Show details</button>"), html);
   }
@@ -670,14 +673,14 @@ final class DiagnosticsXsltTest {
     String metrics = metrics(html);
     // Under 1 GB with no total to compare with: low
     assertTrue(metrics.contains("<div class=\"key-metric warning\" id=\"metric-volume-1\"><dt>App data</dt>"), metrics);
-    assertTrue(metrics.contains("<dd class=\"key-metric-value\">500 MB</dd>"), metrics);
+    assertTrue(metrics.contains("<dd class=\"key-metric-value\">500 MB left</dd>"), metrics);
     assertTrue(metrics.contains("<dd class=\"key-metric-detail\">Total not reported · nfs</dd>"), metrics);
     assertFalse(metrics.contains("<meter"), metrics);
     assertTrue(html.contains("Network volume"), html);
     assertTrue(html.contains("Unknown: the logging framework does not tell where its files are"), html);
 
     String none = metrics(storageView("<storage><location role='application' status='unavailable'/></storage>"));
-    assertTrue(none.contains("<dt>Usable space</dt>"), none);
+    assertTrue(none.contains("<dt>Volume space</dt>"), none);
     assertTrue(none.contains("aria-label=\"Not available\""), none);
 
     // A small volume is not low for being under 1 GB

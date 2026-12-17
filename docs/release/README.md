@@ -4,6 +4,10 @@ Version `0.14.0` is the first public release. Earlier versions were internal or 
 
 ## Unreleased
 
+The Storage view of the System page shows how full each volume is, for all its contents, so that its meters fill up
+like those of the CPU and memory: `95% full`, with the space left beneath. The Storage panel has a Full column, and
+the usable space no longer carries a percentage.
+
 The System page’s CPU and memory charts now draw smooth lines with a gradient underneath.
 A red dot marks each available current value. Missing readings leave gaps.
 
