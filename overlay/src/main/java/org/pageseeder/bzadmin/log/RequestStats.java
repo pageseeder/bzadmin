@@ -10,6 +10,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,9 @@ final class RequestStats {
   private long lines = 0;
 
   private long recognized = 0;
+
+  /** The lines recognized in each format, whether they match or not. */
+  private final Map<RequestLine.Format, Long> formats = new EnumMap<>(RequestLine.Format.class);
 
   private long matched = 0;
 
@@ -170,6 +174,7 @@ final class RequestStats {
       return;
     }
     this.recognized++;
+    this.formats.merge(request.format(), 1L, Long::sum);
     if (!this.filter.matches(request)) return;
     this.matched++;
     this.statuses[request.status]++;
@@ -263,6 +268,15 @@ final class RequestStats {
 
   long recognized() {
     return this.recognized;
+  }
+
+  /**
+   * @return the lines recognized in each format found, whether they match or not, the most common format first.
+   */
+  List<Map.Entry<RequestLine.Format, Long>> formats() {
+    List<Map.Entry<RequestLine.Format, Long>> formats = new ArrayList<>(this.formats.entrySet());
+    formats.sort(Map.Entry.comparingByValue(Collections.reverseOrder()));
+    return formats;
   }
 
   long matched() {

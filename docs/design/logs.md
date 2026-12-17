@@ -124,7 +124,9 @@ A line is recognized in one of two formats, tried on every line, so a file may m
 - A line that matches neither format is counted as unrecognized and is not otherwise used. The first five unrecognized lines are returned, cut at 256 characters, so that a format can be identified.
 - Custom patterns, and `berlioz.admin` properties to declare them, are outside this version.
 
-`%O` counts the bytes of the whole response, headers included, not the body alone; the page says so where it shows bytes. Behind a proxy, the address logged is the proxy's unless the container applies the forwarded headers before it logs the request:
+The bytes are as the server logged them. Jetty's `%O` counts the whole response, headers included; the `common` and `combined` formats of Tomcat and Apache use `%b`, the body alone. The lines look the same, so the page cannot tell which it has, and says so in general terms where it shows bytes.
+
+Behind a proxy, the address logged is the proxy's unless the container applies the forwarded headers before it logs the request:
 
 - **Jetty:** a `ForwardedRequestCustomizer` on the connector's `HttpConfiguration`, which the `http-forwarded` module adds. `%{client}a` is then the forwarded client.
 - **Tomcat:** a `RemoteIpValve`, and `requestAttributesEnabled="true"` on the `AccessLogValve`: the valve restores the proxy's address once the request is processed, before the access log is written, so the access log uses the forwarded one only from the request attributes the valve sets.
@@ -207,6 +209,7 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
              read="73400320" partial="false" lines="268114" recognized="268110" unrecognized="4"
              matched="1250" first="2026-12-09T00:00:02Z" last="2026-12-09T23:59:58Z">
   <filter status="4xx" ip="203.0.113.0/24"/>
+  <formats><format name="extended-ncsa" count="268107"/><format name="ncsa" count="3"/></formats>
   <unrecognized-line n="1">2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</unrecognized-line>
   <statuses><status code="403" class="4xx" count="47"/><status code="404" class="4xx" count="1203"/></statuses>
   <ranges not-ip="0" overflow="false"><range count="1250" cidr="203.0.113.0/24"/></ranges>
@@ -229,6 +232,7 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 </request-log>
 ```
 
+- `formats` has the recognized lines in each format found, whatever the filters, the most common first; they add up to `recognized`. A file normally has one format: a few lines in another are usually a change of configuration, or extended lines whose referrer or User Agent is malformed, which are read as NCSA. The page shows the most common, and how many lines are in another.
 - Statuses are in the order of their codes; the other groupings in the order of their counts. Archives add `compressed`, `stopped`, `uncompressed-size` and `reported-size`, as `log` does. `partial="true"` gives the position where the read began as `from`.
 - `other` gives the count and number of distinct values grouped there. `values` is absent after an overflow, when it is not known.
 - Absent values are left out, not written as zero: `bytes` for `-`, `first` and `last` when no time parsed.
@@ -237,7 +241,7 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 
 ### Page
 
-- The Requests view of the Logs page, a tab after Files, at `/bzadmin/logs/requests?id=…` (service `bzadmin-logs-requests`, with `ListLogFiles` for the selector): the file selector (with the explanation of the view in an information popover), the filters form (Clear removes the filters and analyses the file again; the number of rows is kept from the address, without a control; the Path field has a placeholder, `/wp-admin/*`, and a hidden hint for the query and the `*`), the key metrics (requests matched of recognized, unrecognized lines, time span, coverage), then the counts and the rows.
+- The Requests view of the Logs page, a tab after Files, at `/bzadmin/logs/requests?id=…` (service `bzadmin-logs-requests`, with `ListLogFiles` for the selector): the file selector (with the explanation of the view in an information popover), the filters form (Clear removes the filters and analyses the file again; the number of rows is kept from the address, without a control; the Path field has a placeholder, `/wp-admin/*`, and a hidden hint for the query and the `*`), the key metrics (requests matched of recognized, unrecognized lines, most common format, time span, coverage), then the counts and the rows.
 - Status has a `<pie-chart>` of the classes `2xx` to `5xx`, then the other classes together, beside a table of the codes with their class. Each class keeps its colour whatever the counts or filters, and the table names it, so the colour is never the only key. The colours are a categorical palette checked for colour-vision deficiency in light and dark mode.
 - Hours are a `<bar-chart unit="requests">`, which shows counts rather than sizes and an hour without requests at the baseline, with the hour under each bar (`ticks`), the day and time zone in short above it (`2026-12-09 · Australia/Sydney (UTC+11:00)`), and a table of the same hours with their counts by class in a `<details>`. Each bar is a stack of the status classes (`series`, `stacks`), from 5xx at the bottom to 2xx, in the colours of the status chart, then the other classes in grey when there are some, with a legend. A switch (two radio buttons, without script) shows the chart on a linear or a log scale (`scale="log"`, two charts): on the log scale the boundaries of a stack are `log(1 + running total)`, so that a few errors among many requests stand out. The chart takes half the width beside the other counts. Each hour with requests selects its hour: the chart's `links` (one URL per bar, `-` for an hour without requests) make a click on its bar, or its hour under it, show only that hour; on a touch screen, the first tap shows the tooltip and a second tap on the same bar selects it. The tooltip says so ("Click to show only this hour", from `link-action`). Those links are for pointers: they are inside the image and out of the tab order, and the table of the hours has the same links, its hours being links, in the tab order.
 - Address ranges, addresses and User Agents are tables with their count and share, without charts: their leading values change with the filters, so colours by rank would not identify them. Addresses and address ranges share one Clients panel, with a switch (two radio buttons) that shows one table or the other, addresses first; it works without script, and its choice is not kept when the view is reloaded. The User Agents panel has the same switch between groups, shown first, and strings; a group of kind `bot` or `tool` is tagged with its kind.

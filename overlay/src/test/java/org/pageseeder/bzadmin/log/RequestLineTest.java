@@ -1,10 +1,8 @@
 package org.pageseeder.bzadmin.log;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.OffsetDateTime;
 
@@ -30,7 +28,7 @@ final class RequestLineTest {
     assertEquals(5123, r.bytes);
     assertEquals("https://example.org/", r.referer);
     assertEquals("Mozilla/5.0 (X11; Linux)", r.agent);
-    assertTrue(r.extended());
+    assertEquals(RequestLine.Format.EXTENDED_NCSA, r.format());
   }
 
   @Test
@@ -42,7 +40,7 @@ final class RequestLineTest {
     assertEquals(-1, r.bytes, "No bytes");
     assertNull(r.referer);
     assertNull(r.agent);
-    assertFalse(r.extended());
+    assertEquals(RequestLine.Format.NCSA, r.format());
   }
 
   @Test
@@ -52,10 +50,10 @@ final class RequestLineTest {
     assertEquals("curl/8", latency.agent);
     // Not two quoted fields: NCSA, the rest ignored
     RequestLine other = parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"GET / HTTP/1.1\" 200 10 15 ms");
-    assertFalse(other.extended());
+    assertEquals(RequestLine.Format.NCSA, other.format());
     assertEquals(10, other.bytes);
     RequestLine one = parse("192.0.2.1 - - [10/Dec/2026:07:56:24 +0000] \"GET / HTTP/1.1\" 200 10 \"-\"");
-    assertFalse(one.extended(), "A referrer without a User Agent");
+    assertEquals(RequestLine.Format.NCSA, one.format(), "A referrer without a User Agent");
   }
 
   @Test

@@ -61,6 +61,7 @@ final class RequestScanTest {
     assertEquals(REQUESTS.length(), scan.read);
     assertEquals(7, stats.lines(), "The empty line too");
     assertEquals(5, stats.recognized());
+    assertEquals(List.of(Map.entry(RequestLine.Format.EXTENDED_NCSA, 4L), Map.entry(RequestLine.Format.NCSA, 1L)), stats.formats(), "The most common first");
     assertEquals(5, stats.matched());
     assertEquals(2, stats.unrecognized().size());
     assertEquals(1, stats.unrecognized().get(0).n);
@@ -72,6 +73,14 @@ final class RequestScanTest {
     assertEquals(4, stats.agents.total(), "Only the extended lines have a User Agent");
     assertEquals(List.of(Map.entry("Other browser", 2L), Map.entry("-", 1L), Map.entry("Googlebot", 1L)), stats.agentGroups.top(10));
     assertEquals(AgentGroup.Kind.BOT, stats.agentKind("Googlebot"));
+  }
+
+  @Test
+  void putsTheMostCommonFormatFirst() throws Exception {
+    String ncsa = "192.0.2.9 - - [09/Dec/2026:03:30:00 +0000] \"GET /d HTTP/1.1\" 301 -\n";
+    RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
+    text(write(line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /a HTTP/1.1", 200, "a") + "\n" + ncsa + ncsa), stats, Long.MAX_VALUE);
+    assertEquals(List.of(Map.entry(RequestLine.Format.NCSA, 2L), Map.entry(RequestLine.Format.EXTENDED_NCSA, 1L)), stats.formats());
   }
 
   @Test
@@ -107,6 +116,7 @@ final class RequestScanTest {
     RequestStats stats = new RequestStats(RequestFilter.of("4xx", null, null), 1000, 1_000_000);
     text(write(text), stats, Long.MAX_VALUE);
     assertEquals(2, stats.recognized());
+    assertEquals(List.of(Map.entry(RequestLine.Format.EXTENDED_NCSA, 2L)), stats.formats(), "Counted whatever the filter");
     assertEquals(1, stats.matched());
     assertEquals(List.of(Map.entry("192.0.2.2", 1L)), stats.addresses.top(10));
     assertEquals(1, stats.rows().size());

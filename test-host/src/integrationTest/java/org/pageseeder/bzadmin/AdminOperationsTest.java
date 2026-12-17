@@ -208,6 +208,9 @@ final class AdminOperationsTest {
     assertEquals("5", xpath(xml, "//request-log/@lines"));
     assertEquals("4", xpath(xml, "//request-log/@recognized"));
     assertEquals("1", xpath(xml, "//request-log/@unrecognized"));
+    assertEquals("extended-ncsa", xpath(xml, "//formats/format[1]/@name"), "The most common first");
+    assertEquals("3", xpath(xml, "//formats/format[1]/@count"));
+    assertEquals("1", xpath(xml, "//formats/format[@name='ncsa']/@count"));
     assertEquals("false", xpath(xml, "//request-log/@partial"));
     // In the time zone of the server, the same instant as logged
     assertEquals(OffsetDateTime.parse("2026-12-09T00:10:00Z").toInstant(), OffsetDateTime.parse(xpath(xml, "//request-log/@first")).toInstant());
@@ -235,6 +238,7 @@ final class AdminOperationsTest {
     String json = host.get("/bzadmin/logs/requests.json?id=" + id + "&agent=bot").body();
     assertJson(json, "\"matched\":1");
     assertJson(json, "\"agent\":\"bot\"");
+    assertJson(json, "\"formats\":{\"values\":[{\"name\":\"extended-ncsa\",\"count\":3},{\"name\":\"ncsa\",\"count\":1}]}");
     Document grouped = parse(host.get("/bzadmin/logs/requests.src?id=" + id + "&agent-group=googlebot").body());
     assertEquals("1", xpath(grouped, "//request-log/@matched"));
     assertEquals("googlebot", xpath(grouped, "//filter/@agent-group"));

@@ -1206,10 +1206,18 @@
       else if ($name = 'referer') then 'Referrer' else if ($name = 'status') then 'Status' else $name"/>
 </xsl:function>
 
-<!-- The requests that match, the lines not recognized, the period and what was read -->
+<!-- The name of a format as the page shows it: 'extended-ncsa' as 'Extended NCSA' -->
+<xsl:function name="f:request-format-label" as="xs:string">
+  <xsl:param name="name" as="xs:string"/>
+  <xsl:sequence select="if ($name = 'extended-ncsa') then 'Extended NCSA' else if ($name = 'ncsa') then 'NCSA' else $name"/>
+</xsl:function>
+
+<!-- The requests that match, the lines not recognized, the most common format of the others, the period and what was read -->
 <xsl:template match="request-log" mode="bzadmin-request-metrics">
   <xsl:variable name="first" select="string(@first)"/>
   <xsl:variable name="last" select="string(@last)"/>
+  <xsl:variable name="format" select="formats/format[1]"/>
+  <xsl:variable name="other-formats" select="sum(formats/format[position() gt 1]/@count)"/>
   <dl class="key-metrics" id="request-metrics">
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Requests'"/>
@@ -1221,6 +1229,13 @@
       <xsl:with-param name="value" select="f:count(@unrecognized)"/>
       <xsl:with-param name="detail" select="'In neither request format'"/>
       <xsl:with-param name="warning" select="number(@unrecognized) gt 0"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Format'"/>
+      <xsl:with-param name="value" select="$format/f:request-format-label(@name)"/>
+      <xsl:with-param name="detail" select="if ($other-formats gt 0) then concat(f:count($other-formats), if ($other-formats = 1) then ' line' else ' lines', ' in another format')
+                                           else if ($format/@name = 'extended-ncsa') then 'With referrer and User Agent'
+                                           else if ($format/@name = 'ncsa') then 'Without referrer or User Agent' else ()"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Period'"/>
@@ -1635,7 +1650,7 @@
         <xsl:when test="number(@kept) lt number($log/@matched)">The last <xsl:value-of select="f:count(@kept)"/> of the <xsl:value-of select="f:count($log/@matched)"/> requests that match<xsl:if test="number(@dropped) gt 0">: fewer than <xsl:value-of select="f:count(@requested)"/>, to keep the page within its size</xsl:if>.</xsl:when>
         <xsl:otherwise>The <xsl:value-of select="f:count(@kept)"/><xsl:value-of select="if (@kept = '1') then ' request' else ' requests'"/> that match.</xsl:otherwise>
       </xsl:choose>
-      <xsl:text> Bytes include the headers of the response (</xsl:text><code>%O</code>).</p>
+      <xsl:text> Bytes are as logged by the server: Jetty's default format includes the response headers, while Tomcat's and Apache's usual formats count the body only.</xsl:text></p>
     <p class="request-details-toggle"><label><input type="checkbox" id="show-request-details"/> Show the referrer and User Agent</label></p>
     <div class="table-scroll" tabindex="0" role="group" aria-label="Most recent requests"><sortable-table>
     <table class="basic-table request-rows-table" aria-label="Most recent requests">

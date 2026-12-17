@@ -655,7 +655,7 @@ final class LogsXsltTest {
 
   private static final String REQUESTS = "<request-log id='0123456789abcdef' name='2026_12_09.request.log' size='73400320' read='73400320' partial='false'"
       + " lines='12' recognized='10' unrecognized='2' matched='10' first='2026-12-09T00:00:02Z' last='2026-12-09T23:59:58Z'>"
-      + "<filter/>"
+      + "<filter/><formats><format name='extended-ncsa' count='10'/></formats>"
       + "<unrecognized-line n='1'>2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</unrecognized-line>"
       + "<statuses><status code='200' class='2xx' count='6'/><status code='404' class='4xx' count='3'/><status code='503' class='5xx' count='1'/></statuses>"
       + "<ranges overflow='false' not-ip='1'><range count='8' cidr='203.0.113.0/24'/><range count='1' cidr='2001:db8::/48'/></ranges>"
@@ -823,6 +823,20 @@ final class LogsXsltTest {
   }
 
   @Test
+  void showsTheFormatOfARequestLog() throws Exception {
+    String extended = requestLog();
+    assertTrue(extended.contains("<dt>Format</dt><dd class=\"key-metric-value\">Extended NCSA</dd><dd class=\"key-metric-detail\">With referrer and User Agent</dd>"), extended);
+    String format = "<format name='extended-ncsa' count='10'/>";
+    String ncsa = requests("", content("logs-requests", "ok", REQUESTS.replace(format, "<format name='ncsa' count='10'/>")));
+    assertTrue(ncsa.contains("<dt>Format</dt><dd class=\"key-metric-value\">NCSA</dd><dd class=\"key-metric-detail\">Without referrer or User Agent</dd>"), ncsa);
+    // The most common format, and the lines in the others
+    String others = requests("", content("logs-requests", "ok", REQUESTS.replace(format, "<format name='extended-ncsa' count='7'/><format name='ncsa' count='3'/>")));
+    assertTrue(others.contains("<dt>Format</dt><dd class=\"key-metric-value\">Extended NCSA</dd><dd class=\"key-metric-detail\">3 lines in another format</dd>"), others);
+    String one = requests("", content("logs-requests", "ok", REQUESTS.replace(format, "<format name='ncsa' count='9'/><format name='extended-ncsa' count='1'/>")));
+    assertTrue(one.contains("<dt>Format</dt><dd class=\"key-metric-value\">NCSA</dd><dd class=\"key-metric-detail\">1 line in another format</dd>"), one);
+  }
+
+  @Test
   void showsTheMethodsOfARequestLog() throws Exception {
     String html = requestLog();
     // The Status panel shows the statuses first, the methods by the switch
@@ -921,7 +935,7 @@ final class LogsXsltTest {
     assertTrue(html.contains("<span class=\"tag request-status slot-3\">404</span>"), html);
     assertTrue(html.contains("<td class=\"number\" data-sort=\"-1\">—</td>"), "No bytes: " + html);
     assertTrue(html.contains("<input type=\"checkbox\" id=\"show-request-details\">"), html);
-    assertTrue(html.contains("The last 2 of the 10 requests that match. Bytes include the headers of the response"), html);
+    assertTrue(html.contains("The last 2 of the 10 requests that match. Bytes are as logged by the server: Jetty's default format includes the response headers"), html);
   }
 
   @Test
@@ -972,9 +986,10 @@ final class LogsXsltTest {
     assertTrue(stopped.contains("The archive reports 300 MB uncompressed."), stopped);
     String none = requests("", content("logs-requests", "ok",
         "<request-log id='0123456789abcdef' name='app.log' size='10' read='10' partial='false' lines='2' recognized='0' unrecognized='2' matched='0'>"
-        + "<filter/><statuses/><ranges overflow='false' not-ip='0'/><addresses overflow='false'/><agents overflow='false'/><hours zone='UTC' outside='0'/>"
+        + "<filter/><formats/><statuses/><ranges overflow='false' not-ip='0'/><addresses overflow='false'/><agents overflow='false'/><hours zone='UTC' outside='0'/>"
         + "<rows requested='1000' kept='0' dropped='0'/></request-log>"));
     assertTrue(none.contains("No line of this file is a request in the extended NCSA or NCSA format."), none);
+    assertTrue(none.contains("<dt>Format</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), none);
     assertTrue(none.contains("<dt>Period</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), none);
     assertFalse(none.contains("Most recent requests"), none);
   }

@@ -23,6 +23,23 @@ import org.jspecify.annotations.Nullable;
  */
 final class RequestLine {
 
+  /** The formats recognized. */
+  enum Format {
+
+    /** With the referrer and User Agent. */
+    EXTENDED_NCSA("extended-ncsa"),
+
+    /** Without the referrer and User Agent. */
+    NCSA("ncsa");
+
+    /** The name of the format in the output. */
+    final String id;
+
+    Format(String id) {
+      this.id = id;
+    }
+  }
+
   private static final String[] MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
   final String address;
@@ -74,10 +91,10 @@ final class RequestLine {
   }
 
   /**
-   * @return whether the line has the referrer and User Agent of the extended format.
+   * @return the format of the line: the extended format when it has the referrer and User Agent.
    */
-  boolean extended() {
-    return this.agent != null;
+  Format format() {
+    return this.agent != null ? Format.EXTENDED_NCSA : Format.NCSA;
   }
 
   /**

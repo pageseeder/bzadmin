@@ -73,6 +73,7 @@ import org.jspecify.annotations.Nullable;
  * <request-log id="..." name="2026_12_09.request.log" size="73400320" read="73400320" lines="268114"
  *              recognized="268110" unrecognized="4" matched="1250" first="..." last="...">
  *   <filter status="4xx"/>
+ *   <formats><format name="extended-ncsa" count="268107"/><format name="ncsa" count="3"/></formats>
  *   <unrecognized-line n="1">...</unrecognized-line>
  *   <statuses><status code="404" class="4xx" count="1203"/></statuses>
  *   <ranges overflow="false" not-ip="0"><range cidr="203.0.113.0/24" count="1250"/><other count="0" values="0"/></ranges>
@@ -87,6 +88,9 @@ import org.jspecify.annotations.Nullable;
  *         protocol="HTTP/1.1" status="404" bytes="312" referer="-" agent="..."/></rows>
  * </request-log>
  * }</pre>
+ *
+ * <p>{@code formats} has the recognized lines in each format found, whatever the filters, the most common
+ * format first.
  *
  * <p>Without an {@code ip} filter, {@code proxy} on {@code addresses} is the address of more than half of
  * the requests when it is loopback, private or link-local: the address of a proxy, when the container
@@ -219,6 +223,7 @@ public final class GetRequestLog implements Generator {
     for (String[] parameter : filter.parameters()) out.field(parameter[0], parameter[1]);
     out.endObject();
 
+    formats(stats, out);
     unrecognized(stats, out);
     statuses(stats, out);
 
@@ -283,6 +288,19 @@ public final class GetRequestLog implements Generator {
     out.field("read", scan.read);
     out.field("partial", scan.partial());
     if (scan.partial()) out.field("from", scan.from);
+  }
+
+  private static void formats(RequestStats stats, OutputWriter out) {
+    out.startObject("formats");
+    out.startArray(VALUES, ContextOption.JSON_ONLY);
+    for (Map.Entry<RequestLine.Format, Long> e : stats.formats()) {
+      out.startObject("format");
+      out.field("name", e.getKey().id);
+      out.field(COUNT, e.getValue());
+      out.endObject();
+    }
+    out.endArray();
+    out.endObject();
   }
 
   private static void unrecognized(RequestStats stats, OutputWriter out) {
