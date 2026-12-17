@@ -13,6 +13,9 @@ text filter, stays in effect after Refresh and is kept in the address (`?level=w
 Raw logs show the prefix of the startup and shutdown messages of Berlioz (`[BERLIOZ_INIT]`…) in pink. These
 messages no longer take the colour of an error or warning logged before them.
 
+Raw logs have a text size option (Default, Smaller, Smallest), so that fewer lines wrap on large screens. The
+browser remembers it.
+
 ## Upcoming 0.14.2
 
 The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release

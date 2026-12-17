@@ -903,11 +903,23 @@
 -->
 <xsl:template match="content[@name='logs-raw']" mode="bzadmin-content">
 <section id="log-content">
+  <div class="rawlog-heading">
   <h2>Raw log: <xsl:choose>
     <!-- A link by name, to bookmark -->
     <xsl:when test="log"><a href="{f:to-path('/bzadmin/logs/raw')}?name={encode-for-uri(log/@name)}"><i><xsl:value-of select="log/@name"/></i></a></xsl:when>
     <xsl:otherwise><i><xsl:value-of select="no-log/@name"/></i></xsl:otherwise>
   </xsl:choose></h2>
+  <!-- Shown by the script, which applies and remembers the size -->
+  <xsl:if test="log">
+  <label class="rawlog-size" hidden="hidden">Text size
+    <select id="rawlog-size" autocomplete="off">
+      <option value="default">Default</option>
+      <option value="smaller">Smaller</option>
+      <option value="smallest">Smallest</option>
+    </select>
+  </label>
+  </xsl:if>
+  </div>
   <xsl:if test="no-log[@reason = 'busy']">
   <div class="alert callout">
     <p><svg-icon name="warning"/> Too many log files are being read: try again in a moment.</p>

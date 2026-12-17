@@ -14,6 +14,8 @@ The Files view selects a file with a form (`#switch-logs`) that works without sc
 
 A line without a level, such as a stack trace, is shown in the colour of the line with a level that it follows. The lines that Berlioz prints on the console (`[BERLIOZ_INIT]` and others starting with `[BERLIOZ_`), in files that capture the standard output, have their prefix in pink (`.berlioz-prefix`), and the class `warn` or `error` from their own status only (`WARN`, `FAIL`). They neither take the level of the lines before them nor pass theirs on. Only lines that start with the prefix are recognized, so not those with a timestamp or ANSI codes before it. The development host's `devConsoleLogSamples` writes a sample of the current console format and one of the legacy format.
 
+The "Text size" selector of a raw log has three sizes, Default, Smaller and Smallest, so that fewer lines wrap on large screens; none is larger than the default. The script shows the selector, applies the size as `data-rawlog-size` on the page, so that it stays when another file is shown, and remembers it in the browser's `localStorage` (`bzadmin.rawlog-size`, see `lib/log-size.js`). It is not sent to the server. When storage is blocked, the size lasts until the page is left.
+
 ## Compressed log files
 
 Since 0.14.2.

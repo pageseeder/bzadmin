@@ -4,6 +4,7 @@ import { describeMatches, highlightPattern, isProblem, matches, toFilter, MAX_FI
 /** The most occurrences of the filter highlighted, so that a short filter stays fast. */
 const MAX_HIGHLIGHTS = 2000;
 import { fetchDocument, post, reloadFragment, swapFragment } from '../lib/http.js';
+import { loadLogSize, saveLogSize, toLogSize } from '../lib/log-size.js';
 
 /** The maximum number of lines of a raw log kept in the page when new lines are added. */
 const MAX_LINES = 5000;
@@ -13,6 +14,25 @@ const page = document.querySelector(
   '.page-bzadmin-logs, .page-bzadmin-logs-recent, .page-bzadmin-logs-raw, .page-bzadmin-logs-requests'
 );
 if (page) {
+  /**
+   * Applies a text size to the raw log: on the page, so that it stays when another file is shown,
+   * and in the selector, which is part of the swapped content.
+   */
+  const applyLogSize = (size) => {
+    page.dataset.rawlogSize = size;
+    const select = page.querySelector('#rawlog-size');
+    if (!select) return;
+    select.value = size;
+    select.closest('label').hidden = false;
+  };
+  applyLogSize(loadLogSize());
+
+  // When choosing the text size of the raw log
+  on(page, 'change', '#rawlog-size', (event, select) => {
+    applyLogSize(toLogSize(select.value));
+    saveLogSize(select.value);
+  });
+
   /** Shows a log file in place of the list of files, and of their size by date, or of the log file shown. */
   const showLog = async (form, id) => {
     form.elements.id.value = id;
@@ -25,7 +45,9 @@ if (page) {
         error: 'Unable to load log'
       }
     );
-    if (doc) page.querySelector('#log-days')?.remove();
+    if (!doc) return;
+    page.querySelector('#log-days')?.remove();
+    applyLogSize(page.dataset.rawlogSize);
   };
 
   // When selecting a log file to view
@@ -65,6 +87,7 @@ if (page) {
     // The file was rotated or truncated: show it again from its end
     if (log.dataset.reset === 'true') {
       content.replaceChildren(...document.adoptNode(fetched).childNodes);
+      applyLogSize(page.dataset.rawlogSize);
       // A compressed log has no new lines to show
       const anchor = content.querySelector('#follow-log [type=submit]') ?? content.querySelector('pre.rawlog');
       flash(anchor, 'The log file was replaced: showing its end');
