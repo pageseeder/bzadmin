@@ -792,6 +792,7 @@
       <div class="events-filter" hidden="hidden">
         <label for="filter-events">Filter events</label>
         <input type="search" id="filter-events" maxlength="256" autocomplete="off" spellcheck="false" aria-describedby="filter-events-status"/>
+        <label class="events-filter-problems"><input type="checkbox" id="filter-events-problems" autocomplete="off" aria-describedby="filter-events-status"/> Only warnings and errors</label>
         <span id="filter-events-status" class="events-filter-status" role="status"/>
       </div>
       <form id="set-threshold" action="{f:xml-url('/bzadmin/api/logs/recent/threshold')}" method="post">

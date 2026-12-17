@@ -434,6 +434,9 @@ final class LogsXsltTest {
     assertTrue(html.contains("<input type=\"search\" id=\"filter-events\" maxlength=\"256\""), html);
     assertTrue(html.contains("aria-describedby=\"filter-events-status\""), html);
     assertTrue(html.contains("<span id=\"filter-events-status\" class=\"events-filter-status\" role=\"status\"></span></div>"), "In the filter: " + html);
+    assertTrue(html.contains("<input type=\"checkbox\" id=\"filter-events-problems\""), "The warnings and errors only: " + html);
+    assertTrue(html.contains("> Only warnings and errors</label>"), "A visible label: " + html);
+    assertTrue(html.contains("<tr class=\"info\">"), "The level that the checkbox filters by: " + html);
     assertTrue(html.indexOf("<div class=\"panel recent-events-panel\">") < html.indexOf("filter-events"), "In the panel: " + html);
     // What the filter matches beyond the text shown: the full logger and thread names
     assertTrue(html.contains("title=\"org.example.service.OrderService (http-worker-3)\""), html);

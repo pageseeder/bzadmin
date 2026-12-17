@@ -1,9 +1,10 @@
 /**
- * The text filter of the recent log events: an event matches when its text contains the text of
- * the filter, ignoring case, with spaces trimmed at both ends and runs of white space read as one
- * space. The text is plain: no regular expressions, wildcards or operators.
+ * The filters of the recent log events: by level (only warnings and errors) and by text. For the text, an event
+ * matches when its text contains the text of the filter, ignoring case, with spaces trimmed at both
+ * ends and runs of white space read as one space. The text is plain: no regular expressions, wildcards
+ * or operators.
  *
- * See the contract in docs/design/logs.md (Text filter).
+ * See the contract in docs/design/logs.md (Text filter, Warnings and errors only).
  */
 
 /** The longest filter, as the `maxlength` of its field. */
@@ -38,6 +39,14 @@ export function matches(parts, filter) {
 }
 
 /**
+ * @param {string | null | undefined} level the level of an event, in any case
+ * @returns {boolean} whether the event is a warning or an error
+ */
+export function isProblem(level) {
+  return /^(warn|error)$/i.test(level ?? '');
+}
+
+/**
  * The occurrences of a filter in the text as shown, to highlight them: the same rule as `matches`,
  * with any run of white space in the text matching a space of the filter.
  *
@@ -57,11 +66,12 @@ export function highlightPattern(filter) {
  * @param {number} shown the number of events that match
  * @param {number} total the number of events in the table
  * @param {string} filter the text of the filter, as typed
- * @returns {string} the status of the filter, empty without filter
+ * @param {boolean} [problemsOnly] whether only warnings and errors are shown
+ * @returns {string} the status of the filters, empty without filter
  */
-export function describeMatches(shown, total, filter) {
+export function describeMatches(shown, total, filter, problemsOnly = false) {
   const text = filter.trim();
-  if (!text) return '';
-  if (shown === 0) return `No events match “${text}”`;
+  if (!text && !problemsOnly) return '';
+  if (shown === 0) return `No ${problemsOnly ? 'warnings or errors' : 'events'}${text ? ` match “${text}”` : ''}`;
   return `${shown} of ${total} ${total === 1 ? 'event matches' : 'events match'}`;
 }

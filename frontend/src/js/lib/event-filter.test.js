@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { describeMatches, highlightPattern, matches, MAX_FILTER, normalize, toFilter } from './event-filter.js';
+import {
+  describeMatches,
+  highlightPattern,
+  isProblem,
+  matches,
+  MAX_FILTER,
+  normalize,
+  toFilter
+} from './event-filter.js';
 
 const EVENT = [
   'org.example.service.OrderService (http-worker-3)',
@@ -59,6 +67,18 @@ test('finds the occurrences to highlight', () => {
   assert.deepEqual(found('save(Store.java:12)\n    at', 'store.java:12) at'), [[5, 'Store.java:12)\n    at']]);
   assert.deepEqual(found('a.b*c[d]', 'b*c[d]'), [[2, 'b*c[d]']], 'Plain text');
   assert.deepEqual(found('abc', 'x'), []);
+});
+
+test('selects the warnings and errors', () => {
+  assert.ok(['warn', 'error', 'WARN', 'ERROR'].every(isProblem));
+  assert.ok(!['trace', 'debug', 'info', 'INFO', '', null, undefined].some(isProblem));
+});
+
+test('describes the warnings and errors', () => {
+  assert.equal(describeMatches(2, 5, '', true), '2 of 5 events match');
+  assert.equal(describeMatches(1, 5, 'order', true), '1 of 5 events match');
+  assert.equal(describeMatches(0, 5, '', true), 'No warnings or errors');
+  assert.equal(describeMatches(0, 5, ' order 42 ', true), 'No warnings or errors match “order 42”');
 });
 
 test('describes the matches', () => {

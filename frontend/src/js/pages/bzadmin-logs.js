@@ -1,5 +1,5 @@
 import { clearFlash, dim, flash, on } from '../lib/dom.js';
-import { describeMatches, highlightPattern, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
+import { describeMatches, highlightPattern, isProblem, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
 
 /** The most occurrences of the filter highlighted, so that a short filter stays fast. */
 const MAX_HIGHLIGHTS = 2000;
@@ -196,48 +196,53 @@ if (page) {
   };
 
   /**
-   * Shows only the recent events that match the filter, and says how many; the rows keep their
-   * place, so the sort and open stack traces are kept.
+   * Shows only the recent events that match the filters (the text, and only the warnings and errors
+   * when the box is checked), and says how many; the rows keep their place, so the sort and open stack traces are kept.
    */
   const filterEvents = () => {
     const input = page.querySelector('#filter-events');
+    const problemsOnly = page.querySelector('#filter-events-problems')?.checked ?? false;
     const status = page.querySelector('#filter-events-status');
     const tbody = page.querySelector('table.events tbody');
     if (!input || !status || !tbody) return;
     const filter = toFilter(input.value);
     const shown = [];
     for (const row of tbody.rows) {
-      const match = matches(eventTexts(row), filter);
+      // The level of an event is a class of its row
+      const match = (!problemsOnly || [...row.classList].some(isProblem)) && matches(eventTexts(row), filter);
       row.hidden = !match;
       if (match) shown.push(row);
     }
     highlightEvents(shown, filter);
-    status.textContent = describeMatches(shown.length, tbody.rows.length, input.value);
+    status.textContent = describeMatches(shown.length, tbody.rows.length, input.value, problemsOnly);
   };
 
-  /** Keeps the filter in the address, without a new history entry. */
-  const rememberFilter = (value) => {
+  /** Keeps the filters in the address, without a new history entry. */
+  const rememberFilters = (value, problemsOnly) => {
     const url = new URL(window.location.href);
     if (value.trim()) url.searchParams.set('q', value);
     else url.searchParams.delete('q');
+    if (problemsOnly) url.searchParams.set('level', 'warn');
+    else url.searchParams.delete('level');
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
   };
 
-  // The filter of the recent events: shown only with script, from the filter in the address
+  // The filters of the recent events: shown only with script, from the filters in the address
   const filterInput = page.querySelector('#filter-events');
   if (filterInput && page.querySelector('table.events')) {
     filterInput.closest('.events-filter').hidden = false;
-    const q = new URL(window.location.href).searchParams.get('q');
-    if (q) {
-      filterInput.value = q.slice(0, MAX_FILTER);
-      filterEvents();
-    }
+    const problemsInput = page.querySelector('#filter-events-problems');
+    const { searchParams } = new URL(window.location.href);
+    filterInput.value = (searchParams.get('q') ?? '').slice(0, MAX_FILTER);
+    problemsInput.checked = searchParams.get('level') === 'warn';
+    if (filterInput.value || problemsInput.checked) filterEvents();
     let pending;
     const apply = () => {
       clearTimeout(pending);
       filterEvents();
-      rememberFilter(filterInput.value);
+      rememberFilters(filterInput.value, problemsInput.checked);
     };
+    problemsInput.addEventListener('change', apply);
     filterInput.addEventListener('input', () => {
       clearTimeout(pending);
       pending = setTimeout(apply, 200);
@@ -264,7 +269,7 @@ if (page) {
       const tbody = doc.querySelector('table.events tbody');
       if (!tbody) throw new Error('No events in the response');
       table.closest('sortable-table').replaceRows(tbody);
-      // The filter stays in effect until cleared
+      // The filters stay in effect until cleared
       filterEvents();
       for (const selector of ['#recent-metrics', '#recent-threshold-note']) {
         const fetched = doc.querySelector(selector);

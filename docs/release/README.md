@@ -7,6 +7,9 @@ Version `0.14.0` is the first public release. Earlier versions were internal or 
 The System page’s CPU and memory charts now draw smooth lines with a gradient underneath.
 A red dot marks each available current value. Missing readings leave gaps.
 
+The Recent view of the Logs page has an option to show only warnings and errors. It combines with the
+text filter, stays in effect after Refresh and is kept in the address (`?level=warn`).
+
 ## Upcoming 0.14.2
 
 The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release
