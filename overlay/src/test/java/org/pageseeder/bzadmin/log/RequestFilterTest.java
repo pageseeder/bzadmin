@@ -144,8 +144,33 @@ final class RequestFilterTest {
     assertFalse(filter.matches(request("/wp-admin")));
     assertFalse(filter.matches(request("/index.html?next=/wp-admin/")), "The query is not part of the path");
     assertTrue(RequestFilter.of(null, null, null, null, "*").matches(request("/anything")), "Every path");
-    assertFalse(RequestFilter.of(null, null, null, null, "/a*b").matches(request("/axb")), "A '*' only at the end is a wildcard");
+    assertFalse(RequestFilter.of(null, null, null, null, "/a*b").matches(request("/axb")), "A '*' inside is not a wildcard");
     assertTrue(RequestFilter.of(null, null, null, null, "/a*b").matches(request("/a*b")));
+  }
+
+  @Test
+  void filtersByTheEndOfThePath() {
+    RequestFilter filter = RequestFilter.of(null, null, null, null, " *.php ");
+    assertEquals("*.php", filter.path());
+    assertTrue(filter.matches(request("/wp-login.php")));
+    assertTrue(filter.matches(request("/blog/index.php?page=a.html")), "The query is not part of the path");
+    assertFalse(filter.matches(request("/index.html?next=/a.php")), "The query is not part of the path");
+    assertFalse(filter.matches(request("/wp-login.PHP")), "Paths are case-sensitive");
+    assertFalse(filter.matches(request("/index.php/a")));
+    assertFalse(filter.matches(request("/index.php5")));
+    assertFalse(filter.matches(request("/aphp")), "The dot is a dot");
+    assertFalse(RequestFilter.of(null, null, null, null, "*a*b").matches(request("/axb")), "A '*' inside is not a wildcard");
+  }
+
+  @Test
+  void filtersByAPartOfThePath() {
+    RequestFilter filter = RequestFilter.of(null, null, null, null, "*.php*");
+    assertEquals("*.php*", filter.path());
+    assertTrue(filter.matches(request("/index.php")));
+    assertTrue(filter.matches(request("/index.php/a")));
+    assertTrue(filter.matches(request("/index.php5")));
+    assertFalse(filter.matches(request("/index.html?next=/a.php")), "The query is not part of the path");
+    assertTrue(RequestFilter.of(null, null, null, null, "**").matches(request("/anything")), "Every path");
   }
 
   @Test
@@ -256,6 +281,10 @@ final class RequestFilterTest {
     assertTrue(start.matches(referred("https://example.org/")));
     assertTrue(start.matches(referred("https://example.org/a/b?c")));
     assertFalse(start.matches(referred("http://example.org/a")));
+    RequestFilter end = referer("*.php", null);
+    assertTrue(end.matches(referred("https://example.org/a.php")));
+    assertFalse(end.matches(referred("https://example.org/a.php?b=1")), "The query is part of the referrer");
+    assertTrue(referer("*.php*", null).matches(referred("https://example.org/a.php?b=1")));
     RequestFilter none = referer("-", null);
     assertTrue(none.matches(referred("-")));
     assertFalse(none.matches(referred("https://example.org/")));

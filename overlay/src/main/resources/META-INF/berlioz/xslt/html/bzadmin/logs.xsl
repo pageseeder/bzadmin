@@ -1081,8 +1081,8 @@
                 </div>
                 <div>
                   <label for="request-path">Path</label>
-                  <input type="text" id="request-path" name="path" maxlength="1024" placeholder="/wp-admin/*" autocomplete="off" spellcheck="false" aria-describedby="request-path-hint" value="{$parameters[@name = 'path'][1]}"/>
-                  <span id="request-path-hint" class="visually-hidden">Without the query. End with an asterisk for every path that starts with it.</span>
+                  <input type="text" id="request-path" name="path" maxlength="1024" placeholder="/wp-admin/* or *.php" autocomplete="off" spellcheck="false" aria-describedby="request-path-hint" value="{$parameters[@name = 'path'][1]}"/>
+                  <span id="request-path-hint" class="visually-hidden">Without the query. End with an asterisk for every path that starts with it; start with an asterisk for every path that ends with it, such as a file extension; both for every path that contains it.</span>
                 </div>
                 <div>
                   <label for="request-agent-group">User Agent group</label>
@@ -1096,7 +1096,7 @@
                 <div>
                   <label for="request-referer">Referrer</label>
                   <input type="text" id="request-referer" name="referer" maxlength="1024" placeholder="https://example.org/*" autocomplete="off" spellcheck="false" aria-describedby="request-referer-hint" value="{$parameters[@name = 'referer'][1]}"/>
-                  <span id="request-referer-hint" class="visually-hidden">The whole referrer. End with an asterisk for every referrer that starts with it; a hyphen for requests without a referrer.</span>
+                  <span id="request-referer-hint" class="visually-hidden">The whole referrer. End with an asterisk for every referrer that starts with it; start with an asterisk for every referrer that ends with it; both for every referrer that contains it; a hyphen for requests without a referrer.</span>
                 </div>
                 <div>
                   <label for="request-hour">Hour</label>

@@ -145,8 +145,9 @@ final class RequestFilter {
    * @param ip     A client address, or a range in CIDR notation.
    * @param agent  Text that the User Agent contains, ignoring case.
    * @param group  The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
-   * @param path   The path of the target, as logged and without its query: {@code /index.html}; or,
-   *               ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
+   * @param path   The path of the target, as logged and without its query: {@code /index.html}; with
+   *               a {@code *} at its end, its start or both, the start, the end or a part of the paths:
+   *               {@code /wp-admin/*}, {@code *.php}, {@code *login*}.
    * @return the filter; a blank parameter is no filter.
    * @throws Invalid if a parameter is not valid.
    */
@@ -160,8 +161,9 @@ final class RequestFilter {
    * @param ip     A client address, or a range in CIDR notation.
    * @param agent  Text that the User Agent contains, ignoring case.
    * @param group  The group of the User Agent, as labelled by {@link AgentGroup}, ignoring case.
-   * @param path   The path of the target, as logged and without its query: {@code /index.html}; or,
-   *               ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
+   * @param path   The path of the target, as logged and without its query: {@code /index.html}; with
+   *               a {@code *} at its end, its start or both, the start, the end or a part of the paths:
+   *               {@code /wp-admin/*}, {@code *.php}, {@code *login*}.
    * @param method Methods, comma-separated, ignoring case: {@code POST}, {@code GET,HEAD}; {@code -}
    *               for a request line without a method.
    * @return the filter; a blank parameter is no filter.
@@ -411,8 +413,9 @@ final class RequestFilter {
     }
 
     /**
-     * @param path The path of the target, as logged and without its query: {@code /index.html}; or,
-     *             ending with {@code *}, the start of the paths: {@code /wp-admin/*}.
+     * @param path The path of the target, as logged and without its query: {@code /index.html}; with
+     *             a {@code *} at its end, its start or both, the start, the end or a part of the paths:
+     *             {@code /wp-admin/*}, {@code *.php}, {@code *login*}.
      * @throws Invalid if it is too long.
      */
     Builder path(@Nullable String path) {
@@ -448,8 +451,9 @@ final class RequestFilter {
     }
 
     /**
-     * @param referer The referrer, as logged: {@code https://example.org/a}; or, ending with {@code *},
-     *                the start of the referrers: {@code https://example.org/*}; {@code -} for none.
+     * @param referer The referrer, as logged: {@code https://example.org/a}; with a {@code *} at its
+     *                end, its start or both, the start, the end or a part of the referrers:
+     *                {@code https://example.org/*}; {@code -} for none.
      * @throws Invalid if it is too long.
      */
     Builder referer(@Nullable String referer) {
@@ -598,23 +602,29 @@ final class RequestFilter {
   }
 
   /**
-   * Text to match exactly, or, ending with {@code *}, the start of the text to match.
+   * Text to match exactly; or, with a {@code *} at its end, its start or both, the start, the end or
+   * a part of the text to match. A {@code *} elsewhere is not a wildcard.
    */
   private static final class Wildcard {
 
-    /** The filter as given, with its {@code *} when it has one. */
+    /** The filter as given, with its {@code *} when it has any. */
     private final String text;
 
-    /** The text to match, or its start when the filter ends with {@code *}. */
+    /** The filter without the {@code *} at its start and its end. */
     private final String match;
 
-    /** Whether the filter ends with {@code *}: text that starts with {@link #match} matches. */
-    private final boolean prefix;
+    /** Whether the filter starts with {@code *}: any text may come before {@link #match}. */
+    private final boolean anyBefore;
+
+    /** Whether the filter ends with {@code *}: any text may come after {@link #match}. */
+    private final boolean anyAfter;
 
     private Wildcard(String text) {
       this.text = text;
-      this.prefix = text.endsWith("*");
-      this.match = this.prefix ? text.substring(0, text.length() - 1) : text;
+      this.anyAfter = text.endsWith("*");
+      // The '*' of a filter that is only "*" is the one at its end
+      this.anyBefore = text.length() > 1 && text.startsWith("*");
+      this.match = text.substring(this.anyBefore ? 1 : 0, text.length() - (this.anyAfter ? 1 : 0));
     }
 
     static @Nullable Wildcard of(@Nullable String text) {
@@ -622,7 +632,8 @@ final class RequestFilter {
     }
 
     boolean matches(String value) {
-      return this.prefix ? value.startsWith(this.match) : value.equals(this.match);
+      if (this.anyBefore) return this.anyAfter ? value.contains(this.match) : value.endsWith(this.match);
+      return this.anyAfter ? value.startsWith(this.match) : value.equals(this.match);
     }
   }
 

@@ -16,6 +16,9 @@ messages no longer take the colour of an error or warning logged before them.
 Raw logs have a text size option (Default, Smaller, Smallest) and a full width option, so that fewer lines wrap
 on large screens. The browser remembers both.
 
+In the Requests view of the Logs page, the Path and Referrer filters accept an asterisk at the start as well as at
+the end: `*.php` shows the requests for a file extension, and `*login*` those with the text anywhere in the path.
+
 ## Upcoming 0.14.2
 
 The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release

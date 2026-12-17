@@ -61,10 +61,11 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@code agent}: text in the User Agent, ignoring case</li>
  *   <li>{@code agent-group}: the group of the User Agent, ignoring case ({@code Chrome 120 on macOS},
  *     {@code Googlebot}, {@code curl}; see {@link AgentGroup})</li>
- *   <li>{@code path}: the path of the target, without its query; ending with {@code *}, its start</li>
+ *   <li>{@code path}: the path of the target, without its query; with a {@code *} at its end,
+ *   its start or both, the start, the end or a part of it: {@code /wp-admin/*}, {@code *.php}</li>
  *   <li>{@code method}: methods, comma-separated ({@code POST}, {@code GET,HEAD}); {@code -} for none</li>
  *   <li>{@code hour}: the hour of the requests in the zone of the server, from 0 to 23</li>
- *   <li>{@code referer}: the referrer as logged; ending with {@code *}, its start; {@code -} for none</li>
+ *   <li>{@code referer}: the referrer as logged, with {@code *} as for the path; {@code -} for none</li>
  *   <li>{@code referer-host}: the host of the referrer, ignoring case ({@code www.google.com}); {@code -} for none</li>
  *   <li>{@code rows}: the number of requests to return, {@value #DEFAULT_ROWS} by default, at most {@value #MAX_ROWS}</li>
  * </ul>
