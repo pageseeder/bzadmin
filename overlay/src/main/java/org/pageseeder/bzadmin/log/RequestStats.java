@@ -274,9 +274,9 @@ final class RequestStats {
    * @return the lines recognized in each format found, whether they match or not, the most common format first.
    */
   List<Map.Entry<RequestLine.Format, Long>> formats() {
-    List<Map.Entry<RequestLine.Format, Long>> formats = new ArrayList<>(this.formats.entrySet());
-    formats.sort(Map.Entry.comparingByValue(Collections.reverseOrder()));
-    return formats;
+    List<Map.Entry<RequestLine.Format, Long>> sorted = new ArrayList<>(this.formats.entrySet());
+    sorted.sort(Map.Entry.comparingByValue(Collections.reverseOrder()));
+    return sorted;
   }
 
   long matched() {
