@@ -4,6 +4,8 @@ Version `0.14.0` is the first public release. Earlier versions were internal or 
 
 ## Unreleased
 
+Changes on the development branch for 0.14.3.
+
 The Storage view of the System page shows how full each volume is, for all its contents, so that its meters fill up
 like those of the CPU and memory: `95% full`, with the space left beneath. The Storage panel has a Full column, and
 the usable space no longer carries a percentage.
@@ -37,10 +39,13 @@ Options that apply at once, such as Hide idle threads or Full width, are shown a
 
 Select boxes are as high as text inputs, in Safari too.
 
-## Upcoming 0.14.2
+## 0.14.2
 
-The [draft release notes](0.14.2.md) describe the changes currently on the development branch. This release
-has not been published; qualification evidence is recorded separately.
+See the [release notes](0.14.2.md). Released 12 December 2026, requiring Berlioz 0.14.7: an access ceiling by
+mode (`berlioz.admin.access`), a Security view on the Application page with container checks and tests from
+outside, a Requests view analysing request logs, compressed log files, a text filter for recent events, the
+size of log files by date, filters for generator statistics and threads, the host's package labelled `[app]`,
+storage by volume, cache warnings at a glance and links between stylesheets.
 
 ## 0.14.1
 
