@@ -93,7 +93,9 @@ final class RecentEventsTest {
 
   /**
    * Threads adding events while the ring is resized: once they are done, the ring holds the most
-   * recent events, none lost to a resize.
+   * recent events, none lost to a resize. Writers pause halfway until the first resize, so that
+   * resizes overlap writes even when the resizer is scheduled late (on a runner with few
+   * processors, the writers could otherwise finish before it starts).
    */
   @Test
   void keepsConcurrentEventsWhenResized() throws Exception {
@@ -102,6 +104,7 @@ final class RecentEventsTest {
     RecentEvents events = new RecentEvents(16, EventLevel.TRACE);
     ExecutorService executor = Executors.newFixedThreadPool(threads + 1);
     CountDownLatch start = new CountDownLatch(1);
+    CountDownLatch resizing = new CountDownLatch(1);
     AtomicBoolean writing = new AtomicBoolean(true);
     try {
       List<Future<?>> writers = new ArrayList<>();
@@ -109,7 +112,10 @@ final class RecentEventsTest {
         String thread = "t" + t;
         writers.add(executor.submit(() -> {
           start.await();
-          for (int i = 0; i < each; i++) events.add(new RecentEvent(i, EventLevel.INFO, "logger", thread, String.valueOf(i), null, false));
+          for (int i = 0; i < each; i++) {
+            if (i == each / 2) assertTrue(resizing.await(30, TimeUnit.SECONDS), "Resizer started");
+            events.add(new RecentEvent(i, EventLevel.INFO, "logger", thread, String.valueOf(i), null, false));
+          }
           return null;
         }));
       }
@@ -121,6 +127,7 @@ final class RecentEventsTest {
           events.resize(capacities[resizes++ % capacities.length]);
           RecentEvents.Snapshot snapshot = events.snapshot();
           assertTrue(snapshot.events().size() <= RecentEvents.MAX_CAPACITY);
+          if (resizes == 1) resizing.countDown();
         }
         return resizes;
       });
@@ -154,7 +161,9 @@ final class RecentEventsTest {
 
   /**
    * Threads adding events while others read: no thread waits, every event is counted, and each
-   * snapshot holds at most the capacity, in the order each thread added them.
+   * snapshot holds at most the capacity, in the order each thread added them. Writers pause halfway
+   * until every reader has taken a snapshot, so that reads overlap writes even when the readers are
+   * scheduled late (on a runner with few processors, the writers could otherwise finish first).
    */
   @Test
   void capturesConcurrentlyWithoutLocking() throws Exception {
@@ -163,6 +172,7 @@ final class RecentEventsTest {
     RecentEvents events = new RecentEvents(64, EventLevel.TRACE);
     ExecutorService executor = Executors.newFixedThreadPool(threads + 2);
     CountDownLatch start = new CountDownLatch(1);
+    CountDownLatch reading = new CountDownLatch(2);
     AtomicBoolean writing = new AtomicBoolean(true);
     try {
       List<Future<?>> writers = new ArrayList<>();
@@ -170,7 +180,10 @@ final class RecentEventsTest {
         String thread = "t" + t;
         writers.add(executor.submit(() -> {
           start.await();
-          for (int i = 0; i < each; i++) events.add(new RecentEvent(i, EventLevel.INFO, "logger", thread, String.valueOf(i), null, false));
+          for (int i = 0; i < each; i++) {
+            if (i == each / 2) assertTrue(reading.await(30, TimeUnit.SECONDS), "Readers started");
+            events.add(new RecentEvent(i, EventLevel.INFO, "logger", thread, String.valueOf(i), null, false));
+          }
           return null;
         }));
       }
@@ -187,7 +200,7 @@ final class RecentEventsTest {
               Long previous = last.put(event.thread(), event.timestamp());
               assertTrue(previous == null || previous < event.timestamp(), "In order");
             }
-            snapshots++;
+            if (snapshots++ == 0) reading.countDown();
           }
           return snapshots;
         }));
