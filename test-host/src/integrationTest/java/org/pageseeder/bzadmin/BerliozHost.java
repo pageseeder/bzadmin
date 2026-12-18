@@ -239,6 +239,13 @@ final class BerliozHost implements AutoCloseable {
   }
 
   /**
+   * @return the port of the plain HTTP connector.
+   */
+  int plainPort() {
+    return this.plainBase.getPort();
+  }
+
+  /**
    * @return this host, for requests that do not go through the TLS-terminating proxy.
    */
   BerliozHost direct() {

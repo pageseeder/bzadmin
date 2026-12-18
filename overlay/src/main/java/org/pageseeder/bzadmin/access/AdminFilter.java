@@ -88,7 +88,8 @@ import org.slf4j.LoggerFactory;
  *   <li>the filter sets an {@link AdminVerdict} as request attribute, with the access within the
  *     ceiling.</li>
  * </ol>
- * A request denied or rejected does not reach Berlioz. Every response has
+ * A request denied or rejected does not reach Berlioz; its body, when not read yet, is read and discarded up to
+ * {@link UnreadBody#LIMIT}, so that the container can send the refusal. Every response has
  * {@code Cache-Control: no-store} and the content security policy {@link #CSP}, added to the
  * host's.
  *
@@ -100,7 +101,7 @@ import org.slf4j.LoggerFactory;
  * it starts when the filter is initialised and stops when it is destroyed.
  *
  * @author Christophe Lauret
- * @version 0.14.2
+ * @version 0.14.3
  */
 public final class AdminFilter implements Filter {
 
@@ -364,6 +365,7 @@ public final class AdminFilter implements Filter {
    * exist, so the host's error page applies. An operation is recorded, without user.
    */
   private static void notFound(HttpServletRequest req, HttpServletResponse res, boolean operation) throws IOException {
+    UnreadBody.discard(req);
     if (!res.isCommitted()) {
       res.resetBuffer();
       res.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -640,6 +642,7 @@ public final class AdminFilter implements Filter {
   }
 
   private static void reject(HttpServletRequest req, HttpServletResponse res, int status, String message) throws IOException {
+    UnreadBody.discard(req);
     if (res.isCommitted()) return;
     res.resetBuffer();
     res.setStatus(status);

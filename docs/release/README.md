@@ -44,6 +44,10 @@ Jetty 12 reads `WEB-INF/jetty-ee8-env.xml` in place of `jetty-env.xml`, and cann
 for Jetty 10 (`org.eclipse.jetty.webapp.WebAppContext`): the application then fails to start. A host deployed on both
 can keep the two files.
 
+On Jetty 12, a POST refused by the admin filter (401, 403 or 404) could get a network error instead of the refusal
+when its body arrived after the headers: Jetty 12 answers without reading the body, then resets the connection when
+the body arrives. The filter now reads and discards the body of a refused request, up to 64 KiB, before answering.
+
 ## 0.14.2
 
 See the [release notes](0.14.2.md). Released 12 December 2026, requiring Berlioz 0.14.7: an access ceiling by
