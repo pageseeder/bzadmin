@@ -8,8 +8,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The embedded servlet container that runs a packaged test host: Jetty 10 by default, or the one
- * that the system property {@code bzadmin.container} names ({@code jetty10} or {@code tomcat9},
- * set by {@code -PtestContainer}).
+ * that the system property {@code bzadmin.container} names ({@code jetty10}, {@code jetty12} or
+ * {@code tomcat9}, set by {@code -PtestContainer}).
  */
 interface Container extends AutoCloseable {
 
@@ -63,6 +63,15 @@ interface Container extends AutoCloseable {
     switch (NAME) {
       case "jetty10":
         return JettyContainer.start(settings);
+      case "jetty12":
+        // In the jetty12 source set, compiled for Java 17 and only on the classpath of the tests on Jetty 12
+        try {
+          return (Container) Class.forName("org.pageseeder.bzadmin.JettyContainer12")
+              .getDeclaredMethod("start", Settings.class).invoke(null, settings);
+        } catch (java.lang.reflect.InvocationTargetException ex) {
+          if (ex.getCause() instanceof Exception) throw (Exception) ex.getCause();
+          throw ex;
+        }
       case "tomcat9":
         return TomcatContainer.start(settings);
       default:
@@ -81,7 +90,7 @@ interface Container extends AutoCloseable {
    * @return the start of the container's server information, as Berlioz reports it.
    */
   static String product() {
-    return tomcat() ? "Apache Tomcat/9." : "jetty/10.";
+    return tomcat() ? "Apache Tomcat/9." : "jetty/" + NAME.substring("jetty".length()) + ".";
   }
 
   /**

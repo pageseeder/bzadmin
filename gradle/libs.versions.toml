@@ -10,6 +10,7 @@ xmlwriter = "1.1.1"
 glassfish-json = "1.1.4"
 junit-jupiter = "5.14.4"   # JUnit 6 requires Java 17
 jetty = "10.0.26"
+jetty12 = "12.1.16"   # Jetty 12 requires Java 17; its EE 8 environment runs javax.servlet applications
 tomcat = "9.0.123"   # Tomcat 10 and later are Jakarta Servlet containers
 servlet-api = "4.0.1"
 saxon = "12.10"   # Saxon 13 requires Java 17
@@ -39,6 +40,9 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 jetty-webapp           = { module = "org.eclipse.jetty:jetty-webapp",                       version.ref = "jetty" }
 jetty-slf4j-impl       = { module = "org.eclipse.jetty:jetty-slf4j-impl",                   version.ref = "jetty" }
 jetty-plus             = { module = "org.eclipse.jetty:jetty-plus",                         version.ref = "jetty" }
+jetty12-ee8-webapp     = { module = "org.eclipse.jetty.ee8:jetty-ee8-webapp",               version.ref = "jetty12" }
+jetty12-ee8-plus       = { module = "org.eclipse.jetty.ee8:jetty-ee8-plus",                 version.ref = "jetty12" }
+jetty12-slf4j-impl     = { module = "org.eclipse.jetty:jetty-slf4j-impl",                   version.ref = "jetty12" }
 tomcat-embed-core      = { module = "org.apache.tomcat.embed:tomcat-embed-core",            version.ref = "tomcat" }
 tomcat-embed-jasper    = { module = "org.apache.tomcat.embed:tomcat-embed-jasper",          version.ref = "tomcat" }
 servlet-api            = { module = "javax.servlet:javax.servlet-api",                      version.ref = "servlet-api" }

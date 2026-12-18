@@ -305,16 +305,41 @@ val warTestHost = tasks.register<War>("warTestHost") {
 // Only the test libraries on the classpath: Berlioz also discovers services on parent classloaders
 val integrationTest: SourceSet by sourceSets.creating
 
+// The Jetty 12 container (JettyContainer12), compiled for Java 17 as Jetty 12 is, and loaded by name
+val jetty12: SourceSet by sourceSets.creating
+
+// The libraries of each container, only on the classpath of the tests that run on it: the core classes of
+// Jetty 10 and Jetty 12 have the same names, and Tomcat's JAR brings its own copy of the servlet API
+val jetty10Container: Configuration by configurations.creating
+val jetty12Container: Configuration by configurations.creating
+val tomcat9Container: Configuration by configurations.creating
+
 dependencies {
   "integrationTestImplementation"(platform(libs.junit.bom))
   "integrationTestImplementation"(libs.junit.jupiter)
-  "integrationTestImplementation"(libs.jetty.webapp)
-  "integrationTestImplementation"(libs.jetty.plus)
-  // The other container of the packaged-host tests (-PtestContainer=tomcat9), with JSP as a Tomcat has it
-  "integrationTestImplementation"(libs.tomcat.embed.core)
-  "integrationTestRuntimeOnly"(libs.tomcat.embed.jasper)
-  "integrationTestRuntimeOnly"(libs.jetty.slf4j.impl)
+  "integrationTestCompileOnly"(libs.jetty.webapp)
+  "integrationTestCompileOnly"(libs.jetty.plus)
+  "integrationTestCompileOnly"(libs.tomcat.embed.core)
   "integrationTestRuntimeOnly"(libs.junit.platform.launcher)
+
+  jetty10Container(libs.jetty.webapp)
+  jetty10Container(libs.jetty.plus)
+  jetty10Container(libs.jetty.slf4j.impl)
+
+  "jetty12Implementation"(integrationTest.output)
+  "jetty12Implementation"(libs.jetty12.ee8.webapp)
+  "jetty12Implementation"(libs.jetty12.ee8.plus)
+  jetty12Container(libs.jetty12.ee8.webapp)
+  jetty12Container(libs.jetty12.ee8.plus)
+  jetty12Container(libs.jetty12.slf4j.impl)
+
+  // With JSP, as a Tomcat has it
+  tomcat9Container(libs.tomcat.embed.core)
+  tomcat9Container(libs.tomcat.embed.jasper)
+}
+
+tasks.named<JavaCompile>(jetty12.compileJavaTaskName) {
+  options.release.set(17)
 }
 
 // The same host without logback: the logging backend of the overlay is optional
@@ -368,13 +393,22 @@ val testKeystore = tasks.register<Exec>("testKeystore") {
   }
 }
 
-// The JDK the packaged-host tests run on (`-PtestJdk=21`): Java 11 by default, newer ones to qualify them
-val testJdk = providers.gradleProperty("testJdk").getOrElse("11").toInt()
-require(testJdk >= 11) { "testJdk must be 11 or later: $testJdk" }
-
-// The container of the packaged-host tests (`-PtestContainer=tomcat9`): Jetty 10 by default
+// The container of the packaged-host tests (`-PtestContainer=jetty12` or `tomcat9`): Jetty 10 by default
 val testContainer = providers.gradleProperty("testContainer").getOrElse("jetty10")
-require(testContainer in listOf("jetty10", "tomcat9")) { "testContainer must be jetty10 or tomcat9: $testContainer" }
+require(testContainer in listOf("jetty10", "jetty12", "tomcat9")) { "testContainer must be jetty10, jetty12 or tomcat9: $testContainer" }
+
+// The JDK the packaged-host tests run on (`-PtestJdk=21`): Java 11 by default (17 on Jetty 12, which requires it),
+// newer ones to qualify them
+val minimumTestJdk = if (testContainer == "jetty12") 17 else 11
+val testJdk = providers.gradleProperty("testJdk").getOrElse(minimumTestJdk.toString()).toInt()
+require(testJdk >= minimumTestJdk) { "testJdk must be $minimumTestJdk or later on $testContainer: $testJdk" }
+
+// The test classes and the libraries of the container
+val containerClasspath = when (testContainer) {
+  "jetty12" -> files(jetty12.output, jetty12Container)
+  "tomcat9" -> files(tomcat9Container)
+  else -> files(jetty10Container)
+}
 
 // The Berlioz version a host's tests expect
 val berliozExpected = if (testBerlioz == "latest") libs.versions.latest.berlioz else libs.versions.berlioz.asProvider()
@@ -382,7 +416,9 @@ val berliozExpected = if (testBerlioz == "latest") libs.versions.latest.berlioz 
 fun Test.runOnHost(war: Provider<RegularFile>, berliozVersion: Provider<String> = berliozExpected) {
   group = "verification"
   testClassesDirs = integrationTest.output.classesDirs
-  classpath = integrationTest.runtimeClasspath
+  classpath = integrationTest.runtimeClasspath + containerClasspath
+  // Not tests, and only the classes of one container can be loaded
+  exclude("**/JettyContainer*", "**/TomcatContainer*")
   useJUnitPlatform()
   javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(testJdk)) })
   // An input, so that the tests run again when the web application changes
@@ -408,7 +444,7 @@ fun Test.runOnHost(war: Provider<RegularFile>, berliozVersion: Provider<String> 
 }
 
 val hostTest = tasks.register<Test>("hostTest") {
-  description = "Runs the packaged-host tests (Java 11, Jetty 10 and the latest Berlioz, or -PtestJdk, -PtestContainer and -PtestBerlioz)"
+  description = "Runs the packaged-host tests (Java 11, Jetty 10 and the latest Berlioz, or -PtestJdk, -PtestContainer and -PtestBerlioz; Java 17 on Jetty 12)"
   runOnHost(warTestHost.flatMap { it.archiveFile })
   systemProperty("bzadmin.fixtures.output", layout.buildDirectory.dir("test-fixtures").get().asFile.path)
   val noLogback = warNoLogbackHost.flatMap { it.archiveFile }
@@ -451,7 +487,7 @@ val warStagedHost = tasks.register<War>("warStagedHost") {
 }
 
 tasks.register<Test>("hostTestStaged") {
-  description = "Runs the packaged-host tests against the staged overlay (Java 11 and Jetty 10, or -PtestJdk and -PtestContainer)"
+  description = "Runs the packaged-host tests against the staged overlay (Java 11 and Jetty 10, or -PtestJdk and -PtestContainer; Java 17 on Jetty 12)"
   // The consumer declares the minimum Berlioz, which a host that declares only the overlay gets
   runOnHost(warStagedHost.flatMap { it.archiveFile }, libs.versions.berlioz.asProvider())
   val staged = stagingRepo.get().dir("org/pageseeder/berlioz/pso-bzadmin/$version").asFile

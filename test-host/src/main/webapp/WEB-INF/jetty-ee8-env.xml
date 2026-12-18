@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!DOCTYPE Configure PUBLIC "-//Jetty//Configure//EN" "https://jetty.org/configure_10_0.dtd">
+<!-- Jetty 12 reads this file in its EE 8 environment instead of jetty-env.xml, which is for Jetty 10 -->
+<Configure class="org.eclipse.jetty.ee8.webapp.WebAppContext">
+
+  <Call name="setAttribute">
+    <Arg>org.eclipse.jetty.server.webapp.WebInfIncludeJarPattern</Arg>
+    <Arg>.*/pso-berlioz-kickstart-[^/]*\.jar$</Arg>
+  </Call>
+
+</Configure>
