@@ -26,7 +26,71 @@ backends, PSML). Berlioz must not depend on Berlioz Admin.
 
 ## Defects
 
-None open. Defects to fix in the next Berlioz release are listed here, each with a report draft.
+Defects to fix in the next Berlioz release are listed here, each with a report draft.
+
+### Error pages answer 500 on Jetty 12 for a POST sent with `Expect: 100-continue`
+
+On Jetty 12's EE 8 environment, when a POST sent with `Expect: 100-continue` is refused before its body is read,
+and Berlioz renders the error page, the client gets 500 instead of the status of the error. This applies to the
+container's 401 of a security constraint, and to any servlet's `sendError`, such as 404 or 400. Browsers do not
+send `Expect: 100-continue`; curl sends it for larger request bodies, and other HTTP clients can be set to.
+
+Observed with Berlioz 0.14.8 and Kickstart's error page, in the packaged test hosts (Java's HTTP client with
+`expectContinue(true)`, a form body of 62 bytes):
+
+| Refusal of the POST | Jetty 12.1.16 EE 8 | Jetty 10.0.26 | Tomcat 9.0.123 |
+| --- | --- | --- | --- |
+| Container constraint, BASIC (401) | 500 | 401 | Timed out: not established, and outside this report |
+| `sendError(404)` from a servlet | 500 | 404 | 404 |
+| `sendError(400)` from a servlet | 500 | 400 | 400 |
+
+Without `Expect: 100-continue`, every container answers with the status of the error.
+
+Each such request also makes Jetty log a warning with the full stack trace, about 185 lines in the test hosts' logs.
+Any client can cause it without credentials, by adding the header to a POST, so the defect can be used to flood the
+logs, not only to change the status.
+
+**Cause.** The client sends only the headers, then waits for `100 Continue`. The container answers with an error
+instead, without asking for the body, and dispatches it to Berlioz's error page. Kickstart's error page goes
+through `ErrorHandlerServlet.forwardAutoRequest` to a Berlioz service, whose parameters
+`GeneratorDispatch.configure` builds with `HttpRequestWrapper.toParameters`, which calls `getParameterMap()` on the
+request that failed. That reads the form body of the original POST. Jetty 12 does not ask the client for the body once the
+response has an error status (as the exception suggests; not checked in Jetty's sources), so the read fails: `UncheckedIOException: Unable to extract form parameters`, caused by
+`IOException: Unconsumed`. Nothing catches it, and Jetty answers 500. Jetty 10 and Tomcat answer with the status of the
+error, presumably because they still send `100 Continue` when the application first reads the body (not checked in
+their sources).
+
+**Fix.** While an error is rendered (`javax.servlet.error.status_code` set), do not read the parameters of the
+request body: take only the query string and the URI template variables, as `berlioz-reload` is already ignored
+then. This is also the first option of [request parameters in error output](#request-parameters-in-error-output),
+so that one change fixes both. At the least, a failure to read the parameters in an error dispatch should leave the
+body parameters out rather than replace the status of the error with 500.
+
+**Overlay.** Nothing to remove: `AdminFilter` reads and discards the body of the requests it refuses before
+answering ([access design](access.md)); its refusals are not error dispatches. Whether that read lets the container
+ask for the body with `Expect: 100-continue` is not tested. The refusals of the container and of other servlets are outside the filter. The packaged-host tests send POSTs without
+`Expect: 100-continue`.
+
+**Report draft.**
+
+> **Error page answers 500 instead of the error status on Jetty 12 for a POST with `Expect: 100-continue`**
+>
+> On Jetty 12 (EE 8), a POST sent with `Expect: 100-continue` that is refused before its body is read (the 401 of a
+> container security constraint, or `sendError(404)` from a servlet) gets 500 when Berlioz renders the error page.
+> `HttpRequestWrapper.toParameters` calls `getParameterMap()` in the error dispatch, which reads the body of the
+> failed request; Jetty 12 does not ask the client for the body once the response has an error status, and throws
+> `UncheckedIOException: Unable to extract form parameters` (`IOException: Unconsumed`), which is not caught.
+> Jetty 10 answers with the error status in every case, and Tomcat 9 for `sendError`.
+>
+> Each such request makes Jetty log a warning with the full stack trace (about 185 lines). Any client can cause it
+> without credentials, which can be used to flood the logs.
+>
+> To reproduce: Berlioz 0.14.8 with Kickstart on embedded Jetty 12.1.16 EE 8, a servlet that calls
+> `sendError(404)`, and a form POST to it with Java's `HttpClient` and `expectContinue(true)`: 500, where the
+> same request without `expectContinue` gets 404. Not yet tried on Jetty 12.0 or with curl.
+>
+> Suggested fix: while an error is rendered, build the generator parameters from the query string and URI
+> variables only, without the request body.
 
 ### Fixed in Berlioz 0.14.6
 
