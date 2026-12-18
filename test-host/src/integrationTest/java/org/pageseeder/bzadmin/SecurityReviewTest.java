@@ -109,9 +109,17 @@ final class SecurityReviewTest {
       // has Jetty's defaults)
       if (Container.tomcat()) {
         assertEquals("active", check(review, "jsp-servlet", "servlet"));
-        assertEquals("true", check(review, "jsp-servlet", "mapped"));
-        assertEquals("engine", check(review, "jsp-servlet", "handler"));
-        assertEquals("verify", check(review, "jsp-servlet", "result"));
+        // What the JSP extensions reach is the host's mapping, not the overlay's: Jasper with Kickstart 0.14.7,
+        // Berlioz's NotFoundServlet with Kickstart 0.14.8. Either way, the result follows the rule
+        String handler = check(review, "jsp-servlet", "handler");
+        if ("engine".equals(handler)) {
+          assertEquals("true", check(review, "jsp-servlet", "mapped"));
+          assertEquals("verify", check(review, "jsp-servlet", "result"));
+        } else {
+          assertEquals("not-found", handler);
+          assertEquals("false", check(review, "jsp-servlet", "mapped"));
+          assertEquals("observed", check(review, "jsp-servlet", "result"));
+        }
         assertEquals("tomcat", check(review, "directory-listing", "servlet"));
         assertEquals("tomcat", check(review, "server-header", "container"));
       } else {
