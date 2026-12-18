@@ -20,7 +20,8 @@ import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A test host in the EE 8 environment of an embedded Jetty 12, set up as {@link JettyContainer} sets up Jetty 10.
+ * A test host in the EE 8 environment of an embedded Jetty 12, the reference container, set up as
+ * {@link JettyContainer} sets up Jetty 10.
  *
  * <p>Compiled for Java 17, as Jetty 12 is, in a source set of its own: {@link Container#start} loads it by name.
  */

@@ -17,7 +17,7 @@ It never publishes automatically. `skipTag` and `skipRelease` prevent GitHub rel
 
 ## Local preparation
 
-Run Gradle on JDK 17 or later, with JDK 11 installed as the toolchain, and complete the qualification sequence in the [build contract](design/build-contract.md).
+Run Gradle on JDK 17 or later, with JDK 11 and JDK 17 installed as toolchains (Java 11 for the overlay and Jetty 10, Java 17 for Jetty 12), and complete the qualification sequence in the [build contract](design/build-contract.md).
 Stage only the public overlay (the test host is never published):
 
 ```sh

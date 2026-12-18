@@ -39,7 +39,9 @@ Options that apply at once, such as Hide idle threads or Full width, are shown a
 
 Select boxes are as high as text inputs, in Safari too.
 
-The packaged-host and staged-host tests also run on the EE 8 environment of Jetty 12.1, on Java 17. Jetty 10 remains the reference container.
+Jetty 12's EE 8 environment, on Java 17, is now the reference container: the packaged-host and staged-host tests,
+and release qualification, run on Jetty 12.1. They also run on Jetty 10 and Tomcat 9 on Java 11, which remains the
+overlay's minimum: the overlay is still compiled for Java 11, and hosts on Jetty 10 or Tomcat 9 are still supported.
 Jetty 12 reads `WEB-INF/jetty-ee8-env.xml` in place of `jetty-env.xml`, and cannot apply a `jetty-env.xml` written
 for Jetty 10 (`org.eclipse.jetty.webapp.WebAppContext`): the application then fails to start. A host deployed on both
 can keep the two files.

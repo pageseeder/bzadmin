@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Runs the packaged test host (the web application with the overlay JAR in {@code WEB-INF/lib})
- * in an embedded servlet container ({@link Container}: Jetty 10 by default), so that services run
+ * in an embedded servlet container ({@link Container}: Jetty 12 EE 8 by default), so that services run
  * actual Berlioz generators and stylesheets.
  *
  * <p>The test host has its own web descriptor (one of those next to this class, {@code web.xml} by

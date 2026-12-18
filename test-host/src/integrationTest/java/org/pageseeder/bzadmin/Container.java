@@ -7,14 +7,14 @@ import java.nio.file.Path;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The embedded servlet container that runs a packaged test host: Jetty 10 by default, or the one
+ * The embedded servlet container that runs a packaged test host: Jetty 12 EE 8 by default, or the one
  * that the system property {@code bzadmin.container} names ({@code jetty10}, {@code jetty12} or
  * {@code tomcat9}, set by {@code -PtestContainer}).
  */
 interface Container extends AutoCloseable {
 
   /** The name of the container that runs the test hosts. */
-  String NAME = System.getProperty("bzadmin.container", "jetty10");
+  String NAME = System.getProperty("bzadmin.container", "jetty12");
 
   /**
    * The settings of a test host.

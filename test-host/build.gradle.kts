@@ -393,12 +393,12 @@ val testKeystore = tasks.register<Exec>("testKeystore") {
   }
 }
 
-// The container of the packaged-host tests (`-PtestContainer=jetty12` or `tomcat9`): Jetty 10 by default
-val testContainer = providers.gradleProperty("testContainer").getOrElse("jetty10")
+// The container of the packaged-host tests (`-PtestContainer=jetty10` or `tomcat9`): Jetty 12 EE 8, the reference, by default
+val testContainer = providers.gradleProperty("testContainer").getOrElse("jetty12")
 require(testContainer in listOf("jetty10", "jetty12", "tomcat9")) { "testContainer must be jetty10, jetty12 or tomcat9: $testContainer" }
 
-// The JDK the packaged-host tests run on (`-PtestJdk=21`): Java 11 by default (17 on Jetty 12, which requires it),
-// newer ones to qualify them
+// The JDK the packaged-host tests run on (`-PtestJdk=21`): Java 17 on Jetty 12, which requires it, Java 11 on
+// Jetty 10 and Tomcat 9, the overlay's baseline; newer ones to qualify them
 val minimumTestJdk = if (testContainer == "jetty12") 17 else 11
 val testJdk = providers.gradleProperty("testJdk").getOrElse(minimumTestJdk.toString()).toInt()
 require(testJdk >= minimumTestJdk) { "testJdk must be $minimumTestJdk or later on $testContainer: $testJdk" }
@@ -444,7 +444,7 @@ fun Test.runOnHost(war: Provider<RegularFile>, berliozVersion: Provider<String> 
 }
 
 val hostTest = tasks.register<Test>("hostTest") {
-  description = "Runs the packaged-host tests (Java 11, Jetty 10 and the latest Berlioz, or -PtestJdk, -PtestContainer and -PtestBerlioz; Java 17 on Jetty 12)"
+  description = "Runs the packaged-host tests (Java 17, Jetty 12 EE 8 and the latest Berlioz, or -PtestJdk, -PtestContainer and -PtestBerlioz; Java 11 on Jetty 10 and Tomcat 9)"
   runOnHost(warTestHost.flatMap { it.archiveFile })
   systemProperty("bzadmin.fixtures.output", layout.buildDirectory.dir("test-fixtures").get().asFile.path)
   val noLogback = warNoLogbackHost.flatMap { it.archiveFile }
@@ -487,7 +487,7 @@ val warStagedHost = tasks.register<War>("warStagedHost") {
 }
 
 tasks.register<Test>("hostTestStaged") {
-  description = "Runs the packaged-host tests against the staged overlay (Java 11 and Jetty 10, or -PtestJdk and -PtestContainer; Java 17 on Jetty 12)"
+  description = "Runs the packaged-host tests against the staged overlay (Java 17 and Jetty 12 EE 8, or -PtestJdk and -PtestContainer; Java 11 on Jetty 10 and Tomcat 9)"
   // The consumer declares the minimum Berlioz, which a host that declares only the overlay gets
   runOnHost(warStagedHost.flatMap { it.archiveFile }, libs.versions.berlioz.asProvider())
   val staged = stagingRepo.get().dir("org/pageseeder/berlioz/pso-bzadmin/$version").asFile

@@ -4,7 +4,7 @@ Read the [architecture and principles](docs/architecture.md) before changing int
 
 ## Setup
 
-Install JDK 17 or later to run Gradle, JDK 11 (the toolchain that compiles and tests the overlay) and Node 22.15 or later. Use the Gradle wrapper. Frontend bundles are committed, so Java-only builds do not require Node; frontend changes require rebuilding them.
+Install JDK 17 or later to run Gradle, JDK 11 (the toolchain that compiles and tests the overlay), JDK 17 for the packaged-host tests on Jetty 12 (the JDK that runs Gradle, when it is 17) and Node 22.15 or later. Use the Gradle wrapper. Frontend bundles are committed, so Java-only builds do not require Node; frontend changes require rebuilding them.
 
 ```sh
 cd frontend
@@ -67,19 +67,19 @@ The webpack dev server (`https://localhost:9000`) proxies every request to the d
 
 ESLint uses flat config (`frontend/eslint.config.js`, ESLint 10); the files to lint are set by its `files` pattern, not by CLI flags.
 
-### Tests (Java 11)
+### Tests
 
 ```bash
 ./gradlew :overlay:test   # overlay tests: XSLT on captured generator XML, XSLT documentation, from the packaged JARs (without logback or cache library; runs logbackTest and cacheTest first)
 ./gradlew :overlay:logbackTest   # the logback adapter, with logback (src/logbackTest)
 ./gradlew :overlay:cacheTest   # the cache adapters, once per cache library set (src/cacheTest; runs cacheTestEhcache26/210/211, cacheTestJCacheEhcache3, cacheTestJCacheEhcache312 (with `-PtestJdk=17` or later: EHCache 3.11+ requires Java 17), cacheTestJCacheCaffeine, cacheTestCaffeine (native, without the JCache API), cacheTestAllProviders, cacheTestNoCache)
-./gradlew :test-host:hostTest   # packaged-host tests: embedded Jetty 10 (or Jetty 12 EE 8, or Tomcat 9) runs the WAR with the JAR overlay and test fixtures
+./gradlew :test-host:hostTest   # packaged-host tests: embedded Jetty 12 EE 8 (or Jetty 10, or Tomcat 9) runs the WAR with the JAR overlay and test fixtures
 ./gradlew :test-host:hostTestStaged   # release qualification: the same tests on a host resolved from the staged artifacts
 ```
 
-Tests run on Java 11 by default. To run them on a newer JDK, which Gradle must be able to find as a toolchain, pass `-PtestJdk`, for example `./gradlew -PtestJdk=21 :overlay:test :test-host:hostTest`. The code is still compiled for Java 11, and the tests check that they run on the requested version. CI runs these tests on Java 17, 21 and 25 (the `newer-jdk` job).
+The overlay's tests run on Java 11 by default, and the packaged-host and staged-host tests on Java 17, as Jetty 12 requires (Java 11 on Jetty 10 and Tomcat 9). To run them on a newer JDK, which Gradle must be able to find as a toolchain, pass `-PtestJdk`, for example `./gradlew -PtestJdk=21 :overlay:test :test-host:hostTest`. The code is still compiled for Java 11, and the tests check that they run on the requested version. CI runs these tests on Java 17, 21 and 25 (the `newer-jdk` job).
 
-The packaged-host and staged-host tests run on an embedded Jetty 10 by default. To run them on the EE 8 environment of an embedded Jetty 12 instead, pass `-PtestContainer=jetty12`, for example `./gradlew -PtestContainer=jetty12 :test-host:hostTestStaged`; on an embedded Tomcat 9, `-PtestContainer=tomcat9`, for example `./gradlew -PtestContainer=tomcat9 :test-host:hostTest`. Jetty 12 requires Java 17: with `jetty12`, the tests run on Java 17 unless `-PtestJdk` names a later version. The container is selected in `Container`; Jetty 12's (`JettyContainer12`) is in the `jetty12` source set, compiled for Java 17, and each container's libraries are only on the classpath of the tests that run on it. The few expectations that differ on Tomcat are in its static methods or marked `Container.tomcat()` in the tests, with the reason. CI runs the packaged-host tests on Tomcat 9 with Java 11 and 25 (the `tomcat` job), and the packaged-host and staged-host tests on Jetty 12 with Java 17 and 25 (the `jetty12` job).
+The packaged-host and staged-host tests run on the EE 8 environment of an embedded Jetty 12, the reference container, by default. Jetty 12 requires Java 17: the tests run on Java 17 unless `-PtestJdk` names a later version. To run them on an embedded Jetty 10 instead, on Java 11 by default, pass `-PtestContainer=jetty10`, for example `./gradlew -PtestContainer=jetty10 :test-host:hostTestStaged`; on an embedded Tomcat 9, `-PtestContainer=tomcat9`, for example `./gradlew -PtestContainer=tomcat9 :test-host:hostTest`. The container is selected in `Container`; Jetty 12's (`JettyContainer12`) is in the `jetty12` source set, compiled for Java 17, and each container's libraries are only on the classpath of the tests that run on it. The few expectations that differ on Tomcat are in its static methods or marked `Container.tomcat()` in the tests, with the reason. CI runs the packaged-host tests on Tomcat 9 with Java 11 and 25 (the `tomcat` job), and the packaged-host and staged-host tests on Jetty 10 with Java 11 and 25 (the `jetty10` job).
 
 The overlay compiles and runs its unit tests against its minimum Berlioz (`berlioz` in `gradle/libs.versions.toml`), which it publishes as its dependency: raise it only when the overlay needs a newer API. The test host, for the dev server and the packaged-host tests, uses the latest Berlioz (`latest-berlioz`) instead, which wins over the overlay's as in any host; update it when Berlioz is released. To run the packaged-host tests on the minimum, pass `-PtestBerlioz=minimum` (the `berlioz-minimum` CI job). The staged-host tests always use the minimum, which a host that declares only the overlay gets.
 

@@ -19,7 +19,7 @@ import org.eclipse.jetty.webapp.WebAppContext;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A test host in an embedded Jetty 10, the reference container.
+ * A test host in an embedded Jetty 10, the container that runs the packaged-host tests on Java 11.
  */
 final class JettyContainer implements Container {
 

@@ -1,6 +1,6 @@
 # Getting started
 
-Berlioz Admin runs inside an existing Berlioz application. Start with Java 11, Berlioz 0.14.7 and a Servlet 4 (`javax.servlet`) container. Jetty 10 and Saxon-HE 12 are the reference environment. See the [compatibility contract](design/build-contract.md) for qualified providers and limitations.
+Berlioz Admin runs inside an existing Berlioz application. Start with Java 11, Berlioz 0.14.7 and a Servlet 4 (`javax.servlet`) container. Jetty 12's EE 8 environment on Java 17 and Saxon-HE 12 are the reference environment; Jetty 10 and Tomcat 9 on Java 11 are also tested. On Jetty 12, the application's Jetty settings go in `WEB-INF/jetty-ee8-env.xml`: Jetty 12 cannot apply a `jetty-env.xml` written for Jetty 10. See the [compatibility contract](design/build-contract.md) for qualified providers and limitations.
 
 ## Add the overlay
 
