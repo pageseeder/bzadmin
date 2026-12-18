@@ -13,7 +13,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
+import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,6 +26,7 @@ import org.pageseeder.berlioz.output.OutputWriter.ContextOption;
 import org.pageseeder.berlioz.output.OutputWriter.FieldOption;
 import org.pageseeder.bzadmin.access.AdminGuard;
 import org.pageseeder.bzadmin.access.AdminPermission;
+import org.pageseeder.bzadmin.access.ClientForwarding;
 import org.pageseeder.bzadmin.log.LogFiles.LogFile;
 import org.pageseeder.bzadmin.log.RequestStats.Counts;
 import org.pageseeder.bzadmin.log.RequestStats.Row;
@@ -77,15 +78,15 @@ import org.jspecify.annotations.Nullable;
  *   <formats><format name="extended-ncsa" count="268107"/><format name="ncsa" count="3"/></formats>
  *   <unrecognized-line n="1">...</unrecognized-line>
  *   <statuses><status code="404" class="4xx" count="1203"/></statuses>
- *   <ranges overflow="false" not-ip="0"><range cidr="203.0.113.0/24" count="1250"/><other count="0" values="0"/></ranges>
- *   <addresses overflow="false" proxy="127.0.0.1"><address ip="203.0.113.7" count="1100"/><other count="150" values="31"/></addresses>
+ *   <ranges overflow="false" not-ip="0"><range cidr="203.0.113.0/24" count="1250"/><range cidr="10.0.0.0/24" count="9" scope="private"/></ranges>
+ *   <addresses overflow="false" proxy="127.0.0.1"><address ip="203.0.113.7" count="1100" self="true"/><other count="150" values="31"/></addresses>
  *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
  *   <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/></agent-groups>
  *   <referers overflow="false"><referer count="700">-</referer><referer count="550">https://www.google.com/</referer></referers>
  *   <referer-hosts overflow="false" not-url="0"><referer-host count="700" host="-"/><referer-host count="550" host="www.google.com"/></referer-hosts>
  *   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
  *     <hour start="2026-12-09T00:00:00+11:00" count="41" count-2xx="38" count-3xx="1" count-4xx="2" count-5xx="0"/></hours>
- *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." user="-" time="..." method="GET" target="/missing.html"
+ *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." scope="private" user="-" time="..." method="GET" target="/missing.html"
  *         protocol="HTTP/1.1" status="404" bytes="312" referer="-" agent="..."/></rows>
  * </request-log>
  * }</pre>
@@ -96,6 +97,13 @@ import org.jspecify.annotations.Nullable;
  * <p>Without an {@code ip} filter, {@code proxy} on {@code addresses} is the address of more than half of
  * the requests when it is loopback, private or link-local: the address of a proxy, when the container
  * does not apply the forwarded headers before it logs the request.
+ *
+ * <p>{@code scope} on an address, a range or a row is the scope of the address when it is not public:
+ * {@code loopback}, {@code private}, {@code link-local} or {@code shared} (see {@link IpAddress.Scope}).
+ *
+ * <p>{@code self} marks the address of the administrator making this request, only when the file has
+ * requests of today in the zone of the server (an address seen days ago may have been someone else's),
+ * and not when the container reports a proxy's address instead of the client's.
  *
  * <p>Errors: {@code <no-log id="..."/>} with a 404 for an unknown file, {@code <no-log reason="busy"/>}
  * with a 503 when too many log files are read, {@code <no-log reason="invalid-filter" parameter="ip"/>}
@@ -202,11 +210,14 @@ public final class GetRequestLog implements Generator {
     } finally {
       LogReads.release();
     }
-    write(file, scan, filter, stats, out);
+    ClientForwarding forwarding = AdminGuard.forwarding(req);
+    IpAddress self = forwarding != null ? self(forwarding.address(), forwarding.applied(), stats) : null;
+    write(file, scan, filter, stats, self, out);
     return Response.ok();
   }
 
-  private static void write(LogFile file, RequestScan scan, RequestFilter filter, RequestStats stats, OutputWriter out) {
+  private static void write(LogFile file, RequestScan scan, RequestFilter filter, RequestStats stats,
+      @Nullable IpAddress self, OutputWriter out) {
     out.startObject("request-log");
     scanFields(file, scan, out);
     out.field("lines", stats.lines());
@@ -230,13 +241,19 @@ public final class GetRequestLog implements Generator {
 
     out.startObject("ranges");
     out.field("not-ip", stats.notIp());
-    counts(stats.ranges, TOP_RANGES, "range", "cidr", false, out);
+    counts(stats.ranges, TOP_RANGES, "range", "cidr", false, (cidr, o) -> scope(IpAddress.rangeScope(cidr), o), out);
     out.endObject();
 
     out.startObject("addresses");
     String proxy = filter.ip() == null ? proxy(stats.addresses) : null;
     if (proxy != null) out.field("proxy", proxy);
-    counts(stats.addresses, TOP_ADDRESSES, "address", "ip", false, out);
+    IpAddress me = self != null && (proxy == null || !self.equals(IpAddress.parse(proxy))) ? self : null;
+    counts(stats.addresses, TOP_ADDRESSES, "address", "ip", false, (address, o) -> {
+      IpAddress ip = IpAddress.parse(address);
+      if (ip == null) return;
+      scope(ip.scope(), o);
+      if (ip.equals(me)) o.field("self", true);
+    }, out);
     out.endObject();
 
     out.startObject("agents");
@@ -244,7 +261,7 @@ public final class GetRequestLog implements Generator {
     out.endObject();
 
     out.startObject("agent-groups");
-    counts(stats.agentGroups, TOP_AGENT_GROUPS, "agent-group", "name", false, group -> stats.agentKind(group).id(), out);
+    counts(stats.agentGroups, TOP_AGENT_GROUPS, "agent-group", "name", false, (group, o) -> o.field("kind", stats.agentKind(group).id()), out);
     out.endObject();
 
     out.startObject("paths");
@@ -365,6 +382,29 @@ public final class GetRequestLog implements Generator {
     out.endObject();
   }
 
+  /** Writes the scope of an address or range, unless public or unknown. */
+  private static void scope(IpAddress.@Nullable Scope scope, OutputWriter out) {
+    if (scope != null && scope != IpAddress.Scope.PUBLIC) out.field("scope", scope.id);
+  }
+
+  /**
+   * The address of the administrator, to mark among the clients: only when the file has requests of
+   * today, and not when the container did not apply the forwarded headers (the address is then the
+   * proxy's, as is everyone's).
+   *
+   * @param address The address of the administrator, as the container reports it.
+   * @param applied Whether the container applied the forwarded headers ({@link ClientForwarding#applied()}).
+   * @param stats   The analysis of the file.
+   * @return the address of the administrator, or {@code null}.
+   */
+  static @Nullable IpAddress self(String address, @Nullable Boolean applied, RequestStats stats) {
+    if (Boolean.FALSE.equals(applied)) return null;
+    OffsetDateTime last = stats.last();
+    ZoneId zone = stats.zone();
+    if (last == null || !last.atZoneSameInstant(zone).toLocalDate().equals(LocalDate.now(zone))) return null;
+    return IpAddress.parse(address);
+  }
+
   /**
    * @return the address of more than half of the requests when it is internal, as a proxy's is when the
    *   container does not apply the forwarded headers before logging; otherwise {@code null}.
@@ -389,11 +429,11 @@ public final class GetRequestLog implements Generator {
   /**
    * The values with the largest counts, then the others together.
    *
-   * @param text Whether the value is the text of the element in XML.
-   * @param kind The kind of each value, written before it, or {@code null} for none.
+   * @param text   Whether the value is the text of the element in XML.
+   * @param fields Writes the fields that describe each value, before it, or {@code null} for none.
    */
   private static void counts(Counts counts, int top, String element, String field, boolean text,
-      @Nullable UnaryOperator<String> kind, OutputWriter out) {
+      @Nullable BiConsumer<String, OutputWriter> fields, OutputWriter out) {
     out.field("overflow", counts.overflow());
     List<Map.Entry<String, Long>> leading = counts.top(top);
     long shown = 0;
@@ -401,7 +441,7 @@ public final class GetRequestLog implements Generator {
     for (Map.Entry<String, Long> e : leading) {
       out.startObject(element);
       out.field(COUNT, e.getValue());
-      if (kind != null) out.field("kind", kind.apply(e.getKey()));
+      if (fields != null) fields.accept(e.getKey(), out);
       out.field(field, e.getKey(), text ? FieldOption.XML_TEXT : FieldOption.DEFAULT);
       out.endObject();
       shown += e.getValue();
@@ -420,6 +460,8 @@ public final class GetRequestLog implements Generator {
     out.startObject("row");
     if (row.n > 0) out.field("n", row.n);
     out.field("ip", row.address);
+    IpAddress ip = IpAddress.parse(row.address);
+    if (ip != null) scope(ip.scope(), out);
     out.field("user", row.user);
     if (row.time != null) out.field("time", time(row.time, zone));
     if (row.method != null) out.field(METHOD, row.method);

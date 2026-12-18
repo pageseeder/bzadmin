@@ -57,23 +57,74 @@ public final class IpAddress {
   }
 
   /**
-   * @return whether this is a loopback, private or link-local address, as a proxy on the same machine
-   *   or network connects from: {@code 127.0.0.0/8}, {@code 10.0.0.0/8}, {@code 172.16.0.0/12},
-   *   {@code 192.168.0.0/16}, {@code 169.254.0.0/16}, {@code 100.64.0.0/10} (shared), {@code ::1},
-   *   {@code fc00::/7} or {@code fe80::/10}.
+   * The scope of an address: where it can come from.
    */
-  public boolean isInternal() {
+  public enum Scope {
+
+    /** This machine: {@code 127.0.0.0/8}, {@code ::1}. */
+    LOOPBACK("loopback"),
+
+    /** A private network: {@code 10.0.0.0/8}, {@code 172.16.0.0/12}, {@code 192.168.0.0/16}, {@code fc00::/7}. */
+    PRIVATE("private"),
+
+    /** A link without addressing: {@code 169.254.0.0/16}, {@code fe80::/10}. */
+    LINK_LOCAL("link-local"),
+
+    /** The shared space of carrier-grade NAT and overlay networks: {@code 100.64.0.0/10}. */
+    SHARED("shared"),
+
+    /** Any other address. */
+    PUBLIC("public");
+
+    /** The name in the output. */
+    public final String id;
+
+    Scope(String id) {
+      this.id = id;
+    }
+  }
+
+  /**
+   * @return the scope of this address.
+   */
+  public Scope scope() {
     int a = this.bytes[0] & 0xFF;
     int b = this.bytes[1] & 0xFF;
     if (isIpv4()) {
-      return a == 127 || a == 10 || a == 172 && (b & 0xF0) == 16 || a == 192 && b == 168 || a == 169 && b == 254
-          || a == 100 && (b & 0xC0) == 64;
+      if (a == 127) return Scope.LOOPBACK;
+      if (a == 10 || a == 172 && (b & 0xF0) == 16 || a == 192 && b == 168) return Scope.PRIVATE;
+      if (a == 169 && b == 254) return Scope.LINK_LOCAL;
+      if (a == 100 && (b & 0xC0) == 64) return Scope.SHARED;
+      return Scope.PUBLIC;
     }
-    if ((a & 0xFE) == 0xFC || a == 0xFE && (b & 0xC0) == 0x80) return true;
+    if ((a & 0xFE) == 0xFC) return Scope.PRIVATE;
+    if (a == 0xFE && (b & 0xC0) == 0x80) return Scope.LINK_LOCAL;
     for (int i = 0; i < 15; i++) {
-      if (this.bytes[i] != 0) return false;
+      if (this.bytes[i] != 0) return Scope.PUBLIC;
     }
-    return this.bytes[15] == 1;
+    return this.bytes[15] == 1 ? Scope.LOOPBACK : Scope.PUBLIC;
+  }
+
+  /**
+   * @param cidr A range as {@link #range()} writes it, such as {@code 10.0.0.0/24} or {@code fe80::/48}.
+   * @return the scope of the addresses in the range, or {@code null} if it is not one. The ranges
+   *   counted are within one scope, except {@code ::/48}, which has {@code ::1}, the only address of it
+   *   that a client connects from: loopback.
+   */
+  static @Nullable Scope rangeScope(String cidr) {
+    int slash = cidr.indexOf('/');
+    IpAddress network = parse(slash < 0 ? cidr : cidr.substring(0, slash));
+    if (network == null) return null;
+    if (!network.isIpv4() && Arrays.equals(network.bytes, new byte[16])) return Scope.LOOPBACK;
+    return network.scope();
+  }
+
+  /**
+   * @return whether this is a loopback, private or link-local address, as a proxy on the same machine
+   *   or network connects from: any scope but {@link Scope#PUBLIC}.
+   */
+  public boolean isInternal() {
+    return scope() != Scope.PUBLIC;
   }
 
   /**

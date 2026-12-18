@@ -231,6 +231,22 @@ final class RequestScanTest {
   }
 
   @Test
+  void marksTheAddressOfTheAdministratorInAFileOfToday() throws Exception {
+    ZoneId zone = ZoneId.of("Australia/Sydney");
+    String now = DateTimeFormatter.ofPattern("dd/MMM/yyyy:HH:mm:ss Z", Locale.ENGLISH).format(OffsetDateTime.now(zone));
+    RequestStats today = new RequestStats(RequestFilter.NONE, 1000, 1_000_000, zone, null);
+    text(write(line("203.0.113.7", now, "GET / HTTP/1.1", 200, "-") + "\n"), today, Long.MAX_VALUE);
+    assertEquals(IpAddress.parse("203.0.113.7"), GetRequestLog.self("203.0.113.7", null, today));
+    assertEquals(IpAddress.parse("192.168.1.9"), GetRequestLog.self("192.168.1.9", Boolean.TRUE, today), "Forwarded and applied");
+    assertNull(GetRequestLog.self("10.0.0.2", Boolean.FALSE, today), "The address of a proxy, not of the administrator");
+    assertNull(GetRequestLog.self("localhost", null, today), "Not an address");
+    RequestStats older = new RequestStats(RequestFilter.NONE, 1000, 1_000_000, zone, null);
+    text(write(line("203.0.113.7", "09/Dec/2026:00:10:00 +0000", "GET / HTTP/1.1", 200, "-") + "\n"), older, Long.MAX_VALUE);
+    assertNull(GetRequestLog.self("203.0.113.7", null, older), "Not a file of today");
+    assertNull(GetRequestLog.self("203.0.113.7", null, new RequestStats(RequestFilter.NONE, 1000, 1_000_000, zone, null)), "No request");
+  }
+
+  @Test
   void readsTheLastBytesOfALargeFileFromALine() throws Exception {
     StringBuilder text = new StringBuilder();
     for (int i = 0; i < 100; i++) text.append(line("192.0.2.1", "09/Dec/2026:00:10:00 +0000", "GET /" + i + " HTTP/1.1", 200, "a")).append('\n');

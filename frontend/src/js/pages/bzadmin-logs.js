@@ -1,4 +1,4 @@
-import { clearFlash, dim, flash, on } from '../lib/dom.js';
+import { clearFlash, copy, dim, flash, on } from '../lib/dom.js';
 import { describeMatches, highlightPattern, isProblem, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
 
 /** The most occurrences of the filter highlighted, so that a short filter stays fast. */
@@ -28,6 +28,9 @@ if (page) {
   page.dataset.rawlogSize = loadLogSize();
   page.dataset.rawlogWide = loadLogWide();
   showLogOptions();
+
+  // Requests view: copy a client address, to look it up elsewhere
+  on(page, 'click', '.request-copy', (event, button) => copy(button, button.closest('td').querySelector('a')));
 
   // When choosing the text size of the raw log
   on(page, 'change', '#rawlog-size', (event, select) => {

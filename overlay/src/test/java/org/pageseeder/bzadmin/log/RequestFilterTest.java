@@ -60,6 +60,32 @@ final class RequestFilterTest {
     assertEquals(internal, ip.isInternal(), address);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+      "127.0.0.1, LOOPBACK", "::1, LOOPBACK", "::ffff:127.0.0.1, LOOPBACK", "10.1.2.3, PRIVATE", "172.16.0.1, PRIVATE",
+      "192.168.1.1, PRIVATE", "fd12:3456::1, PRIVATE", "169.254.0.1, LINK_LOCAL", "fe80::1, LINK_LOCAL",
+      "100.64.0.1, SHARED", "100.127.255.255, SHARED", "100.128.0.1, PUBLIC", "203.0.113.7, PUBLIC", "::, PUBLIC",
+      "2001:db8::1, PUBLIC"})
+  void tellsTheScopeOfAnAddress(String address, IpAddress.Scope scope) {
+    IpAddress ip = IpAddress.parse(address);
+    assertNotNull(ip, address);
+    assertEquals(scope, ip.scope(), address);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+      "10.1.2.0/24, PRIVATE", "172.31.255.0/24, PRIVATE", "127.0.0.0/24, LOOPBACK", "::/48, LOOPBACK",
+      "fe80::/48, LINK_LOCAL", "fd12:3456::/48, PRIVATE", "100.64.0.0/24, SHARED", "203.0.113.0/24, PUBLIC",
+      "2001:db8::/48, PUBLIC"})
+  void tellsTheScopeOfARange(String cidr, IpAddress.Scope scope) {
+    assertEquals(scope, IpAddress.rangeScope(cidr), cidr);
+  }
+
+  @Test
+  void tellsNoScopeOfANameAsARange() {
+    assertNull(IpAddress.rangeScope("example.org"));
+  }
+
   @Test
   void filtersByStatusCodeAndClass() {
     RequestFilter filter = RequestFilter.of(" 4XX, 500 ", null, null);

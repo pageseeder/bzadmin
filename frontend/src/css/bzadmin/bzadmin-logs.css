@@ -464,6 +464,27 @@
   .request-other td {
     color: var(--text-muted);
   }
+  /* Loopback, private, link-local and shared addresses: muted, with their scope in a hollow tag */
+  .request-internal td,
+  .request-internal a {
+    color: var(--text-muted);
+  }
+  .tag.request-scope {
+    background: none;
+    border-color: currentColor;
+    color: var(--text-muted);
+    font-weight: normal;
+  }
+  /* Copy an address: with a pointer, shown on the row under it or when focused */
+  .request-copy {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  @media (hover: hover) {
+    tr:not(:hover) .request-copy:not(:focus-visible) {
+      opacity: 0;
+    }
+  }
   /*
     The status classes, each in the same colour whatever the counts (2xx to 5xx, then the others in
     grey), validated as a categorical palette in light and dark mode, in the chart and in the tags of

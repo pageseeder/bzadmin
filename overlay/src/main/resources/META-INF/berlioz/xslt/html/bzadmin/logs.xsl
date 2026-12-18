@@ -1612,7 +1612,9 @@
               else if ($kind = 'directories' or ($kind = ('paths', 'referers') and ends-with($value, '…'))) then concat(replace($value, '…$', ''), '*')
               else $value"/>
           <tr>
-            <xsl:if test="position() gt $shown"><xsl:attribute name="class">request-more</xsl:attribute></xsl:if>
+            <!-- Internal addresses and ranges muted -->
+            <xsl:variable name="class" select="string-join((if (position() gt $shown) then 'request-more' else (), if (@scope) then 'request-internal' else ()), ' ')"/>
+            <xsl:if test="$class != ''"><xsl:attribute name="class" select="$class"/></xsl:if>
             <td class="request-value">
               <xsl:choose>
                 <!-- A method or host of the referrer cut at its limit: no filter matches it by its start -->
@@ -1632,6 +1634,12 @@
                 <xsl:otherwise><a href="{f:request-url($log, if ($kind = 'agents') then 'agent' else if ($kind = 'agent-groups') then 'agent-group' else 'ip', $filter)}" title="Show only these requests"><xsl:value-of select="$value"/></a></xsl:otherwise>
               </xsl:choose>
               <xsl:if test="@kind = ('bot', 'tool')"><xsl:text> </xsl:text><span class="tag"><xsl:value-of select="@kind"/></span></xsl:if>
+              <xsl:if test="@scope"><xsl:text> </xsl:text><span class="tag request-scope"><xsl:value-of select="@scope"/></span></xsl:if>
+              <xsl:if test="@self = 'true'"><xsl:text> </xsl:text><span class="tag" title="The address of this browser">you</span></xsl:if>
+              <!-- To look the address up elsewhere -->
+              <xsl:if test="$kind = 'addresses' and matches($value, '^[0-9a-fA-F:.\[\]]+$')">
+                <xsl:text> </xsl:text><button type="button" class="link-button request-copy" title="Copy the address"><svg-icon name="copy"/><span class="visually-hidden">Copy <xsl:value-of select="$value"/></span></button>
+              </xsl:if>
             </td>
             <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
             <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
@@ -1738,7 +1746,7 @@
               <xsl:when test="@time"><time datetime="{@time}"><xsl:value-of select="f:request-time(@time)"/></time></xsl:when>
               <xsl:otherwise>—</xsl:otherwise>
             </xsl:choose></td>
-            <td class="request-client"><xsl:value-of select="@ip"/><xsl:if test="@user != '-'"><span class="muted"> (<xsl:value-of select="@user"/>)</span></xsl:if></td>
+            <td class="request-client"><xsl:if test="@scope"><xsl:attribute name="class" select="'request-client muted'"/><xsl:attribute name="title" select="concat(@scope, ' address')"/></xsl:if><xsl:value-of select="@ip"/><xsl:if test="@user != '-'"><span class="muted"> (<xsl:value-of select="@user"/>)</span></xsl:if></td>
             <td class="request-value"><xsl:if test="@method"><b><xsl:value-of select="@method"/></b><xsl:text> </xsl:text></xsl:if><xsl:choose>
               <xsl:when test="contains(@target, '?')"><xsl:value-of select="substring-before(@target, '?')"/><span class="muted">?<xsl:value-of select="substring-after(@target, '?')"/></span></xsl:when>
               <xsl:otherwise><xsl:value-of select="@target"/></xsl:otherwise>

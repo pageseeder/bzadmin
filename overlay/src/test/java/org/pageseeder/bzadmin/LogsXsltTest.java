@@ -797,9 +797,25 @@ final class LogsXsltTest {
     assertTrue(html.contains("1 requests from clients logged by name"), html);
     assertTrue(html.contains("Other (2 values)"), html);
     assertFalse(html.contains("forwarded headers"), "No proxy, no note: " + html);
+    // Each address can be copied; not a name
+    assertTrue(html.contains("<button type=\"button\" class=\"link-button request-copy\" title=\"Copy the address\"><svg-icon name=\"copy\"></svg-icon><span class=\"visually-hidden\">Copy 203.0.113.7</span></button>"), html);
+    assertEquals(1, html.split("request-copy", -1).length - 1, "Not proxy.example.org: " + html);
+    assertFalse(html.contains("request-internal"), "Public addresses: " + html);
     String proxied = requests("", content("logs-requests", "ok", REQUESTS.replace("<addresses overflow='false'>", "<addresses overflow='false' proxy='127.0.0.1'>")));
     assertTrue(proxied.contains("<p class=\"muted\">Most requests come from <code>127.0.0.1</code>, an internal address."), proxied);
     assertTrue(proxied.contains("<code>requestAttributesEnabled=\"true\"</code> on the <code>AccessLogValve</code>"), proxied);
+  }
+
+  @Test
+  void mutesTheInternalClientsOfARequestLog() throws Exception {
+    String html = requests("", content("logs-requests", "ok", REQUESTS
+        .replace("<range count='1' cidr='2001:db8::/48'/>", "<range count='1' cidr='10.0.0.0/24' scope='private'/>")
+        .replace("<address count='7' ip='203.0.113.7'/>", "<address count='7' ip='203.0.113.7' self='true'/><address count='1' ip='10.0.0.2' scope='private'/>")
+        .replace("<row n='12' ip='203.0.113.7'", "<row n='12' ip='127.0.0.1' scope='loopback'")));
+    assertTrue(html.contains("<tr class=\"request-internal\"><td class=\"request-value\"><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;ip=10.0.0.2\" title=\"Show only these requests\">10.0.0.2</a> <span class=\"tag request-scope\">private</span>"), html);
+    assertTrue(html.contains(">10.0.0.0/24</a> <span class=\"tag request-scope\">private</span>"), html);
+    assertTrue(html.contains(">203.0.113.7</a> <span class=\"tag\" title=\"The address of this browser\">you</span>"), html);
+    assertTrue(html.contains("<td class=\"request-client muted\" title=\"loopback address\">127.0.0.1"), html);
   }
 
   @Test
