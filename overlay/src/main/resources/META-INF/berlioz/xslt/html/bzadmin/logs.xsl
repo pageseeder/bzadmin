@@ -1685,7 +1685,10 @@
       <p class="muted"><xsl:value-of select="f:count(@not-path)"/> requests for targets that are not paths, such as <code>*</code> or a full URL, are not in a directory.</p>
     </xsl:if>
     <xsl:if test="number(@not-url) gt 0">
-      <p class="muted"><xsl:value-of select="f:count(@not-url)"/> requests with a referrer that is not a URL are not counted by host.</p>
+      <p class="muted"><xsl:value-of select="f:count(@not-url)"/> requests with a referrer that is not a URL, such as a name or a path, are not counted by host.</p>
+    </xsl:if>
+    <xsl:if test="number(@empty) gt 0">
+      <p class="muted"><xsl:value-of select="f:count(@empty)"/> requests with an empty referrer are not counted by host; those without one are counted as <code>-</code>.</p>
     </xsl:if>
     <xsl:if test="number(@not-ip) gt 0">
       <p class="muted"><xsl:value-of select="f:count(@not-ip)"/> requests from clients logged by name, not address, are not in a range.</p>

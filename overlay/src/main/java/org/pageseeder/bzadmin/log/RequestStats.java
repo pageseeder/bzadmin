@@ -104,7 +104,10 @@ final class RequestStats {
   /** The requests by host of their referrer, such as {@code www.google.com}; {@code -} for none. */
   final Counts refererHosts = new Counts();
 
-  /** The requests whose referrer is not a URL with a host, which are not counted by host. */
+  /** The requests with an empty referrer ({@code ""}, not {@code -}), which are not counted by host. */
+  private long emptyReferer = 0;
+
+  /** The requests whose referrer is neither {@code -}, empty nor a URL with a host, which are not counted by host. */
   private long notUrl = 0;
 
   /** The time zone of the hours: that of the server, in which the log files are rotated and named. */
@@ -217,6 +220,7 @@ final class RequestStats {
     this.referers.add(cut(referer, REFERER_COUNT_LENGTH));
     String host = RequestFilter.refererHost(referer);
     if (host != null) this.refererHosts.add(cut(host, FIELD_LENGTH));
+    else if (referer.isBlank()) this.emptyReferer++;
     else this.notUrl++;
   }
 
@@ -305,6 +309,10 @@ final class RequestStats {
 
   long notPath() {
     return this.notPath;
+  }
+
+  long emptyReferer() {
+    return this.emptyReferer;
   }
 
   long notUrl() {

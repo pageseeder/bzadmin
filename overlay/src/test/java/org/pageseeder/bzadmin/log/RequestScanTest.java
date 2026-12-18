@@ -154,20 +154,22 @@ final class RequestScanTest {
         referred("-"),
         referred("android-app://com.example.app/"),
         referred("not a url"),
+        referred(""),
         referred("https://example.org/" + "x".repeat(600)),
         // NCSA: no referrer, not counted
         "192.0.2.1 - - [09/Dec/2026:00:10:00 +0000] \"GET / HTTP/1.1\" 200 1",
         "") + "\n";
     RequestStats stats = new RequestStats(RequestFilter.NONE, 1000, 1_000_000);
     text(write(text), stats, Long.MAX_VALUE);
-    assertEquals(8, stats.matched());
-    assertEquals(7, stats.referers.total(), "Only the lines in the extended format");
+    assertEquals(9, stats.matched());
+    assertEquals(8, stats.referers.total(), "Only the lines in the extended format");
     assertTrue(stats.referers.top(10).contains(Map.entry("-", 1L)));
     assertTrue(stats.referers.top(10).contains(Map.entry("https://example.org/" + "x".repeat(RequestStats.REFERER_COUNT_LENGTH - 20) + "…", 1L)),
         "Cut at its limit");
     assertEquals(List.of(Map.entry("www.google.com", 3L), Map.entry("-", 1L), Map.entry("com.example.app", 1L), Map.entry("example.org", 1L)),
         stats.refererHosts.top(10), "By host in lower case, without the port");
-    assertEquals(1, stats.notUrl());
+    assertEquals(1, stats.notUrl(), "Not empty, not a URL");
+    assertEquals(1, stats.emptyReferer(), "Empty, not none");
   }
 
   @Test

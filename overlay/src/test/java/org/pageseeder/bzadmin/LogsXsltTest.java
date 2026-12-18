@@ -709,7 +709,7 @@ final class LogsXsltTest {
       + "<methods overflow='false'><method count='8'>GET</method><method count='1'>POST</method><method count='1'>-</method></methods>"
       + "<directories overflow='false' not-path='1'><directory count='7'>/</directory><directory count='3'>/wp-admin/</directory></directories>"
       + "<referers overflow='false'><referer count='5'>-</referer><referer count='3'>https://www.google.com/search?q=a&amp;b</referer><referer count='1'>https://example.org/x…</referer><other count='1' values='1'/></referers>"
-      + "<referer-hosts overflow='false' not-url='1'><referer-host count='5' host='-'/><referer-host count='3' host='www.google.com'/><referer-host count='1' host='example.org'/></referer-hosts>"
+      + "<referer-hosts overflow='false' empty='2' not-url='1'><referer-host count='5' host='-'/><referer-host count='3' host='www.google.com'/><referer-host count='1' host='example.org'/></referer-hosts>"
       + "<hours zone='Australia/Sydney' day='2026-12-09' offset='+11:00' outside='3'><hour start='2026-12-09T00:00:00+11:00' count='4' count-2xx='3' count-3xx='0' count-4xx='1' count-5xx='0'/><hour start='2026-12-09T01:00:00+11:00' count='0' count-2xx='0' count-3xx='0' count-4xx='0' count-5xx='0'/><hour start='2026-12-09T02:00:00+11:00' count='6' count-2xx='3' count-3xx='0' count-4xx='2' count-5xx='1'/></hours>"
       + "<rows requested='1000' kept='2' dropped='0'>"
       + "<row n='11' ip='203.0.113.7' user='-' time='2026-12-09T23:59:41Z' method='GET' target='/a?b=&lt;c&gt;' protocol='HTTP/1.1' status='404' bytes='312' referer='-' agent='Mozilla/5.0'/>"
@@ -862,7 +862,8 @@ final class LogsXsltTest {
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;referer=https%3A%2F%2Fwww.google.com%2Fsearch%3Fq%3Da%26b\" title=\"Show only these requests\">https://www.google.com/search?q=a&amp;b</a>"), html);
     // A referrer cut at its limit is matched by its start
     assertTrue(html.contains("referer=https%3A%2F%2Fexample.org%2Fx%2A\" title=\"Show only these requests\">https://example.org/x…</a>"), html);
-    assertTrue(html.contains("1 requests with a referrer that is not a URL are not counted by host."), html);
+    assertTrue(html.contains("1 requests with a referrer that is not a URL, such as a name or a path, are not counted by host."), html);
+    assertTrue(html.contains("2 requests with an empty referrer are not counted by host; those without one are counted as <code>-</code>."), html);
     // The form: two fields under More filters, which opens when one is set, and the filter in effect
     assertTrue(html.contains("id=\"request-referer-host\" name=\"referer-host\" maxlength=\"256\""), html);
     assertTrue(html.contains("id=\"request-referer\" name=\"referer\" maxlength=\"1024\""), html);

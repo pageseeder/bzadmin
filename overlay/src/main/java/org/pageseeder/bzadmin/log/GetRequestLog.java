@@ -83,7 +83,7 @@ import org.jspecify.annotations.Nullable;
  *   <agents overflow="false"><agent count="900">Mozilla/5.0 ...</agent><other count="350" values="12"/></agents>
  *   <agent-groups overflow="false"><agent-group count="900" kind="browser" name="Chrome 120 on macOS"/></agent-groups>
  *   <referers overflow="false"><referer count="700">-</referer><referer count="550">https://www.google.com/</referer></referers>
- *   <referer-hosts overflow="false" not-url="0"><referer-host count="700" host="-"/><referer-host count="550" host="www.google.com"/></referer-hosts>
+ *   <referer-hosts overflow="false" empty="0" not-url="0"><referer-host count="700" host="-"/><referer-host count="550" host="www.google.com"/></referer-hosts>
  *   <hours zone="Australia/Sydney" day="2026-12-09" offset="+11:00" outside="0">
  *     <hour start="2026-12-09T00:00:00+11:00" count="41" count-2xx="38" count-3xx="1" count-4xx="2" count-5xx="0"/></hours>
  *   <rows requested="1000" kept="1000" dropped="0"><row n="268100" ip="..." scope="private" user="-" time="..." method="GET" target="/missing.html"
@@ -282,6 +282,7 @@ public final class GetRequestLog implements Generator {
     out.endObject();
 
     out.startObject("referer-hosts");
+    out.field("empty", stats.emptyReferer());
     out.field("not-url", stats.notUrl());
     counts(stats.refererHosts, TOP_REFERER_HOSTS, "referer-host", "host", false, out);
     out.endObject();
