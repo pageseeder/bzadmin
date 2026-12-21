@@ -6,6 +6,7 @@
  */
 
 import { clearFlash, dim, flash } from './dom.js';
+import { keepFocus } from './focus.js';
 import { RELOAD_HEADER, reloadScopes } from './reload.js';
 import { refusalMessage } from './refusal.js';
 
@@ -146,7 +147,8 @@ export async function swapFragment(url, selector, target) {
 
 /**
  * Swap a fragment like `swapFragment`, dimming `target` while it loads and showing an error
- * message after `anchor` if it fails.
+ * message after `anchor` if it fails. When the focus was in the content replaced, it goes to the
+ * control with the same id in the new content, or else to its first heading.
  *
  * @param {string|URL} url
  * @param {string} selector
@@ -157,9 +159,11 @@ export async function swapFragment(url, selector, target) {
  * @returns {Promise<Document|null>} the fetched document, or `null` if it failed
  */
 export async function reloadFragment(url, selector, target, { anchor, error: prefix }) {
+  const restoreFocus = keepFocus();
   dim(target, true);
   try {
     const doc = await swapFragment(url, selector, target);
+    restoreFocus(target.querySelector('h2, h3') ?? target);
     clearFlash(anchor);
     return doc;
   } catch (error) {

@@ -1,6 +1,8 @@
 import { flash, on } from '../lib/dom.js';
 import { toBerliozPath } from '../lib/berlioz-path.js';
+import { keepFocus } from '../lib/focus.js';
 import { postControl, reloadFragment } from '../lib/http.js';
+import { switchViews } from '../lib/views.js';
 
 // The Services page, and the page of the service matching a URL
 const page = document.querySelector('.page-bzadmin-services, .page-bzadmin-services-lookup');
@@ -11,6 +13,7 @@ if (page) {
   on(page, 'submit', '#reload-services', async (event, form) => {
     event.preventDefault();
     const button = form.querySelector('button');
+    const restoreFocus = keepFocus();
     button.disabled = true;
     try {
       const { authorized, applied, services } = await postControl(form);
@@ -36,6 +39,7 @@ if (page) {
       flash(button, `Unable to reload services: ${error.message}`, { type: 'error' });
     } finally {
       button.disabled = false;
+      restoreFocus();
     }
   });
 
@@ -51,6 +55,7 @@ if (page) {
       return;
     }
     const button = form.querySelector('button[type="submit"]');
+    const restoreFocus = keepFocus();
     button.disabled = true;
     try {
       const { authorized, applied, etagsSaved } = await postControl(form);
@@ -71,6 +76,7 @@ if (page) {
       flash(button, `Unable to reset ETags: ${error.message}`, { type: 'error' });
     } finally {
       button.disabled = false;
+      restoreFocus();
     }
   });
 
@@ -90,20 +96,7 @@ if (page) {
   });
 
   // When changing the view (grouping or lookup)
-  on(page, 'click', '.secondary-nav a', async (event, link) => {
-    event.preventDefault();
-    const doc = await reloadFragment(link.href, '#services-details', details, {
-      anchor: link.closest('.page-header'),
-      error: 'Unable to load services'
-    });
-    if (!doc) return;
-    for (const choice of page.querySelectorAll('.secondary-nav a')) {
-      choice.classList.toggle('active', choice === link);
-      if (choice === link) choice.setAttribute('aria-current', 'page');
-      else choice.removeAttribute('aria-current');
-    }
-    history.replaceState(null, '', link.href);
-  });
+  switchViews(page, details, { error: 'Unable to load services' });
 
   // Fallback for browsers without Invoker Commands (`commandfor` / `command="show-modal"`)
   if (!('command' in HTMLButtonElement.prototype)) {

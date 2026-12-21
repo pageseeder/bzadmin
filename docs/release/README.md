@@ -46,6 +46,21 @@ Options that apply at once, such as Hide idle threads or Full width, are shown a
 
 Select boxes are as high as text inputs, in Safari too.
 
+Keyboard and accessibility fixes in admin pages:
+
+- The keyboard focus is no longer lost after reloading the configuration, services or redirect rules, resetting the
+  ETags, clearing the XSLT cache, refreshing the System page, removing a cache entry, or opening and analysing log files.
+  It stays on the control, or moves to the new content when the control is gone.
+- The links to the views of the Application, Config, Services and System pages open in a new tab or window with a
+  modifier key, as other links do.
+- Screen readers announce the view shown and the results of operations.
+- The focus ring is visible on the header and on dark table headings and dialog headers, and is no longer cut off
+  around the sort buttons.
+- Pages no longer scroll sideways at a width of 320 pixels, or at 400% zoom: the Security, Login, Recent, Requests and
+  XSLT source and documentation views did.
+- Links in running text are underlined, the address in the header has more contrast, the links of the folder trees are
+  larger targets, and the panels of the Logs page have second-level headings.
+
 Jetty 12's EE 8 environment, on Java 17, is now the reference container: the packaged-host and staged-host tests,
 and release qualification, run on Jetty 12.1. They also run on Jetty 10 and Tomcat 9 on Java 11, which remains the
 overlay's minimum: the overlay is still compiled for Java 11, and hosts on Jetty 10 or Tomcat 9 are still supported.

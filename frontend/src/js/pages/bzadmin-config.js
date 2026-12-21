@@ -1,7 +1,9 @@
 import { adminConfig } from '../lib/admin-login.js';
-import { clearFlash, copy, flash, on } from '../lib/dom.js';
+import { announce, clearFlash, copy, flash, on } from '../lib/dom.js';
+import { keepFocus } from '../lib/focus.js';
 import { fetchDocument, postControl, reloadFragment } from '../lib/http.js';
 import { passwordLength, randomPassword } from '../lib/password.js';
+import { switchViews } from '../lib/views.js';
 
 const page = document.querySelector('.page-bzadmin-config');
 if (page) {
@@ -16,6 +18,7 @@ if (page) {
    */
   const reload = async (form, scope, done) => {
     const button = form.querySelector('button[type="submit"]');
+    const restoreFocus = keepFocus();
     button.disabled = true;
     try {
       const { authorized, applied, services, configuration } = await postControl(form);
@@ -48,6 +51,7 @@ if (page) {
       flash(button, `Unable to reload: ${error.message}`, { type: 'error' });
     } finally {
       button.disabled = false;
+      restoreFocus();
     }
   };
 
@@ -61,6 +65,7 @@ if (page) {
   on(page, 'submit', '#reload-redirects', async (event, form) => {
     event.preventDefault();
     const button = form.querySelector('button[type="submit"]');
+    const restoreFocus = keepFocus();
     button.disabled = true;
     try {
       const { authorized, applied } = await postControl(form);
@@ -82,6 +87,7 @@ if (page) {
       flash(button, `Unable to reload rules: ${error.message}`, { type: 'error' });
     } finally {
       button.disabled = false;
+      restoreFocus();
     }
   });
 
@@ -113,6 +119,7 @@ if (page) {
   on(page, 'submit', '#password-hash', async (event, form) => {
     event.preventDefault();
     const button = form.querySelector('button[type="submit"]');
+    const restoreFocus = keepFocus();
     button.disabled = true;
     try {
       const doc = await fetchDocument(form.action, 'application/xml', {
@@ -122,6 +129,7 @@ if (page) {
       const hash = doc.querySelector('password-hash')?.getAttribute('hash');
       if (!hash) throw new Error('no hash in the response');
       clearFlash(button);
+      announce('Password hash made');
       const result = page.querySelector('#password-hash-result');
       result.querySelector('#password-hash-config').textContent = adminConfig(form.dataset.username, hash);
       result.hidden = false;
@@ -129,6 +137,7 @@ if (page) {
       flash(button, hashError(error), { type: 'error' });
     } finally {
       button.disabled = false;
+      restoreFocus();
     }
   });
 
@@ -139,23 +148,14 @@ if (page) {
     copy(button, page.querySelector('#password-hash-password'))
   );
 
-  // When switching between the global properties and the deployment
-  on(page, 'click', '.secondary-nav a', async (event, link) => {
-    event.preventDefault();
-    const doc = await reloadFragment(link.href, '#config-details', details, {
-      anchor: link.closest('.page-header'),
-      error: 'Unable to load configuration'
-    });
-    if (!doc) return;
+  // When switching between the global properties, the deployment, the redirects and the login
+  switchViews(page, details, {
+    error: 'Unable to load configuration',
     // The control buttons depend on the view: the Redirects view reloads the rules
-    const controls = doc.querySelector('#config-controls');
-    if (controls) page.querySelector('#config-controls')?.replaceChildren(...document.adoptNode(controls).childNodes);
-    for (const choice of page.querySelectorAll('.secondary-nav a')) {
-      choice.classList.toggle('active', choice === link);
-      if (choice === link) choice.setAttribute('aria-current', 'page');
-      else choice.removeAttribute('aria-current');
+    onLoad: (doc) => {
+      const controls = doc.querySelector('#config-controls');
+      if (controls) page.querySelector('#config-controls')?.replaceChildren(...document.adoptNode(controls).childNodes);
     }
-    history.replaceState(null, '', link.href);
   });
 }
 

@@ -4,6 +4,7 @@ import { formatCount, formatPercent, formatSize } from '../lib/format.js';
 import { fetchDocument, reloadFragment, swapFragment } from '../lib/http.js';
 import { poller } from '../lib/poll.js';
 import { formatRate, threadDeltas } from '../lib/threads.js';
+import { switchViews } from '../lib/views.js';
 
 /** How long a live chart runs before it stops by itself, in ms. */
 const LIVE_DURATION = 5 * 60 * 1000;
@@ -225,22 +226,13 @@ if (page) {
   };
 
   // When switching between the overview, the CPU and threads, the memory and the storage
-  on(page, 'click', '.secondary-nav a', async (event, link) => {
-    event.preventDefault();
-    const doc = await reloadFragment(link.href, '#system-details', details, {
-      anchor: link.closest('.page-header'),
-      error: 'Unable to load system details'
-    });
-    if (!doc) return;
-    counters = null;
-    startLivePanels();
-    loadThreadsView();
-    for (const choice of page.querySelectorAll('.secondary-nav a')) {
-      choice.classList.toggle('active', choice === link);
-      if (choice === link) choice.setAttribute('aria-current', 'page');
-      else choice.removeAttribute('aria-current');
+  switchViews(page, details, {
+    error: 'Unable to load system details',
+    onLoad: () => {
+      counters = null;
+      startLivePanels();
+      loadThreadsView();
     }
-    history.replaceState(null, '', link.href);
   });
 
   // Filter the rows of the threads table: by origin, without daemon or idle threads

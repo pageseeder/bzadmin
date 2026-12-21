@@ -113,7 +113,7 @@ final class LogsXsltTest {
     assertTrue(chart.contains("role=\"img\"") && chart.contains("aria-describedby=\"log-days-description\""), chart);
     assertFalse(html.contains("log-days-table"), "No table: the files are listed under the chart");
     assertTrue(compact(html).contains("<dl id=\"log-days-description\" class=\"log-days-description\"><div><dt>Range</dt><dd>2026-11-05 to 2026-12-04</dd></div><div><dt>Average</dt><dd>1.6 KB a day</dd></div><div><dt>Largest</dt><dd>3.5 KB on 2026-12-01</dd></div><div><dt>No file</dt><dd>2026-11-05 to 2026-11-30, 2026-12-02</dd></div></dl>"), html);
-    assertTrue(html.contains("<h3 id=\"log-days-title\">Size of files by date in their name <button type=\"button\" class=\"info-button link-button\" "
+    assertTrue(html.contains("<h2 id=\"log-days-title\">Size of files by date in their name <button type=\"button\" class=\"info-button link-button\" "
         + "popovertarget=\"log-days-about\" aria-label=\"About the size by date\">"), html);
     String about = html.substring(html.indexOf("<div id=\"log-days-about\" class=\"info-popover\" popover=\"\">"));
     assertTrue(about.indexOf("not the amount logged on that day") < about.indexOf("</div>"), "The explanation in a popover: " + about);
@@ -629,7 +629,7 @@ final class LogsXsltTest {
     assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Appenders writing</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">Of 2, 1 not started</dd>"), html);
     assertTrue(html.contains("<dt>Root level</dt><dd class=\"key-metric-value\">INFO</dd><dd class=\"key-metric-detail\">1 other logger configured</dd>"), html);
     assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Status errors</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">0 warnings, since the last reset</dd>"), html);
-    assertTrue(html.contains("<h3 id=\"logging-status-title\">Status <button type=\"button\" class=\"info-button link-button\" popovertarget=\"logging-status-about\""), html);
+    assertTrue(html.contains("<h2 id=\"logging-status-title\">Status <button type=\"button\" class=\"info-button link-button\" popovertarget=\"logging-status-about\""), html);
     assertTrue(html.contains("<div class=\"alert callout\"><p><svg-icon name=\"warning\"></svg-icon> <b>Logging has problems: some events may be lost.</b>"), html);
     assertFalse(html.contains("<span class=\"muted\">logback 1.5.38</span>"), "The implementation only in the key metrics: " + html);
     assertTrue(html.contains("The appender <code>FILE</code> is not started: logback drops its events."), html);

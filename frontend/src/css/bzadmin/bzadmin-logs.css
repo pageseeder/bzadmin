@@ -9,6 +9,7 @@
     gap: var(--space-3) var(--space-5);
     #set-threshold {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--space-3);
       margin-inline-start: auto;
@@ -281,6 +282,7 @@
   /* Requests view: the file and the filters on one row when there is room */
   .request-log-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     /* Each label above its field */
     label {
@@ -307,6 +309,7 @@
     #request-log-file {
       flex: 0 1 calc(75% - var(--space-4) / 4);
       min-width: 0;
+      max-width: 100%;
     }
     .request-log-all {
       display: inline-flex;
@@ -346,6 +349,10 @@
     .request-log-submit {
       display: flex;
       justify-content: flex-end;
+      /* On their own row when half the width is too narrow for the two buttons */
+      @media (max-width: 30rem) {
+        grid-column: 1 / -1;
+      }
       gap: var(--space-2);
     }
   }

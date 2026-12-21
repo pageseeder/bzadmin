@@ -1,4 +1,5 @@
-import { clearFlash, fadeOut, flash, on } from '../lib/dom.js';
+import { announce, clearFlash, fadeOut, flash, on } from '../lib/dom.js';
+import { keepFocus } from '../lib/focus.js';
 import { fetchDocument, post } from '../lib/http.js';
 import { poller } from '../lib/poll.js';
 import { counterWindow, formatRate } from '../lib/rates.js';
@@ -54,15 +55,21 @@ if (heading) {
   // Remove a listed key
   on(section, 'click', 'button.remove', async (event, button) => {
     const table = button.closest('table');
+    const restoreFocus = keepFocus();
     button.disabled = true;
     try {
       await post(section.dataset.remove, { ...identity, key: button.dataset.key, 'key-type': button.dataset.keyType });
       const row = button.closest('tr');
       await fadeOut(row);
+      // The next key, or the last one, is then where the focus was
+      const next = row.nextElementSibling ?? row.previousElementSibling;
       row.remove();
       clearFlash(table);
+      restoreFocus(next?.querySelector('button.remove') ?? table);
+      announce('Entry removed');
     } catch {
       button.disabled = false;
+      restoreFocus();
       flash(table, 'Unable to remove entry', { type: 'error' });
     }
   });

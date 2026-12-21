@@ -470,14 +470,18 @@ sortable-table {
       flex: none;
       color: var(--accent);
     }
+    /* Inside the cell: the table clips what is outside its rounded corners */
     &:focus-visible {
-      outline-offset: 1px;
+      outline-offset: 0;
     }
   }
 
   /* On the dark heading of a panel table */
   .is-panel thead .sort-button svg-icon {
     color: var(--lighter-primary);
+  }
+  .is-panel thead :focus-visible {
+    outline-color: var(--text-on-color);
   }
 }
 
@@ -581,6 +585,7 @@ svg-icon {
 
   .goto {
     border-radius: var(--radius-sm);
+    display: inline-block;
     padding: var(--space-1);
     line-height: 150%;
   }
@@ -910,12 +915,6 @@ bar-chart {
     position-try-fallbacks: flip-inline, flip-block;
     inset: auto;
   }
-}
-
-/* Offset keeps keyboard focus distinct from a control's fill and border. */
-:is(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 3px;
 }
 
 /* Tables may keep their two-dimensional layout without panning the whole page. */

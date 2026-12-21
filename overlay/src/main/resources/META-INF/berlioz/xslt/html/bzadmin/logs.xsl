@@ -112,7 +112,7 @@
   <!-- The verdict: a tick when logging writes events, a callout with the issues otherwise -->
   <xsl:variable name="inspected" select="@verdict = ('writing', 'problems', 'not-writing')"/>
   <section class="panel logging-status" aria-labelledby="logging-status-title">
-    <h3 id="logging-status-title">Status<xsl:if test="$inspected"><xsl:text> </xsl:text><button type="button" class="info-button link-button" popovertarget="logging-status-about" aria-label="About the status"><svg-icon name="info-circle"/></button></xsl:if></h3>
+    <h2 id="logging-status-title">Status<xsl:if test="$inspected"><xsl:text> </xsl:text><button type="button" class="info-button link-button" popovertarget="logging-status-about" aria-label="About the status"><svg-icon name="info-circle"/></button></xsl:if></h2>
     <xsl:if test="$inspected">
     <div id="logging-status-about" class="info-popover" popover="">
       <p>The status of logback's logger context as it is now: its appenders, its loggers, its status messages since the last reset, and what Berlioz did at startup.</p>
@@ -140,7 +140,7 @@
 
   <xsl:if test="appender">
   <section class="panel">
-    <h3>Appenders</h3>
+    <h2>Appenders</h2>
     <div class="table-scroll" tabindex="0" role="group" aria-label="Appenders"><table class="basic-table logging-appenders" aria-label="Appenders">
       <thead><tr><th>Name</th><th>Class</th><th>State</th><th>File</th><th>Retention</th><th>Loggers</th></tr></thead>
       <tbody>
@@ -176,7 +176,7 @@
 
   <xsl:for-each select="loggers[logger]">
   <section class="panel">
-    <h3>Loggers</h3>
+    <h2>Loggers</h2>
     <p class="muted">The root and the loggers with a level or appenders of their own<xsl:if test="number(@total) gt count(logger)">: the first <xsl:value-of select="f:count(count(logger))"/> of <xsl:value-of select="f:count(@total)"/></xsl:if>.</p>
     <div class="table-scroll" tabindex="0" role="group" aria-label="Loggers"><table class="basic-table logging-loggers" aria-label="Loggers">
       <thead><tr><th>Name</th><th>Level</th><th>Effective level</th><th>Additive</th><th>Appenders</th><th>Output</th></tr></thead>
@@ -205,7 +205,7 @@
 
   <xsl:for-each select="statuses">
   <section class="panel">
-    <h3>Status messages</h3>
+    <h2>Status messages</h2>
     <p class="muted">The warnings and errors that logback reported <xsl:value-of select="if (@since = 'reset') then 'since its last reset' else 'since it started'"/>, most recent first:
       <xsl:value-of select="f:count(@errors)"/> error<xsl:if test="@errors != 1">s</xsl:if>, <xsl:value-of select="f:count(@warnings)"/> warning<xsl:if test="@warnings != 1">s</xsl:if>, <xsl:value-of select="f:count(@infos)"/> information message<xsl:if test="@infos != 1">s</xsl:if>.</p>
     <xsl:if test="status">
@@ -232,7 +232,7 @@
 
   <xsl:if test="resets or scan">
   <section class="panel">
-    <h3>Resets and scan</h3>
+    <h2>Resets and scan</h2>
     <xsl:for-each select="resets">
     <p><xsl:choose>
       <xsl:when test="@count = 0">No reset of the logger context observed since bzadmin started.</xsl:when>
@@ -312,7 +312,7 @@
 -->
 <xsl:template match="startup" mode="bzadmin-logs-config">
   <section class="panel logging-startup">
-    <h3>Startup</h3>
+    <h2>Startup</h2>
     <xsl:choose>
       <xsl:when test="@initialised = 'false'">
         <p>Berlioz did not configure logging: it was not started by its <code>AppInitializer</code>.</p>
@@ -543,7 +543,7 @@
       </xsl:for-each>
     </xsl:variable>
     <section id="log-days" class="panel log-days" aria-labelledby="log-days-title">
-      <h3 id="log-days-title">Size of files by date in their name <button type="button" class="info-button link-button" popovertarget="log-days-about" aria-label="About the size by date"><svg-icon name="info-circle"/></button></h3>
+      <h2 id="log-days-title">Size of files by date in their name <button type="button" class="info-button link-button" popovertarget="log-days-about" aria-label="About the size by date"><svg-icon name="info-circle"/></button></h2>
       <div id="log-days-about" class="info-popover" popover="">
         <p>The size of the files with each date in their name over the last 30 days, to today on the server, as the files are now: not the amount logged on that day. Rolling by size can split a day across files, and a file can be copied, truncated or removed after the day it names.</p>
         <p>An archive counts at the uncompressed size that its gzip trailer reports, so that it compares with text files. When it cannot be read, as for an archive last modified more than a month ago, the archive counts at its size on disk and its day is marked.</p>
@@ -1075,7 +1075,7 @@
               <!-- The number of requests shown is kept from the address: 1000 unless given -->
               <xsl:if test="$rows = ('5000', '10000')"><input type="hidden" name="rows" value="{$rows}"/></xsl:if>
               <a id="request-log-clear" class="button hollow" href="{f:to-path('/bzadmin/logs/requests')}{if ($id != '') then concat('?id=', encode-for-uri($id)) else ''}">Clear<span class="visually-hidden"> filters</span></a>
-              <button type="submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
+              <button type="submit" id="request-log-submit" class="button">Analyse<span class="visually-hidden"> requests</span></button>
             </div>
             <!-- The filters usually set from a link of the counts: open when one of them is set -->
             <xsl:variable name="more" select="$parameters[@name = ('method', 'path', 'agent-group', 'hour', 'referer-host', 'referer')][normalize-space() != '']"/>

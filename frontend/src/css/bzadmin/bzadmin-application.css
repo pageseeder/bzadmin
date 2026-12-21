@@ -193,7 +193,7 @@
   /* The filter on the left, the legend of the results on the right; stacked when narrow */
   .security-controls {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
     align-items: center;
     gap: var(--space-4) var(--space-5);
     margin-block-end: var(--space-6);

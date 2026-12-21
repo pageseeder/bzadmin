@@ -29,6 +29,11 @@
   background: linear-gradient(var(--darker-primary), var(--darkest-primary));
 }
 
+/* The focus ring of the links outside is too dark on the header */
+.header :focus-visible {
+  outline-color: var(--text-on-color);
+}
+
 /* Header, main and footer share the page width */
 .header-inner,
 .main,
@@ -65,7 +70,7 @@
     padding-bottom: 10px;
 
     a {
-      color: var(--accent);
+      color: var(--light-primary);
       text-decoration: none;
       var {
         color: var(--text-on-color);

@@ -53,6 +53,15 @@ The frontend is plain ES modules with no runtime dependencies (no jQuery, no Bab
 - Error messages from `flash()` remain visible until dismissed or replaced by a result for
   the same anchor. Success messages remain temporary. Use `clearFlash(anchor)` after a
   successful retry with no status message; `reloadFragment()` does this automatically.
+- Disabling, hiding or replacing the focused control sends the keyboard focus to the top of the page. Call
+  `keepFocus()` (`lib/focus.js`) before the operation and the function it returns afterwards: the focus goes back to
+  the control, to the one with the same `id` in the new content, or to the fallback given. `reloadFragment()` does it
+  for the content it replaces, so give an `id` to a control inside a fragment that it reloads.
+- `announce(text)` has screen readers announce a change, through one live region that stays in the page. `flash()`
+  uses it for its success messages; its errors are alerts.
+- The links of the secondary navigation that replace the view without loading the page use `switchViews()`
+  (`lib/views.js`). A script that handles clicks on a link checks `isPlainClick(event)` first, so that the link still
+  opens in a new tab.
 - Use autonomous custom elements only (no `is="…"`; Safari doesn't support customised built-ins).
 
 The XSLT markup and the frontend are coupled: tables to sort are wrapped in `<sortable-table>` (`data-sort` on cells for sort keys, `data-sort="none"` on headers to exclude columns), trees are `<details>/<summary>` with a `caret` `<svg-icon>`, PSML and XSLT sources are `<xml-source><pre><code>`, the system page uses `<pie-chart values="…" labels="…">` and `<line-chart>`, the Files view of the Logs page `<bar-chart>` (`bzadmin-logs-days` in `logs.xsl`, in `#log-days`, which `bzadmin-logs.js` removes when a file is shown), and fragment swaps target ids such as `#services-details` and `#log-content`. Change both sides together.
@@ -92,6 +101,8 @@ foreground/background roles; disabled buttons use explicit text, background and 
 roles without suppressing pointer hover explanations. Keyboard focus uses an offset
 `:focus-visible` outline across links, controls and summaries. The shared page shell starts
 with a “Skip to content” link, visible on focus, targeting the main landmark without JavaScript.
+The outline is in the base layer (`base.css`), so that the header, dialogs and dark table headings set a ring with at
+least 3:1 contrast on their own background. Links in running text are underlined, not only coloured.
 Selects are as high as text inputs in every browser: `base.css` removes their native appearance and draws the arrow
 as a `background-image`, so set their `background-color`, never the `background` shorthand.
 Options that apply at once are switches (`components.css`): `<label><input type="checkbox" role="switch"/> Name</label>`.

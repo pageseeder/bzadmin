@@ -5,6 +5,28 @@
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const messages = new WeakMap();
 
+// Screen readers announce changes to a live region that is already in the page, not reliably one
+// that is added with its text
+const status = document.createElement('div');
+status.className = 'visually-hidden';
+status.setAttribute('role', 'status');
+document.body.append(status);
+let announcement = 0;
+
+/**
+ * Have screen readers announce a change, without moving the focus.
+ *
+ * @param {string} text
+ */
+export function announce(text) {
+  clearTimeout(announcement);
+  status.textContent = '';
+  // After a pause, so that the same text is announced again
+  announcement = setTimeout(() => {
+    status.textContent = text;
+  }, 100);
+}
+
 /** Clear the previous message for an operation once it has been resolved. */
 export function clearFlash(anchor) {
   const message = messages.get(anchor);
@@ -47,6 +69,17 @@ export function on(root, type, selector, handler) {
 }
 
 /**
+ * Whether a click on a link is to be handled by script: with a modifier key or another button, the
+ * browser opens the link in a new tab or window, or downloads it.
+ *
+ * @param {MouseEvent} event
+ * @returns {boolean}
+ */
+export function isPlainClick(event) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+/**
  * Fade an element out.
  *
  * @param {Element} element
@@ -84,7 +117,8 @@ export function flash(anchor, text, { type = 'ok', timeout = 3000 } = {}) {
   clearFlash(anchor);
   const message = document.createElement('span');
   message.className = `message ${type}`;
-  message.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  if (type === 'error') message.setAttribute('role', 'alert');
+  else announce(text);
   const icon = document.createElement('svg-icon');
   icon.setAttribute('name', type);
   message.append(icon, ` ${text}`);

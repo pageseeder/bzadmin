@@ -213,7 +213,7 @@
                     <a class="button hollow" href="{f:to-path('/bzadmin/cache/entries')}{$query}" aria-label="Keys of {@name}"><svg-icon name="eye"/> Keys</a>
                   </xsl:if>
                   <xsl:if test="f:has-capability(., 'clear')">
-                    <button type="button" class="button alert clear-cache" aria-label="Clear cache {@name}"
+                    <button type="button" class="button alert clear-cache" aria-label="Clear entries of {@name}"
                             data-provider="{../../@id}" data-manager="{../@id}" data-cache="{@name}" data-scope="{@scope}"><svg-icon name="trash"/> Clear entries</button>
                   </xsl:if>
                 </div>

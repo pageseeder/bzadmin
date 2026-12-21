@@ -1,5 +1,6 @@
 import { clearFlash, copy, flash, on } from '../lib/dom.js';
-import { fetchDocument, post, reloadFragment } from '../lib/http.js';
+import { fetchDocument, post } from '../lib/http.js';
+import { switchViews } from '../lib/views.js';
 
 const page = document.querySelector('.page-bzadmin-application');
 if (page) {
@@ -107,22 +108,8 @@ if (page) {
     reloadStatistics(page.querySelector('#refresh-statistics').dataset.href, button);
   });
 
-  // When switching between the overview, the performance, the status codes and the libraries
-  on(page, 'click', '.secondary-nav a', async (event, link) => {
-    event.preventDefault();
-    const doc = await reloadFragment(link.href, '#application-details', details, {
-      anchor: link.closest('.page-header'),
-      error: 'Unable to load application details'
-    });
-    if (!doc) return;
-    enhanceFilter();
-    for (const choice of page.querySelectorAll('.secondary-nav a')) {
-      choice.classList.toggle('active', choice === link);
-      if (choice === link) choice.setAttribute('aria-current', 'page');
-      else choice.removeAttribute('aria-current');
-    }
-    history.replaceState(null, '', link.href);
-  });
+  // When switching between the overview, the performance, the status codes, the libraries and the security
+  switchViews(page, details, { error: 'Unable to load application details', onLoad: enhanceFilter });
 
   // Fallback for browsers without Invoker Commands (`commandfor` / `command="show-modal"`)
   if (!('command' in HTMLButtonElement.prototype)) {

@@ -1,5 +1,6 @@
-import { clearFlash, copy, dim, flash, on } from '../lib/dom.js';
+import { announce, clearFlash, copy, dim, flash, isPlainClick, on } from '../lib/dom.js';
 import { describeMatches, highlightPattern, isProblem, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
+import { keepFocus } from '../lib/focus.js';
 
 /** The most occurrences of the filter highlighted, so that a short filter stays fast. */
 const MAX_HIGHLIGHTS = 2000;
@@ -70,7 +71,7 @@ if (page) {
   // When opening a log file from the list of files (the link opens its page without script)
   on(page, 'click', '.log-file-link', (event, link) => {
     const form = page.querySelector('#switch-logs');
-    if (!form || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!form || !isPlainClick(event)) return;
     event.preventDefault();
     showLog(form, link.dataset.id);
   });
@@ -107,6 +108,10 @@ if (page) {
     return fetched;
   };
 
+  /** The control to focus when the one used is gone: Show new lines, or the log of a compressed file. */
+  const logFocus = () =>
+    page.querySelector('#follow-log [type=submit]') ?? page.querySelector('#log-content pre.rawlog');
+
   /** Counts the complete lines in a list of line spans. */
   const describe = (lines, kind) => {
     const count = lines.filter((line) => !line.dataset.incomplete).length;
@@ -118,6 +123,7 @@ if (page) {
     event.preventDefault();
     const content = page.querySelector('#log-content');
     const button = form.querySelector('[type=submit]');
+    const restoreFocus = keepFocus();
     dim(content, true);
     try {
       const fetched = await fetchLines(form);
@@ -143,6 +149,7 @@ if (page) {
       flash(button, `Unable to load new lines: ${error.message}`, { type: 'error' });
     } finally {
       dim(content, false);
+      restoreFocus(logFocus());
     }
   });
 
@@ -152,6 +159,7 @@ if (page) {
     const content = page.querySelector('#log-content');
     // The messages go after the text, so that the button stays in place
     const text = form.querySelector('p > span');
+    const restoreFocus = keepFocus();
     dim(content, true);
     try {
       const fetched = await fetchLines(form);
@@ -180,6 +188,8 @@ if (page) {
       flash(text, `Unable to load earlier lines: ${error.message}`, { type: 'error' });
     } finally {
       dim(content, false);
+      // Without earlier lines, the button is gone: the start of the file is at the top of the log
+      restoreFocus(content.querySelector('pre.rawlog'));
     }
   });
 
@@ -345,9 +355,13 @@ if (page) {
   const showRequests = async (url, anchor, push = true) => {
     const view = page.querySelector('#request-log-view');
     if (!view) return;
+    const restoreFocus = keepFocus();
     dim(view, true);
     try {
       await swapFragment(url, '#request-log-view', view);
+      // The form keeps the focus; a filter followed from the counts leads to the new results
+      restoreFocus(view.querySelector('#request-log h2') ?? view.querySelector('#request-log'));
+      announce('Requests analysed');
       clearFlash(anchor);
       if (push) history.pushState({ requests: true }, '', url);
     } catch (error) {
@@ -387,7 +401,7 @@ if (page) {
 
   // When clearing the filters: the same file is analysed again without them
   on(page, 'click', '#request-log-clear', (event, link) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!isPlainClick(event)) return;
     event.preventDefault();
     const form = link.closest('form');
     for (const input of form.querySelectorAll('.request-log-filters input[type=text]')) input.value = '';
@@ -397,7 +411,7 @@ if (page) {
 
   // When adding a filter from a value of the counts, or removing the filters
   on(page, 'click', '#request-log a[href*="/logs/requests"]', (event, link) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!isPlainClick(event)) return;
     event.preventDefault();
     showRequests(link.href, page.querySelector('#request-log-form [type=submit]') ?? link);
   });

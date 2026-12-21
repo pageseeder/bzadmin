@@ -1,4 +1,4 @@
-import { on } from '../lib/dom.js';
+import { isPlainClick, on } from '../lib/dom.js';
 
 const page = document.querySelector('.page-bzadmin-xslt-doc');
 if (page) {
@@ -31,7 +31,7 @@ if (page) {
     // Native fragment links work without script; enhancement reveals their section and
     // moves keyboard focus to the same destination as the visible content.
     on(doc, 'click', 'a[href^="#"]', (event, link) => {
-      if (!showTarget(link.hash, true)) return;
+      if (!isPlainClick(event) || !showTarget(link.hash, true)) return;
       event.preventDefault();
       history.pushState(null, '', link.hash);
     });

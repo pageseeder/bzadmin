@@ -112,6 +112,17 @@ select {
   border-radius: var(--radius-sm);
 }
 
+/* Links in running text: the colour alone is too close to that of the text in dark mode */
+:is(p, .psml-path, .security-outside li) a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Long paths and class names in running text wrap; those in tables keep their width */
+p code {
+  overflow-wrap: anywhere;
+}
+
 code {
   font-family: var(--font-monospace);
   font-size: 0.875em;
@@ -147,4 +158,11 @@ tfoot {
   tr {
     border-bottom: 1px solid var(--border-subtle);
   }
+}
+
+/* Offset keeps keyboard focus distinct from a control's fill and border. In this layer, without
+   specificity, so that the header and components can set the ring that their background needs */
+:where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
 }
