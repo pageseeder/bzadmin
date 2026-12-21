@@ -19,7 +19,7 @@ allprojects {
 // Gradle wrapper
 tasks.wrapper {
   distributionType = Wrapper.DistributionType.ALL
-  gradleVersion = "8.14.8"
+  gradleVersion = "8.14.9"
 }
 
 // Same Central release tooling as Berlioz; deployment is explicitly invoked.
