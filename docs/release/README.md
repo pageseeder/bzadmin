@@ -55,7 +55,7 @@ Keyboard and accessibility fixes in admin pages:
   modifier key, as other links do.
 - Screen readers announce the view shown and the results of operations.
 - The focus ring is visible on the header and on dark table headings and dialog headers, and is no longer cut off
-  around the sort buttons.
+  around the sort buttons. The switches of the Requests view, such as Linear and Log, now have one.
 - Pages no longer scroll sideways at a width of 320 pixels, or at 400% zoom: the Security, Login, Recent, Requests and
   XSLT source and documentation views did.
 - Links in running text are underlined, the address in the header has more contrast, the links of the folder trees are

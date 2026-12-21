@@ -604,16 +604,17 @@
     border-radius: var(--radius-sm);
     overflow: hidden;
     font-size: 0.875rem;
+    /* Around the switch: the button with the focus is the one checked, whose fill would hide the ring */
+    &:has(:focus-visible) {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
     label {
       padding: var(--space-2) var(--space-4);
       cursor: pointer;
       &:has(:checked) {
         background: var(--action-fill);
         color: var(--action-on-fill);
-      }
-      &:has(:focus-visible) {
-        outline: 2px solid var(--action-fill);
-        outline-offset: -4px;
       }
       + label {
         border-inline-start: 1px solid var(--border-strong);
