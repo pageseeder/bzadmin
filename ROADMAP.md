@@ -26,11 +26,17 @@ Specify new services and changes to published behavior or artifacts in the [feat
 
 ### Bounded log analysis
 
-The Requests view of 0.14.2 analyses one request log at a time, in Jetty's default extended NCSA format or NCSA; see [request logs](docs/design/logs.md#request-logs). Next: a period across several files, such as a week of daily request logs, within one budget of bytes read, and declared custom request-log patterns.
+The Requests view of 0.14.2 analyses one request log at a time, in Jetty's default extended NCSA format or NCSA; see [request logs](docs/design/logs.md#request-logs). Next:
+
+- **0.14.3:** a configurable limit on the bytes read, for hosts whose daily logs are larger than 128 MiB.
+- **0.14.4:** a Trends view of up to two weeks of daily request logs, to see patterns and compare days or weeks, with an estimate of active clients; see the [draft contract](docs/design/log-trends.md).
+- **Later:** declared custom request-log patterns.
 
 For regular application logs in recognized timestamp-and-level formats, starting with the development host's Logback pattern, show log-level counts and proportions over a selected week, with daily trends. Scan files in bounded chunks, report which files and bytes were covered, and distinguish partial results from whole-period totals. Keep parsing and aggregation read-only, without retaining raw log data on the server.
 
 ### Session activity
+
+To be reconsidered after the Trends view, which may answer the same questions from the logs. It would be opt-in, as the first hook of the overlay into the sessions of the host.
 
 Use servlet session lifecycle events for hourly counts of sessions created and destroyed, kept in a bounded seven-day history with 24-hour and seven-day views. Show an open-session estimate and observed peak where meaningful. These are per-application-instance indicators since collection began, not counts of distinct users or a persistent analytics record; show gaps after a restart rather than filling them with zeroes. Request volume by hour from the log analysis can provide a better guide to quiet maintenance windows.
 
