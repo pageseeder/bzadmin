@@ -22,7 +22,7 @@ Files are grouped in series, so that a period can be read from the files of one 
 - A series has an opaque ID, derived from its real directory and name as file IDs are. Only listed files are in a series; nothing from the client is made into a path.
 - As in the Requests view, series whose name contains `request` or `access` are offered first, the others with "Show all log files".
 
-Files are selected by the date in their name, with one more day on each side of the period: Jetty names its files by GMT days by default, so a day in the server's zone can span two files. Requests are placed by their own time, never by the name of their file. At most 64 files are used for a period, the most recent ones; the page says when there are more.
+Files are selected by the date in their name, with one more day on each side of the period: Jetty names its files by GMT days by default, so a day in the server's zone can span two files. Requests are placed by their own time, never by the name of their file. At most 512 files are used for a period, the most recent ones, since a log also split by size can have dozens of files a day; the page says when there are more.
 
 ## File summary
 
@@ -49,11 +49,11 @@ Files are selected by the date in their name, with one more day on each side of 
 
 ### Active clients
 
-An active client is a distinct pair of address and User Agent that made a request in the hour, robots and tools excluded. An IPv6 address counts by its `/64`, since devices change address within it. Without a User Agent field (NCSA), the address counts alone.
+An active client is a distinct pair of address and User Agent that made a request in the hour, robots and tools excluded. Addresses are compared whole, IPv4 and IPv6, as log analysers usually do and as the Addresses table of the Requests view does. Without a User Agent field (NCSA), the address counts alone.
 
 - **Estimate.** Clients are counted with HyperLogLog, 1024 registers of one byte, with linear counting for small numbers. The standard error is about 3%, whatever the number of clients, and the memory is fixed. The page always writes "about".
 - **Union.** The sketch of a longer period is the largest value of each register, so a client active in several hours or files counts once. Hourly numbers must not be added.
-- **Not people.** Those who share an address and a browser version count once; one person with two devices, or whose address changes, counts more than once. A robot that claims to be a browser is counted. The page calls them clients, not users, and explains this.
+- **Not people.** Those who share an address and a browser version count once; one person with two devices, or whose address changes, counts more than once. Many devices change their IPv6 address, typically each day, so this affects the number for several days more than an hourly one. A robot that claims to be a browser is counted. The page calls them clients, not users, and explains this.
 - **Behind a proxy.** When most requests come from one internal address, as `GetRequestLog` detects it, the number means nothing: the file has `proxy`, and the page shows the note of the Requests view instead of the clients.
 
 A sketch holds no address or User Agent, and none can be read from it.
@@ -63,7 +63,7 @@ A sketch holds no address or User Agent, and none can be read from it.
 Summaries are kept in memory so that opening the view again reads only what changed.
 
 - An entry is found by the path of the file and used only while its size and time last modified are the same. The live file is therefore read again when it has grown.
-- At most 8 MiB together, the least recently used leaving first. A daily file takes about 50 KB.
+- At most 8 MiB together, the least recently used leaving first. A daily file takes about 50 KB, a file that covers an hour or two a few KB.
 - Only the counts and sketches above are kept: no line, address, path or User Agent. This is a change from the Requests view, which keeps nothing.
 - Nothing is written to disk. The cache is lost on restart. It changes no result, so the operation remains a read.
 
@@ -121,7 +121,7 @@ Charts follow the rules of the existing ones: no color as the only key, a table 
 
 ### Coverage
 
-- A file covers the time from its first to its last request. The time between two files with consecutive dates is covered too, so a quiet night is zero. The rest is unknown.
+- A file covers the time from its first to its last request. The time between two files that follow each other is covered too, so a quiet night is zero: files with consecutive dates or, when a day is split by size, with consecutive indexes, the first index of a day (0 or 1) following the last file of the day before. The rest is unknown: a missing index is a gap.
 - Unknown time is a gap in a line and a hatched cell in the grid, never zero.
 - A day is complete when all of it is covered by complete files. Today and other incomplete days are marked, and left out of the busiest and quietest hours.
 - A comparison uses only the time covered in both periods, and says so when that is less than the whole.
@@ -147,7 +147,7 @@ A daily file of 300 MB is then about 1.7 s, and a first load of two weeks about 
 
 ## Tests
 
-- **Series:** names of Jetty, logback and Tomcat, indexes, live files, a file beside its archive, the same name in two directories.
+- **Series:** names of Jetty, logback and Tomcat, files split by size and a missing index, live files, a file beside its archive, the same name in two directories.
 - **Summary:** buckets at their edges, days when clocks change, zones with offsets of 30 and 45 minutes, unparsed times, too many buckets, truncated files and archives, `proxy`.
 - **Sketch:** error against exact counts from 1 to 100,000 clients, union across hours and files, and the same estimates in Java and JavaScript from shared samples.
 - **Cache:** reuse, a file that grows or is replaced, eviction by size.
