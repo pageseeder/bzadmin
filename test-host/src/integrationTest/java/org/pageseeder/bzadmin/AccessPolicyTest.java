@@ -191,10 +191,10 @@ final class AccessPolicyTest {
    * <p>For a POST, the container's error page (Berlioz's {@code ErrorHandlerServlet}, whose error
    * service only allows GET and HEAD) replaces the container's response without its challenge.
    *
-   * <p>On Tomcat, that error page also receives the parameters posted, which Berlioz lists in the
-   * header of its XML output, so the client gets back the values it sent (known limitation in the
-   * release notes): the only secret allowed in the body is the one the test posts,
-   * {@value #POSTED_SECRET}.
+   * <p>On Tomcat, that error page also receives the parameters posted, which Berlioz 0.14.8 and earlier
+   * list in the header of its XML output, so the client gets back the values it sent (known limitation
+   * of 0.14.2, fixed in Berlioz 0.14.9): the only secret allowed in the body is the one the test posts,
+   * {@value #POSTED_SECRET}. Remove the exception when the overlay requires Berlioz 0.14.9.
    */
   private static void assertChallenged(HttpResponse<String> response, boolean byFilter, String label) {
     assertEquals(401, response.statusCode(), label);

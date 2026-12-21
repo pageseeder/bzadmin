@@ -25,6 +25,13 @@ on large screens. The browser remembers both.
 In the Requests view of the Logs page, the Path and Referrer filters accept an asterisk at the start as well as at
 the end: `*.php` shows the requests for a file extension, and `*login*` those with the text anywhere in the path.
 
+In Addresses and Ranges of the Requests view, loopback, private, link-local and shared (carrier-grade NAT, Tailscale)
+addresses are muted and tagged with their scope. Your own address is tagged "you" when the log is of today and the
+address can be relied on behind a proxy. Each address has a button to copy it, for example to look it up elsewhere.
+
+Referrer hosts of the Requests view count empty referrers (`""`) separately from those that are not URLs. In the XML
+and JSON, they are in the new `empty` count and no longer in `not-url`.
+
 The Security view of the Application page has logging checks. With logback 1.5 or later: whether log files are
 limited (rolled, and their archives deleted), whether they are in the web application where the container can serve
 them, whether the audit log records every operation, and whether the root logger is at `DEBUG` or `TRACE`. It also says
@@ -49,6 +56,13 @@ can keep the two files.
 On Jetty 12, a POST refused by the admin filter (401, 403 or 404) could get a network error instead of the refusal
 when its body arrived after the headers: Jetty 12 answers without reading the body, then resets the connection when
 the body arrives. The filter now reads and discards the body of a refused request, up to 64 KiB, before answering.
+
+The test host runs Berlioz 0.14.9, the latest; the overlay still requires 0.14.7. Hosts that upgrade Berlioz to
+0.14.9 get two fixes of its error pages. On Tomcat, values posted to an admin operation without credentials are no
+longer sent back in the XML header of the container's 401 error page (the [known limitation of
+0.14.2](0.14.2.md#known-limitations)). On Jetty 12, a POST sent with `Expect: 100-continue` and refused by the
+container or a servlet gets the status of the error, instead of 500 with a stack trace in the log. See [fixed in
+Berlioz 0.14.9](../design/berlioz-proposals.md#fixed-in-berlioz-0149).
 
 ## 0.14.2
 

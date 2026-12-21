@@ -16,7 +16,7 @@ Also planned for 0.14.3: keep refining keyboard navigation, dialogs, errors, ref
 
 Other 0.14.x maintenance, not scheduled for a release:
 
-- Address the remaining [known limitations](docs/release/0.14.2.md#known-limitations) where they can be fixed within the overlay. 0.14.1 requires Berlioz 0.14.6, which keeps the container's challenge for every method and the status of errors sent on Tomcat, so the [error page for 401](docs/access.md#error-page-for-401) is no longer needed.
+- Address the remaining [known limitations](docs/release/0.14.2.md#known-limitations) where they can be fixed within the overlay. 0.14.1 requires Berlioz 0.14.6, which keeps the container's challenge for every method and the status of errors sent on Tomcat, so the [error page for 401](docs/access.md#error-page-for-401) is no longer needed. Berlioz 0.14.9 fixes the limitation of posted values in container error pages on Tomcat, for hosts that upgrade.
 
 Fixes ship in new versions; see [security and support](SECURITY.md).
 
