@@ -696,7 +696,7 @@ final class LogsXsltTest {
       + "<log-file id='fedcba9876543210' name='app.log' size='2048' datetime='2026-12-10T01:02:03Z'/>"
       + "</log-directory></log-files>";
 
-  private static final String REQUESTS = "<request-log id='0123456789abcdef' name='2026_12_09.request.log' size='73400320' read='73400320' partial='false'"
+  private static final String REQUESTS = "<request-log id='0123456789abcdef' name='2026_12_09.request.log' size='73400320' read='73400320' partial='false' limit='134217728' limit-max='1073741824'"
       + " lines='12' recognized='10' unrecognized='2' matched='10' first='2026-12-09T00:00:02Z' last='2026-12-09T23:59:58Z'>"
       + "<filter/><formats><format name='extended-ncsa' count='10'/></formats>"
       + "<unrecognized-line n='1'>2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</unrecognized-line>"
@@ -1041,9 +1041,16 @@ final class LogsXsltTest {
     String partial = requests("", content("logs-requests", "ok", REQUESTS.replace("read='73400320' partial='false'", "read='1000' partial='true' from='73399320'")));
     assertTrue(partial.contains("the counts cover its last 1 KB of 73.4 MB, from 2026-12-09 00:00:02, not the whole file."), partial);
     assertTrue(partial.contains("<div class=\"key-metric warning\"><dt>Read</dt>"), partial);
+    assertTrue(partial.contains("To read more, raise the global property <code>berlioz.admin.logs.analysis-limit</code>."), partial);
+    String most = requests("", content("logs-requests", "ok", REQUESTS.replace("partial='false'", "partial='true' from='1'").replace("limit='134217728'", "limit='1073741824'")));
+    assertTrue(most.contains("This is the most that an analysis can read."), most);
+    assertFalse(most.contains("berlioz.admin.logs.analysis-limit"), most);
     String stopped = requests("", content("logs-requests", "ok", REQUESTS.replace("partial='false'", "partial='false' compressed='true' stopped='output-limit' reported-size='300000000'")));
     assertTrue(stopped.contains("the counts cover the first part of the archive, up to 2026-12-09 23:59:58."), stopped);
     assertTrue(stopped.contains("The archive reports 300 MB uncompressed."), stopped);
+    assertTrue(stopped.contains("berlioz.admin.logs.analysis-limit"), stopped);
+    String early = requests("", content("logs-requests", "ok", REQUESTS.replace("partial='false'", "partial='false' compressed='true' stopped='ends-early'")));
+    assertFalse(early.contains("berlioz.admin.logs.analysis-limit"), "A higher limit would not help");
     String none = requests("", content("logs-requests", "ok",
         "<request-log id='0123456789abcdef' name='app.log' size='10' read='10' partial='false' lines='2' recognized='0' unrecognized='2' matched='0'>"
         + "<filter/><formats/><statuses/><ranges overflow='false' not-ip='0'/><addresses overflow='false'/><agents overflow='false'/><hours zone='UTC' outside='0'/>"

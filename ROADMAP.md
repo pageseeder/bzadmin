@@ -10,7 +10,7 @@ Version `0.14.0` is the first public release, at `org.pageseeder.berlioz:pso-bza
 
 [0.14.2](docs/release/0.14.2.md) was released on 12 December 2026, requiring Berlioz 0.14.7. It added a [mode-specific access ceiling](docs/access.md#3-limit-access-by-mode-optional) with `berlioz.admin.access` and a read-only Security view on the Application page, including container checks and tests from outside; see [security checks](docs/guides/security.md). The Logs page gained a Requests view that analyses [request logs](docs/design/logs.md#request-logs) one file at a time, reads [compressed log files](docs/design/logs.md#compressed-log-files), filters recent events by [text](docs/design/logs.md#text-filter) and shows the [size of log files by day](docs/design/logs.md#size-by-day). Generator statistics and threads can be filtered, and the host's main package, `berlioz.admin.app-package`, is labelled `[app]`.
 
-0.14.3, in development, adds logging checks to the Security view (log retention and location, audit coverage, the root level) and more tests from outside, the retention of each file appender in the Logs Configuration view, a warnings-and-errors filter for recent events, wildcard path and referrer filters for request logs, raw-log display options, and how full each volume is in the Storage view; see the [unreleased changes](docs/release/README.md#unreleased). Jetty 12's EE 8 environment on Java 17 becomes the reference container, with Java 11 remaining the overlay's baseline and Jetty 10 and Tomcat 9 still tested on it.
+0.14.3, in development, adds logging checks to the Security view (log retention and location, audit coverage, the root level) and more tests from outside, the retention of each file appender in the Logs Configuration view, a warnings-and-errors filter for recent events, wildcard path and referrer filters for request logs, a configurable limit on the size of the request logs analysed, raw-log display options, and how full each volume is in the Storage view; see the [unreleased changes](docs/release/README.md#unreleased). Jetty 12's EE 8 environment on Java 17 becomes the reference container, with Java 11 remaining the overlay's baseline and Jetty 10 and Tomcat 9 still tested on it.
 
 Also planned for 0.14.3: keep refining keyboard navigation, dialogs, errors, refresh behavior and accessibility based on feedback.
 
@@ -28,7 +28,6 @@ Specify new services and changes to published behavior or artifacts in the [feat
 
 The Requests view of 0.14.2 analyses one request log at a time, in Jetty's default extended NCSA format or NCSA; see [request logs](docs/design/logs.md#request-logs). Next:
 
-- **0.14.3:** a configurable limit on the bytes read, for hosts whose daily logs are larger than 128 MiB.
 - **0.14.4:** a Trends view of up to two weeks of daily request logs, to see patterns and compare days or weeks, with an estimate of active clients; see the [draft contract](docs/design/log-trends.md).
 - **Later:** declared custom request-log patterns.
 

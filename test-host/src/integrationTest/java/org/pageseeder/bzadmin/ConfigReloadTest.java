@@ -120,6 +120,46 @@ final class ConfigReloadTest {
   }
 
   /**
+   * The analysis of a request log reads up to {@code berlioz.admin.logs.analysis-limit}, in MiB, as
+   * configured when it is asked, and says how to read more.
+   */
+  @Test
+  void limitsTheAnalysisOfARequestLog() throws Exception {
+    Path config = host.webInf().resolve("config/config-test.xml");
+    Path log = Path.of(System.getProperty("bzadmin.test.logs")).resolve("limit.request.log");
+    String line = "203.0.113.7 - - [09/Dec/2026:05:00:00 +0000] \"GET / HTTP/1.1\" 200 512 \"-\" \"curl/8\"\n";
+    int lines = 2 * 1024 * 1024 / line.length();
+    Files.writeString(log, line.repeat(lines));
+    String query = "?id=" + LogIds.fixture("limit.request.log");
+    try {
+      Document whole = parse(host.get("/bzadmin/logs/requests.src" + query).body());
+      assertEquals("134217728", xpath(whole, "//request-log/@limit"), "128 MiB by default");
+      assertEquals("false", xpath(whole, "//request-log/@partial"));
+      assertEquals(String.valueOf(lines), xpath(whole, "//request-log/@matched"));
+
+      Files.writeString(config, limit("1"));
+      assertEquals(200, host.post(RELOAD, "berlioz-reload=config").statusCode());
+      Document limited = parse(host.get("/bzadmin/logs/requests.src" + query).body());
+      assertEquals("1048576", xpath(limited, "//request-log/@limit"));
+      assertEquals("1048576", xpath(limited, "//request-log/@read"));
+      assertEquals("true", xpath(limited, "//request-log/@partial"));
+      assertTrue(Integer.parseInt(xpath(limited, "//request-log/@matched")) < lines);
+      assertTrue(host.get("/bzadmin/logs/requests.html" + query).body()
+          .contains("raise the global property <code>berlioz.admin.logs.analysis-limit</code>"));
+
+      Files.writeString(config, limit("99999"));
+      host.post(RELOAD, "berlioz-reload=config");
+      Document most = parse(host.get("/bzadmin/logs/requests.src" + query).body());
+      assertEquals("1073741824", xpath(most, "//request-log/@limit"), "At most 1 GiB");
+      assertEquals("false", xpath(most, "//request-log/@partial"));
+    } finally {
+      Files.writeString(config, original);
+      host.post(RELOAD, "berlioz-reload=config");
+      Files.deleteIfExists(log);
+    }
+  }
+
+  /**
    * Reload all keeps the ETags; Reset ETags (Services page) gives every response a new one and saves
    * the seed, and the page says when.
    */
@@ -169,6 +209,11 @@ final class ConfigReloadTest {
   /** The original configuration with this number of recent events. */
   private static String capacity(String value) {
     return original.replace("<admin>", "<admin>\n      <logs recent-capacity=\"" + value + "\"/>");
+  }
+
+  /** The original configuration with this limit of the analysis of request logs, in MiB. */
+  private static String limit(String value) {
+    return original.replace("<admin>", "<admin>\n      <logs analysis-limit=\"" + value + "\"/>");
   }
 
   private static Document recent() throws Exception {

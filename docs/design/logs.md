@@ -147,19 +147,21 @@ A webapp cannot read the container's configuration, so the page only infers it f
 - Any listed file can be analysed: a request log is not told apart by its name, and the listing never opens files. A file with no recognized line gives a result that says so.
 - Jetty's file names, `yyyy_mm_dd.request.log`, end in `.log`, and their dates are recognized by `f:log-date`, so they are listed and grouped like other log files once the host registers their directory in `berlioz.admin.logs`. Logback discovery does not find them, unless they are in the directory of a file appender; the [configuration reference](../reference/configuration.md) gives an example.
 - In the Files view, a file whose name contains `request` or `access` (any case) has an "Analyse requests" button, at the right of its name, that links to its Requests view. The Requests view's own file selector lists only those files, unless "Show all log files" is checked (`all=true`, which the page reloads the selector with, without analysing): it is checked when no file has such a name, or when the file selected has not. Tomcat's default `server.xml` configures its `AccessLogValve` to write `localhost_access_log.yyyy-mm-dd.txt`: such a file is not listed unless its `suffix` is `.log`.
-- Without `id` or `name`, `GetRequestLog` reads nothing and writes `<no-log reason="no-file"/>` with a 200, and the view shows the selector only: an analysis reads up to 128 MiB, so it starts only when asked.
+- Without `id` or `name`, `GetRequestLog` reads nothing and writes `<no-log reason="no-file"/>` with a 200, and the view shows the selector only: an analysis reads up to 128 MiB by default, so it starts only when asked.
 
 ### Reads
 
-- **Text files:** the last 128 MiB, starting at the first line that begins in that range; the whole file when it is smaller. The end is the size when the file was opened, so lines being written are not counted.
-- **Archives:** decompressed from their start, with the limits of a [compressed read](#reads) (128 MiB of output, 16 MiB of input) and the same `stopped` reasons.
+- **Limit:** 128 MiB by default. The global property `berlioz.admin.logs.analysis-limit` sets it in MiB, from 1 to 1024: a number out of range is brought within it and any other value is ignored, each reported once in the log. It is read for each analysis, so a reload of the configuration applies at once. The limit bounds time and I/O; memory is bounded by the counts and rows kept, whatever the limit.
+- **Text files:** the last bytes up to the limit, starting at the first line that begins in that range; the whole file when it is smaller. The end is the size when the file was opened, so lines being written are not counted.
+- **Archives:** decompressed from their start, up to the limit of text and the same limit of compressed data (an archive can be long without giving any text), with the same `stopped` reasons.
 - Lines are split at line feeds, without a carriage return before one, decoded as UTF-8 (malformed bytes replaced) and cut at 8192 characters, as in `LogTail`. A line that was cut is unrecognized. A last line without a line feed is being written: it is not counted in a text file; in an archive it is complete.
 - Line numbers are known when reading began at the start of the file, as for archives.
-- A read takes a `LogReads` permit, like a read of lines, and answers `busy` (503) when none is free within its wait.
+- An analysis takes a `LogReads` permit, like a read of lines, and answers `busy` (503) when none is free within its wait. At most 2 of the 4 reads at the same time are analyses, so that long ones leave reads for the Files view.
+- `limit` and `limit-max` give the limit and the largest one, in bytes. When the limit stopped the read, the page names the property, or says that no more can be read.
 - The result says what was covered: the bytes read, the size, whether the read began after the start of the file (`partial`), why it stopped, the number of lines, recognized and not, and the times of the first and last requests read. The page says when the counts cover only part of the file, and which part.
 - Every count covers all the lines read that match the filters, not only the rows returned.
 
-128 MiB is about 500,000 lines of extended NCSA at typical lengths, a day of a busy application. Larger files are analysed in their last 128 MiB, or for archives their first; reading across files or periods is a later step.
+128 MiB is about 500,000 lines of extended NCSA at typical lengths, a day of a busy application. Larger files are analysed in their last part, or for archives their first, unless the host raises the limit; reading across files or periods is a later step. The time grows with the size: on an Apple M4 Pro, 1.2 s for 128 MiB and 4.6 s for 512 MiB. The lines read can also hold more than the 10,000 values that a grouping tracks (see [Counts](#counts)).
 
 ### Filters
 
@@ -217,7 +219,7 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 
 ```xml
 <request-log id="0123456789abcdef" name="2026_12_09.request.log" size="73400320"
-             read="73400320" partial="false" lines="268114" recognized="268110" unrecognized="4"
+             read="73400320" partial="false" limit="134217728" limit-max="1073741824" lines="268114" recognized="268110" unrecognized="4"
              matched="1250" first="2026-12-09T00:00:02Z" last="2026-12-09T23:59:58Z">
   <filter status="4xx" ip="203.0.113.0/24"/>
   <formats><format name="extended-ncsa" count="268107"/><format name="ncsa" count="3"/></formats>
@@ -277,6 +279,7 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 ### Tests
 
 - `RequestLineTest`: both formats, the extra trailing fields of Jetty 9, escaped quotes, `-` fields, a request line that is not three parts, an offset other than GMT, times that do not parse, lines in neither format.
+- `AnalysisLimitTest` and `LogReadsTest`: the values of the limit, the analyses at the same time and the reads left for lines. `ConfigReloadTest`: the limit after a reload, exceeded by a file.
 - `AgentGroupTest`: browsers, systems and versions, known and other robots, a phone model ending in `bot`, tools, other products, no User Agent, the cache.
 - `RequestFilterTest`: IPv4, IPv6 and mapped addresses and their ranges, names that are not addresses; filters by code and class, address and range, User Agent, group of User Agent, path (exact, with `*` at its end, its start or both, queries ignored, case, percent-encoding kept, targets that are not paths), referrer (exact, with `*`, `-`, lines without one) and its host (schemes, ports, user information, IPv6, values that are not URLs), method (lists, case, `-`), hour (in a zone, on any day, untimed requests, the hour repeated when clocks go back), together; invalid filters.
 - `RequestScanTest`: counts and rows of a file, paths and directories with `not-path`, methods, referrers and their hosts with `empty` and `not-url`, Other and the 10,000-value limit with `overflow`, the day of the file or of the last request in the server's zone, the hours by class of status, days when clocks change, dates in file names; reads: the last 128 MiB of a larger text file starting at a line boundary, `partial` and `from`, archives with `stopped`; the rows limits by number and by 4 MiB.

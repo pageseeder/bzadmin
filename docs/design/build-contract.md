@@ -129,6 +129,7 @@ Reference budgets. Rows marked in force describe the implementation; the general
 | Work | Budget | Status |
 | --- | --- | --- |
 | Raw log | 1000 lines by default, at most 5000; 8192 characters per line; last 4 MB of the file, at most 4 MB added since a cursor, or the 4 MB before a `before` cursor; never past the size of the file when opened | In force (`GetLogEntries`, `LogTail`; ) |
+| Request log analysis | 128 MiB of a file by default, from 1 to 1024 (`berlioz.admin.logs.analysis-limit`), for an archive of text and of compressed data; 10 000 values per grouping, 10 000 rows within 4 Mi characters | In force (`GetRequestLog`, `AnalysisLimit`) |
 | XSLT documentation | 256 stylesheets per document, including imports and includes | In force (`XsltDocumentationResolver`) |
 | Cache keys | 10 000 keys read per request, 1000 returned (100 by default), in the provider's order (no sort); no value read; JCache keys not listed (a JCache iterator reads each entry as a get) | In force; EHCache 2's `getKeys()` copies the key list of the cache (the only way it lists keys): known limitation |
 | Recent log events | 256 events held by default, from 1 to 4096 (`berlioz.admin.logs.recent-capacity`); 8192 characters of message and throwable per event, 8 throwables of 16 stack trace elements, 256 characters per logger or thread name | In force |
@@ -137,7 +138,7 @@ Reference budgets. Rows marked in force describe the implementation; the general
 | PSML repository (`org.pageseeder.bzadmin.psml`) | One folder level per listing: 10 000 entries read, 1000 returned; paths of depth 32; metadata parse 4 MB, XML depth 100, 100 000 elements; source 1 MB | In force; used by the `files` routes |
 | Single values shown in full | 8192 characters, then truncated | Proposed |
 | Body of a request refused by `AdminFilter` | Read and discarded when `Content-Length` is at most 64 KiB; otherwise not read ([access design](access.md)) | In force (`UnreadBody`) |
-| Concurrent expensive reads (raw logs, PSML) | Raw logs: 4 at the same time, a fifth waits up to 2 s, then 503 `<no-log reason="busy">`; PSML: not limited | In force; PSML: each request is bounded by the repository budgets |
+| Concurrent expensive reads (raw logs, PSML) | Log files: 4 at the same time, of which at most 2 analyses of request logs; another waits up to 2 s, then 503 `<no-log reason="busy">`; PSML: not limited | In force; PSML: each request is bounded by the repository budgets |
 
 ### Current state of the routes
 

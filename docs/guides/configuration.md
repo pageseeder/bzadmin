@@ -12,7 +12,19 @@ The Requests view of the Logs page reads a listed log file as a request log, in 
 
 Jetty writes its request logs in their own directory, named `yyyy_mm_dd.request.log`, which logback does not know about. To list them, set `berlioz.admin.logs` to that directory, with the directories of the application's own logs, since the property replaces their discovery: for example `logs,jetty-logs`, relative to the data folder, or absolute paths. In the Files view, a file with `request` or `access` in its name has an "Analyse requests" link.
 
-An analysis reads the last 128 MiB of a text file, or an archive from its start up to 128 MiB of text, and the page says when the counts cover only part of the file. Behind a proxy, the client address is the proxy's unless the container applies the forwarded headers before it logs the request: Jetty's `ForwardedRequestCustomizer` (the `http-forwarded` module), or Tomcat's `RemoteIpValve` with `requestAttributesEnabled="true"` on the `AccessLogValve`; the page says so when most requests come from one internal address. Client addresses, users, query strings, referrers and User Agents are shown in full to administrators, as the file is in the Files view. See [request logs](../design/logs.md#request-logs).
+An analysis reads the last 128 MiB of a text file, or an archive from its start up to 128 MiB of text, and the page says when the counts cover only part of the file. If your daily logs are larger, set `berlioz.admin.logs.analysis-limit` to a number of MiB, up to 1024; it applies when the configuration is reloaded:
+
+```xml
+<berlioz>
+  <admin>
+    <logs analysis-limit="512"/>
+  </admin>
+</berlioz>
+```
+
+Raise it only as far as your files need: it does not take more memory, but an analysis takes longer and reads more from the disk, and a proxy in front of the application may time out before a slow server answers. At most two analyses run at the same time.
+
+Behind a proxy, the client address is the proxy's unless the container applies the forwarded headers before it logs the request: Jetty's `ForwardedRequestCustomizer` (the `http-forwarded` module), or Tomcat's `RemoteIpValve` with `requestAttributesEnabled="true"` on the `AccessLogValve`; the page says so when most requests come from one internal address. Client addresses, users, query strings, referrers and User Agents are shown in full to administrators, as the file is in the Files view. See [request logs](../design/logs.md#request-logs).
 
 Recent events require logback. File reading works without a logging backend when locations are configured explicitly. Changing the recent-event capture threshold does not change application logger levels.
 

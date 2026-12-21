@@ -305,6 +305,35 @@ final class AdminOperationsTest {
     assertEquals("100", xpath(xml, "//request-log/@matched"));
     assertEquals("", xpath(xml, "//request-log/@stopped"));
     assertEquals("100", xpath(xml, "//rows/row[last()]/@n"));
+    assertEquals("134217728", xpath(xml, "//request-log/@limit"));
+    assertJson(host.get("/bzadmin/logs/requests.json?id=" + LogIds.fixture(archive.getFileName().toString())).body(), "\"limitMax\":1073741824");
+  }
+
+  /** The Files view stops after 16 MiB of compressed data, an analysis does not. */
+  @Test
+  void analysesALargeArchiveToItsEnd() throws Exception {
+    Path archive = logs.resolve("large.request.log.gz");
+    java.util.Random random = new java.util.Random(1);
+    // Base64 of random bytes: gzip only makes it a quarter smaller
+    byte[] bytes = new byte[3 * 1024 * 1024];
+    try (GZIPOutputStream gzip = new GZIPOutputStream(Files.newOutputStream(archive), 64 * 1024)) {
+      for (int i = 0; i < 6; i++) {
+        random.nextBytes(bytes);
+        gzip.write(java.util.Base64.getMimeEncoder(1000, new byte[]{'\n'}).encode(bytes));
+      }
+      gzip.write(("\n" + request("203.0.113.7", "05:00:00", "GET / HTTP/1.1", 200, "curl/8")).getBytes(StandardCharsets.UTF_8));
+    }
+    try {
+      assertTrue(Files.size(archive) > 16 * 1024 * 1024, "Over the limit of the Files view");
+      String id = LogIds.fixture(archive.getFileName().toString());
+      Document xml = parse(host.get("/bzadmin/logs/requests.src?id=" + id).body());
+      assertEquals("", xpath(xml, "//request-log/@stopped"));
+      assertEquals("1", xpath(xml, "//request-log/@matched"), "The last line");
+      Document raw = parse(host.get("/bzadmin/logs/raw.src?id=" + id).body());
+      assertEquals("input-limit", xpath(raw, "//log/@stopped"));
+    } finally {
+      Files.deleteIfExists(archive);
+    }
   }
 
   private static String request(String address, String time, String line, int status, String agent) {

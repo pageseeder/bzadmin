@@ -25,6 +25,11 @@ on large screens. The browser remembers both.
 In the Requests view of the Logs page, the Path and Referrer filters accept an asterisk at the start as well as at
 the end: `*.php` shows the requests for a file extension, and `*login*` those with the text anywhere in the path.
 
+The Requests view can analyse larger files: the global property `berlioz.admin.logs.analysis-limit` sets how much it reads,
+in MiB, up to 1024 (128 by default). Archives now have this limit for their compressed data too, instead of 16 MiB. The XML
+and JSON have the limit as `limit`, and the largest one as `limit-max`. At most two analyses run at the same time, so
+that they never block the Files view. See [request logs](../guides/configuration.md#request-logs).
+
 In Addresses and Ranges of the Requests view, loopback, private, link-local and shared (carrier-grade NAT, Tailscale)
 addresses are muted and tagged with their scope. Your own address is tagged "you" when the log is of today and the
 address can be relied on behind a proxy. Each address has a button to copy it, for example to look it up elsewhere.

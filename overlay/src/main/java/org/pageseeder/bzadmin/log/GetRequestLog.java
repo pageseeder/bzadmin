@@ -40,12 +40,13 @@ import org.jspecify.annotations.Nullable;
  * requests by status, address range, address, User Agent, group of User Agent, path, directory, method,
  * referrer, host of the referrer and hour, and the most recent requests, all of the requests that match the filters.
  *
- * <p>The work is bounded: the last {@value #MAX_TEXT_BYTES} bytes of a text file, or an archive from
- * its start up to {@value GetLogEntries#MAX_UNCOMPRESSED} uncompressed or
- * {@value GetLogEntries#MAX_COMPRESSED} compressed bytes; lines of at most
+ * <p>The work is bounded: the last bytes of a text file, or an archive from its start, up to
+ * {@value AnalysisLimit#DEFAULT_MIB} MiB unless the global property {@value AnalysisLimit#PROPERTY}
+ * says otherwise, {@value AnalysisLimit#MAX_MIB} MiB at most (for an archive, of text and of compressed
+ * data); lines of at most
  * {@value GetLogEntries#MAX_LINE_LENGTH} characters; {@value RequestStats#MAX_VALUES} values per
  * grouping; at most {@value #MAX_ROWS} rows of at most {@value #MAX_ROW_CHARS} characters together;
- * and at most {@value LogReads#MAX_CONCURRENT} reads of log files at the same time. Nothing is kept
+ * and at most {@value LogReads#MAX_ANALYSES} analyses at the same time. Nothing is kept
  * after the response.
  *
  * <p>Times are written in the time zone of the server, the one in which log files are usually
@@ -72,8 +73,8 @@ import org.jspecify.annotations.Nullable;
  * </ul>
  *
  * <pre>{@code
- * <request-log id="..." name="2026_12_09.request.log" size="73400320" read="73400320" lines="268114"
- *              recognized="268110" unrecognized="4" matched="1250" first="..." last="...">
+ * <request-log id="..." name="2026_12_09.request.log" size="73400320" read="73400320" limit="134217728"
+ *              limit-max="1073741824" lines="268114" recognized="268110" unrecognized="4" matched="1250" first="..." last="...">
  *   <filter status="4xx"/>
  *   <formats><format name="extended-ncsa" count="268107"/><format name="ncsa" count="3"/></formats>
  *   <unrecognized-line n="1">...</unrecognized-line>
@@ -120,9 +121,6 @@ public final class GetRequestLog implements Generator {
 
   /** The most characters of the rows together. */
   static final long MAX_ROW_CHARS = 4L * 1024 * 1024;
-
-  /** The most bytes of a text file read: the last ones. */
-  static final long MAX_TEXT_BYTES = 128L * 1024 * 1024;
 
   /*
    * The most values written of each grouping, by count: the page shows the first 10 and the others
@@ -195,31 +193,32 @@ public final class GetRequestLog implements Generator {
     LogFiles logs = LogFiles.fromSettings();
     LogFile file = id != null ? logs.find(id) : logs.findByName(name);
     if (file == null) return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
-    if (!LogReads.acquire()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
+    long limit = AnalysisLimit.bytes();
+    if (!LogReads.acquireAnalysis()) return noLog(id, name, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
     RequestStats stats = new RequestStats(filter, rows, MAX_ROW_CHARS, zone, dateInName(file.name()));
     RequestScan scan;
     try (SeekableByteChannel channel = file.open()) {
       scan = file.compressed()
-          ? RequestScan.compressed(channel, stats, GetLogEntries.MAX_LINE_LENGTH, GetLogEntries.MAX_UNCOMPRESSED, GetLogEntries.MAX_COMPRESSED)
-          : RequestScan.text(channel, stats, MAX_TEXT_BYTES, GetLogEntries.MAX_LINE_LENGTH);
+          ? RequestScan.compressed(channel, stats, GetLogEntries.MAX_LINE_LENGTH, limit, limit)
+          : RequestScan.text(channel, stats, limit, GetLogEntries.MAX_LINE_LENGTH);
     } catch (NoSuchFileException ex) {
       // Deleted or replaced by a link since it was listed
       return noLog(id, name, null, ContentStatus.NOT_FOUND, out);
     } catch (IOException ex) {
       throw new UncheckedIOException(ex);
     } finally {
-      LogReads.release();
+      LogReads.releaseAnalysis();
     }
     ClientForwarding forwarding = AdminGuard.forwarding(req);
     IpAddress self = forwarding != null ? self(forwarding.address(), forwarding.applied(), stats) : null;
-    write(file, scan, filter, stats, self, out);
+    write(file, scan, limit, filter, stats, self, out);
     return Response.ok();
   }
 
-  private static void write(LogFile file, RequestScan scan, RequestFilter filter, RequestStats stats,
+  private static void write(LogFile file, RequestScan scan, long limit, RequestFilter filter, RequestStats stats,
       @Nullable IpAddress self, OutputWriter out) {
     out.startObject("request-log");
-    scanFields(file, scan, out);
+    scanFields(file, scan, limit, out);
     out.field("lines", stats.lines());
     out.field("recognized", stats.recognized());
     out.field("unrecognized", stats.lines() - stats.recognized());
@@ -293,8 +292,8 @@ public final class GetRequestLog implements Generator {
     out.endObject();
   }
 
-  /** The size of the file and how much of it was read. */
-  private static void scanFields(LogFile file, RequestScan scan, OutputWriter out) {
+  /** The size of the file, how much of it was read and how much could be. */
+  private static void scanFields(LogFile file, RequestScan scan, long limit, OutputWriter out) {
     out.field("id", file.id());
     out.field("name", file.name());
     out.field("size", scan.size);
@@ -307,6 +306,8 @@ public final class GetRequestLog implements Generator {
     out.field("read", scan.read);
     out.field("partial", scan.partial());
     if (scan.partial()) out.field("from", scan.from);
+    out.field("limit", limit);
+    out.field("limit-max", AnalysisLimit.MAX_BYTES);
   }
 
   private static void formats(RequestStats stats, OutputWriter out) {

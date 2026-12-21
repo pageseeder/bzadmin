@@ -1319,11 +1319,19 @@
   </dl>
 </xsl:template>
 
+<!-- Whether the host can raise the limit that an analysis reached -->
+<xsl:template match="request-log" mode="bzadmin-request-limit">
+  <xsl:choose>
+    <xsl:when test="number(@limit) lt number(@limit-max)"> To read more, raise the global property <code>berlioz.admin.logs.analysis-limit</code>.</xsl:when>
+    <xsl:when test="@limit"> This is the most that an analysis can read.</xsl:when>
+  </xsl:choose>
+</xsl:template>
+
 <!-- What the counts cover, when not the whole file, and the lines not recognized -->
 <xsl:template match="request-log" mode="bzadmin-request-coverage">
   <xsl:if test="@partial = 'true'">
     <div class="warning callout">
-      <p><svg-icon name="warning"/> The file is larger than a read allows: the counts cover its last <xsl:value-of select="f:size(@read)"/> of <xsl:value-of select="f:size(@size)"/><xsl:if test="@first">, from <xsl:value-of select="f:request-time(@first)"/></xsl:if>, not the whole file.</p>
+      <p><svg-icon name="warning"/> The file is larger than a read allows: the counts cover its last <xsl:value-of select="f:size(@read)"/> of <xsl:value-of select="f:size(@size)"/><xsl:if test="@first">, from <xsl:value-of select="f:request-time(@first)"/></xsl:if>, not the whole file.<xsl:apply-templates select="." mode="bzadmin-request-limit"/></p>
     </div>
   </xsl:if>
   <xsl:if test="@stopped">
@@ -1336,7 +1344,8 @@
         <xsl:when test="@stopped = 'output-limit'">Reading stopped after <xsl:value-of select="f:size(@read)"/> of uncompressed text, the limit of a read: the counts cover the first part of the archive<xsl:if test="@last">, up to <xsl:value-of select="f:request-time(@last)"/></xsl:if>.</xsl:when>
         <xsl:otherwise>Reading stopped at the limit of compressed data read, after <xsl:value-of select="f:size(@read)"/> of uncompressed text: the counts cover the first part of the archive.</xsl:otherwise>
       </xsl:choose>
-      <xsl:if test="@reported-size"> The archive reports <xsl:value-of select="f:size(@reported-size)"/> uncompressed.</xsl:if></p>
+      <xsl:if test="@reported-size"> The archive reports <xsl:value-of select="f:size(@reported-size)"/> uncompressed.</xsl:if>
+      <xsl:if test="@stopped = ('output-limit', 'input-limit')"><xsl:apply-templates select="." mode="bzadmin-request-limit"/></xsl:if></p>
     </div>
   </xsl:if>
   <xsl:if test="@recognized = '0'">

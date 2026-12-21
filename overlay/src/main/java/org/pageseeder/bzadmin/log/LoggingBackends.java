@@ -1,13 +1,10 @@
 package org.pageseeder.bzadmin.log;
 
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
 import org.pageseeder.berlioz.GlobalSettings;
 import org.slf4j.ILoggerFactory;
-import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -40,15 +37,13 @@ public final class LoggingBackends {
    */
   public static final String CAPACITY = "berlioz.admin.logs.recent-capacity";
 
-  private static final Logger LOGGER = LoggerFactory.getLogger(LoggingBackends.class);
-
   private static final String LOGBACK_CONTEXT = "ch.qos.logback.classic.LoggerContext";
 
   /** Whether the settings listener is registered (once: Berlioz cannot remove one listener). */
   private static final AtomicBoolean LISTENING = new AtomicBoolean();
 
-  /** The invalid values of the capacity already reported. */
-  private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
+  private static final NumberSetting CAPACITY_SETTING =
+      new NumberSetting(CAPACITY, "The number of recent log events held", RecentEvents.MAX_CAPACITY, RecentEvents.DEFAULT_CAPACITY);
 
   // Volatile only publishes the reference: the backends are thread-safe
   @SuppressWarnings("java:S3077")
@@ -148,32 +143,7 @@ public final class LoggingBackends {
    *   the limits otherwise.
    */
   static int capacity(@Nullable String value) {
-    if (value == null || value.isBlank()) return RecentEvents.DEFAULT_CAPACITY;
-    String number = value.strip();
-    if (!number.matches("[+-]?\\d+")) {
-      report(value, "is not a number, using " + RecentEvents.DEFAULT_CAPACITY);
-      return RecentEvents.DEFAULT_CAPACITY;
-    }
-    long capacity;
-    try {
-      capacity = Long.parseLong(number);
-    } catch (NumberFormatException ex) {
-      // Too many digits: still out of range
-      capacity = number.startsWith("-") ? Long.MIN_VALUE : Long.MAX_VALUE;
-    }
-    if (capacity < 1) {
-      report(value, "is less than 1, using 1");
-      return 1;
-    }
-    if (capacity > RecentEvents.MAX_CAPACITY) {
-      report(value, "is more than " + RecentEvents.MAX_CAPACITY + ", using " + RecentEvents.MAX_CAPACITY);
-      return RecentEvents.MAX_CAPACITY;
-    }
-    return (int) capacity;
-  }
-
-  private static void report(String value, String problem) {
-    if (REPORTED.add(value)) LOGGER.warn("The number of recent log events held ({}={}) {}", CAPACITY, value, problem);
+    return CAPACITY_SETTING.parse(value);
   }
 
   /**

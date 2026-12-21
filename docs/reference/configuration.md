@@ -12,6 +12,7 @@ These are Berlioz global properties, usually set in `config-<mode>.xml`. The hos
 | `berlioz.admin.username` | Fallback BASIC login user | No default account |
 | `berlioz.admin.password` | Fallback password; use a generated PBKDF2 hash for deployed hosts | No default password |
 | `berlioz.admin.logs` | Comma-separated log files/directories relative to the data folder; replaces discovery, so list the application's log directories with others, such as Jetty's request logs: `logs,jetty-logs` | Discover logback file appenders when available |
+| `berlioz.admin.logs.analysis-limit` | The most that the analysis of a request log reads, in MiB, from 1 to 1024: the end of a text file, or the start of an archive; see [request logs](../guides/configuration.md#request-logs) | 128 |
 | `berlioz.admin.logs.recent-capacity` | Number of recent log events held (logback), from 1 to 4096; applied when the configuration is loaded or reloaded, keeping the events captured | 256 |
 | `bastille.psml.root` | PSML repository root configuration; legacy name retained | See [repository contract](../design/psml.md) for fallback resolution |
 
