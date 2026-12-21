@@ -330,6 +330,22 @@ final class OperationDispatchTest {
     }
 
     /**
+     * An error page that is an admin operation does not run it for an administrator either, even
+     * when the request that failed was a POST that the filter accepts: Berlioz looks up the service
+     * of an error page as GET, and the services of operations are POST only.
+     */
+    @Test
+    void neverRunsOperationsAsErrorPages() throws Exception {
+      // Tomcat does not authenticate the user of a URL outside the security constraints: the filter refuses
+      // the error page
+      int expected = Container.tomcat() && this.example == HostExample.CONTAINER ? 403 : 451;
+      for (String operator : this.example.operators()) {
+        assertEquals(expected, host.as(operator).post("/fixture-error/451", "").statusCode(), operator);
+        assertEquals(state(), initial, operator);
+      }
+    }
+
+    /**
      * The generators of bzadmin in services outside the admin URLs, where the filter does not run:
      * denied to administrators, from the admin pages, with no output and no side effect.
      */

@@ -44,7 +44,8 @@ This mapping is for Berlioz mapped by extension, the recommended setup; see also
 placed before the authentication, the admin pages are denied, not opened. So are includes of admin pages (the
 filter does not process includes), and services of the host that use bzadmin's generators outside the admin
 URLs. With the `ERROR` mapping, an error page that is an admin URL goes through the filter: avoid such error
-pages, since an error page that is an operation runs it for an administrator.
+pages, which show the refusal of the filter to users without access. An error page that is an operation does not
+run it, even for an administrator: Berlioz only looks for a GET service when it renders an error.
 
 At startup, Berlioz Admin warns on the console, with the prefix `[BERLIOZ_INIT] WARNING`, when the filter is not
 declared or does not cover the admin services, or when Berlioz is mapped without the XML mapping that goes with

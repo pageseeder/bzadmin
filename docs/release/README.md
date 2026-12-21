@@ -64,6 +64,11 @@ longer sent back in the XML header of the container's 401 error page (the [known
 container or a servlet gets the status of the error, instead of 500 with a stack trace in the log. See [fixed in
 Berlioz 0.14.9](../design/berlioz-proposals.md#fixed-in-berlioz-0149).
 
+An admin operation declared as a container error page does not run, even for an administrator. The [known
+limitations of 0.14.1](0.14.1.md#known-limitations), which 0.14.2 refers to, still said that it could: with the
+Berlioz version the overlay requires, the service of an error page is looked up as GET, and operations are POST only.
+Tests now check it. Using admin URLs as error pages is still not recommended.
+
 ## 0.14.2
 
 See the [release notes](0.14.2.md). Released 12 December 2026, requiring Berlioz 0.14.7: an access ceiling by
