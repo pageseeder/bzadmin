@@ -30,6 +30,12 @@ in MiB, up to 1024 (128 by default). Archives now have this limit for their comp
 and JSON have the limit as `limit`, and the largest one as `limit-max`. At most two analyses run at the same time, so
 that they never block the Files view. See [request logs](../guides/configuration.md#request-logs).
 
+Beta: `/bzadmin/logs/trends/file?id=…` (XML or JSON, no page yet) summarizes a request log for trends: its requests
+in 5-minute buckets, by class of status, with bytes and robots, and an estimate of the active clients of each hour (distinct
+address and User Agent, robots excluded), as sketches that can be combined across hours and files. It reads up to 1 GiB
+of a file, and keeps summaries in memory (8 MiB at most) so that a file is read again only when it changes. Its output
+may change when the Trends view uses it, planned for 0.14.4. See [request trends](../design/log-trends.md#file-summary).
+
 In Addresses and Ranges of the Requests view, loopback, private, link-local and shared (carrier-grade NAT, Tailscale)
 addresses are muted and tagged with their scope. Your own address is tagged "you" when the log is of today and the
 address can be relied on behind a proxy. Each address has a button to copy it, for example to look it up elsewhere.

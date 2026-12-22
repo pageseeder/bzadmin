@@ -11,7 +11,7 @@ These documents explain current behavior, integration contracts and design ratio
 | PSML files | [Repository and browsing](psml.md) | PsmlFilesTest and repository unit tests |
 | Redirects and forwards | [Redirects contract](redirects.md) | RedirectsTest, SnapshotFieldsTest and TargetsTest |
 | Logs | [Files, request logs and recent events](logs.md) | AdminOperationsTest, LogTailTest, CompressedLogTailTest, LogFilesTest, RequestLineTest, RequestFilterTest, RequestScanTest, NoLogbackHostTest and isolated logback tests |
-| Request trends (draft for 0.14.4, not implemented) | [Request trends](log-trends.md) | None yet |
+| Request trends (file summary in beta since 0.14.3; page drafted for 0.14.4) | [Request trends](log-trends.md) | ClientSketchTest, RequestTrendTest, AdminOperationsTest and DirectInvocationTest |
 | Logging configuration | [Logging configuration](logging-configuration.md) | LogbackInspectionTest, LoggingConfigurationOutputTest, LogsXsltTest, LoggingConfigurationTest and NoLogbackHostTest |
 | XSLT | [Resources and documentation](xslt.md), [resolver decision](xslt-resolution-decision.md) | XsltDocumentationTest and resolver/documenter tests |
 | Application and system | [Diagnostics](diagnostics.md), [output schemas](metadata-contract.md) | DiagnosticsTest and frontend sampling tests |

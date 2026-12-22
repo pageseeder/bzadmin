@@ -309,6 +309,48 @@ final class AdminOperationsTest {
     assertJson(host.get("/bzadmin/logs/requests.json?id=" + LogIds.fixture(archive.getFileName().toString())).body(), "\"limitMax\":1073741824");
   }
 
+  /**
+   * The summary of a request log for trends (beta): buckets and active clients in XML and JSON, the
+   * same summary again from memory, and the expected failures.
+   */
+  @Test
+  void summarizesARequestLogForTrends() throws Exception {
+    String lines = "2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started\n"
+        + request("203.0.113.7", "00:10:00", "GET /a HTTP/1.1", 200, "Mozilla/5.0") + "\n"
+        + request("203.0.113.7", "00:12:00", "GET /b HTTP/1.1", 404, "Mozilla/5.0") + "\n"
+        + request("203.0.113.8", "00:20:00", "GET /b HTTP/1.1", 404, "Googlebot/2.1") + "\n"
+        + request("2001:db8::1", "01:05:00", "GET /a HTTP/1.1", 503, "Mozilla/5.0") + "\n";
+    Files.writeString(logs.resolve("2026_12_10.request.log"), lines);
+    String id = LogIds.fixture("2026_12_10.request.log");
+    HttpResponse<String> response = host.get("/bzadmin/logs/trends/file.src?id=" + id);
+    assertEquals(200, response.statusCode(), response.body());
+    Document xml = parse(response.body());
+    assertEquals("5", xpath(xml, "//request-trend/@lines"));
+    assertEquals("4", xpath(xml, "//request-trend/@recognized"));
+    assertEquals("true", xpath(xml, "//request-trend/@complete"));
+    assertEquals("300", xpath(xml, "//request-trend/@step"));
+    assertEquals(java.time.ZoneId.systemDefault().getId(), xpath(xml, "//request-trend/@zone"));
+    assertEquals("3", xpath(xml, "count(//buckets/bucket)"), "00:10, 00:20 and 01:05");
+    assertEquals("2", xpath(xml, "//buckets/bucket[1]/@count"));
+    assertEquals("1", xpath(xml, "//buckets/bucket[2]/@robots"));
+    assertEquals("1", xpath(xml, "//buckets/bucket[3]/@count-5xx"));
+    assertEquals(OffsetDateTime.parse("2026-12-09T00:10:00Z").toInstant(), OffsetDateTime.parse(xpath(xml, "//buckets/bucket[1]/@start")).toInstant());
+    assertEquals("10", xpath(xml, "//clients/@precision"));
+    assertEquals("2", xpath(xml, "sum(//clients/hour/@estimate)"), "Not the robot");
+    assertFalse(response.body().contains("203.0.113.7"), "No client data");
+    // From memory: the same summary
+    Document again = parse(host.get("/bzadmin/logs/trends/file.src?id=" + id).body());
+    assertEquals(xpath(xml, "string(//clients/hour[1])"), xpath(again, "string(//clients/hour[1])"));
+    assertEquals(xpath(xml, "//request-trend/@read"), xpath(again, "//request-trend/@read"));
+    String json = host.get("/bzadmin/logs/trends/file.json?id=" + id).body();
+    assertJson(json, "\"noTime\":0");
+    assertJson(json, "\"count4xx\":1");
+
+    assertEquals(404, host.get("/bzadmin/logs/trends/file.src?id=0000000000000000").statusCode());
+    assertEquals("no-file", xpath(parse(host.get("/bzadmin/logs/trends/file.src").body()), "//no-log/@reason"));
+    assertEquals(200, host.get("/bzadmin/logs/trends/file.json").statusCode());
+  }
+
   /** The Files view stops after 16 MiB of compressed data, an analysis does not. */
   @Test
   void analysesALargeArchiveToItsEnd() throws Exception {

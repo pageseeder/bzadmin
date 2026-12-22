@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * with bounded memory: each grouping tracks at most {@link #MAX_VALUES} values, and the rows kept
  * have at most a number of characters together. Nothing else of the lines is kept.
  */
-final class RequestStats {
+final class RequestStats implements RequestSink {
 
   /** The most distinct values tracked by each grouping. */
   static final int MAX_VALUES = 10_000;
@@ -162,14 +162,8 @@ final class RequestStats {
     this.day = day;
   }
 
-  /**
-   * Counts a line of the file.
-   *
-   * @param line The line, without its line feed.
-   * @param cut  Whether the line was cut at its maximum length: it is not recognized.
-   * @param n    The number of the line in the file (from 1), or 0 when unknown.
-   */
-  void add(String line, boolean cut, long n) {
+  @Override
+  public void add(String line, boolean cut, long n) {
     this.lines++;
     RequestLine request = cut ? null : RequestLine.parse(line);
     if (request == null) {

@@ -10,10 +10,10 @@ import org.pageseeder.bzadmin.log.GzipReader.Stop;
 import org.pageseeder.bzadmin.log.GzipReader.Stopped;
 
 /**
- * Reads the lines of a request log into {@link RequestStats}, with bounded work: the last bytes of a
+ * Reads the lines of a request log into a {@link RequestSink}, with bounded work: the last bytes of a
  * text file, or an archive from its start up to its limits. Lines are split at line feeds, without
  * a carriage return before it, decoded as UTF-8 (malformed input is replaced) and cut at a number of
- * characters; nothing is kept but what the stats keep.
+ * characters; nothing is kept but what the sink keeps.
  */
 final class RequestScan {
 
@@ -61,12 +61,12 @@ final class RequestScan {
    * @param maxBytes      The most bytes to read, the last ones; the first line is dropped when it starts before them.
    * @param maxLineLength The most characters of a line; a longer line is cut.
    */
-  static RequestScan text(SeekableByteChannel channel, RequestStats stats, long maxBytes, int maxLineLength) throws IOException {
+  static RequestScan text(SeekableByteChannel channel, RequestSink sink, long maxBytes, int maxLineLength) throws IOException {
     long size = channel.size();
     long start = Math.max(0, size - maxBytes);
     // Starts in the middle of a line, unless the byte before is a line feed
     boolean partial = start > 0 && !endsLine(channel, start);
-    Splitter splitter = new Splitter(stats, maxLineLength, start == 0, partial, start);
+    Splitter splitter = new Splitter(sink, maxLineLength, start == 0, partial, start);
     ByteBuffer buffer = ByteBuffer.allocate(BUFFER_SIZE);
     long position = start;
     channel.position(start);
@@ -89,10 +89,10 @@ final class RequestScan {
    * @param maxOutput The most uncompressed bytes to read.
    * @param maxInput  The most compressed bytes to read.
    */
-  static RequestScan compressed(SeekableByteChannel channel, RequestStats stats, int maxLineLength, long maxOutput, long maxInput)
+  static RequestScan compressed(SeekableByteChannel channel, RequestSink sink, int maxLineLength, long maxOutput, long maxInput)
       throws IOException {
     long size = channel.size();
-    Splitter splitter = new Splitter(stats, maxLineLength, true, false, 0);
+    Splitter splitter = new Splitter(sink, maxLineLength, true, false, 0);
     byte[] bytes = new byte[BUFFER_SIZE];
     long position = 0;
     boolean end = false;
@@ -126,11 +126,11 @@ final class RequestScan {
   }
 
   /**
-   * Splits bytes at line feeds into the stats.
+   * Splits bytes at line feeds into the sink.
    */
   private static final class Splitter {
 
-    private final RequestStats stats;
+    private final RequestSink sink;
 
     private final int maxLineLength;
 
@@ -156,8 +156,8 @@ final class RequestScan {
     /** The start of the first line read, or -1. */
     private long firstLine = -1;
 
-    Splitter(RequestStats stats, int maxLineLength, boolean numbered, boolean partial, long start) {
-      this.stats = stats;
+    Splitter(RequestSink sink, int maxLineLength, boolean numbered, boolean partial, long start) {
+      this.sink = sink;
       this.maxLineLength = maxLineLength;
       this.line = new byte[maxLineLength * 4];
       this.numbered = numbered;
@@ -209,7 +209,7 @@ final class RequestScan {
       String text = new String(this.line, 0, end, StandardCharsets.UTF_8);
       boolean cut = this.overflow || text.length() > this.maxLineLength;
       if (this.numbered) this.n++;
-      this.stats.add(cut ? RequestStats.cut(text, this.maxLineLength) : text, cut, this.numbered ? this.n : 0);
+      this.sink.add(cut ? RequestStats.cut(text, this.maxLineLength) : text, cut, this.numbered ? this.n : 0);
     }
   }
 

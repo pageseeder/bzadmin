@@ -1,6 +1,8 @@
 # Request trends
 
-**Draft contract, proposed for 0.14.4. Not implemented.** The [roadmap](../../ROADMAP.md#bounded-log-analysis) tracks it. Current behavior is in [request logs](logs.md#request-logs).
+**Draft contract.** The [file summary](#file-summary) is implemented in 0.14.3 as a beta; the series and the page are proposed for 0.14.4 and not implemented. The [roadmap](../../ROADMAP.md#bounded-log-analysis) tracks them. The Requests view is described in [request logs](logs.md#request-logs).
+
+**Beta.** The output of the file summary may change, without notice, until the Trends view uses it. `GetRequestTrend` and its classes have Berlioz's `@Beta` annotation. Like the other generators of the admin pages, it is designed for those pages: a host may call it, at its own risk.
 
 A Trends view on the Logs page shows the requests of one day, one week or two weeks from daily request logs, to see patterns (quiet periods, weekends) and compare days or weeks. It requires `VIEW` and is read-only. It complements the Requests view, which explains one file in detail with filters.
 
@@ -26,7 +28,7 @@ Files are selected by the date in their name, with one more day on each side of 
 
 ## File summary
 
-`GetRequestTrend`, in the service `bzadmin-logs-trends-file` (`GET /bzadmin/logs/trends/file?id=…`), summarizes one listed file. Lines are read and recognized as for [request logs](logs.md#formats).
+`GetRequestTrend`, in the service `bzadmin-logs-trends-file` (`GET /bzadmin/logs/trends/file?id=…`), summarizes one listed file. Lines are read and recognized as for [request logs](logs.md#formats). Without `id`, it writes `<no-log reason="no-file"/>` with a 200 and reads nothing, as the Requests view does.
 
 ### Reads
 
@@ -43,8 +45,9 @@ Files are selected by the date in their name, with one more day on each side of 
 | Requests of robots and tools (`AgentGroup` kinds `bot` and `tool`) | 5 minutes | The same |
 | Active clients | Hour, in the server's zone | A sketch of 1024 bytes |
 
-- Buckets are identified by the instant they start, so days when clocks change and offsets of 30 or 45 minutes are handled by the browser when it groups them in the server's zone.
-- At most 4320 buckets (15 days) are kept for a file. Requests of other buckets are counted in `outside`, and the file is marked incomplete.
+- Buckets are identified by the instant they start, so days when clocks change and offsets of 30 or 45 minutes are handled by the browser when it groups them in the server's zone. Only buckets with requests are written, in order.
+- Hours start at the hour in the server's zone: in a zone at +05:45, at a quarter past the hour in UTC. When clocks go back, the repeated hour is a second hour with its own offset.
+- At most 4320 buckets (15 days), and 360 hours, are kept for a file. Requests of other buckets or hours are counted in `outside` only, and the file is marked incomplete. `first` and `last` are those of the requests counted in buckets.
 - Requests whose time does not parse are counted in `no-time`.
 
 ### Active clients
@@ -52,9 +55,10 @@ Files are selected by the date in their name, with one more day on each side of 
 An active client is a distinct pair of address and User Agent that made a request in the hour, robots and tools excluded. Addresses are compared whole, IPv4 and IPv6, as log analysers usually do and as the Addresses table of the Requests view does. Without a User Agent field (NCSA), the address counts alone.
 
 - **Estimate.** Clients are counted with HyperLogLog, 1024 registers of one byte, with linear counting for small numbers. The standard error is about 3%, whatever the number of clients, and the memory is fixed. The page always writes "about".
+- **Sketch.** The client is hashed with 64-bit FNV-1a over the UTF-16 code units of the address, a line feed and the User Agent, then MurmurHash3's `fmix64`. The first 10 bits choose the register, which keeps the largest position of the first 1 bit of the other 54, from 1. The estimate is `0.7213 / (1 + 1.079 / 1024) × 1024² / Σ 2^-register`, or `1024 × ln(1024 / empty registers)` when that is at most 2560 and a register is empty, rounded. Only the server hashes; a reader merges and estimates. An hour without clients, such as one of robots only, has no `hour`.
 - **Union.** The sketch of a longer period is the largest value of each register, so a client active in several hours or files counts once. Hourly numbers must not be added.
 - **Not people.** Those who share an address and a browser version count once; one person with two devices, or whose address changes, counts more than once. Many devices change their IPv6 address, typically each day, so this affects the number for several days more than an hourly one. A robot that claims to be a browser is counted. The page calls them clients, not users, and explains this.
-- **Behind a proxy.** When most requests come from one internal address, as `GetRequestLog` detects it, the number means nothing: the file has `proxy`, and the page shows the note of the Requests view instead of the clients.
+- **Behind a proxy.** When most requests come from one internal address, as `GetRequestLog` detects it, the number means nothing: the file has `proxy`, and the page shows the note of the Requests view instead of the clients. Only internal addresses are counted for this, at most 256 of them; the clients are still written.
 
 A sketch holds no address or User Agent, and none can be read from it.
 
@@ -84,7 +88,8 @@ Summaries are kept in memory so that opening the view again reads only what chan
 </request-trend>
 ```
 
-- The text of `hour` is the sketch, its registers in Base64. `estimate` is for readers of the XML or JSON that do not combine hours.
+- The text of `hour` is the sketch, its registers in Base64; in JSON, `sketch`. `estimate` is for readers of the XML or JSON that do not combine hours.
+- In JSON, buckets and hours are in `values`: `{"buckets":{"values":[…]},"clients":{"precision":10,"values":[…]}}`.
 - `complete` is `false` when the file was not read whole or has requests outside the buckets. Archives add `compressed` and `stopped`, and a partial read adds `from`, as in `request-log`.
 - JSON has the same fields, in camel case where hyphenated.
 - Errors, as `no-log`: not found (404) and `busy` (503).
