@@ -1978,11 +1978,11 @@
 <!--
   The average of the days at each time: the values of the days that cover it, divided by their
   number, to one decimal (bytes to the byte); `uncovered` when none does. An hour is `whole` when every day that covers
-  it covers all of it.
+  it covers all of it. The times are those of the first day with slots: a day without requests has none.
 -->
 <xsl:function name="f:trend-average" as="element(slot)*">
   <xsl:param name="days" as="document-node()"/>
-  <xsl:for-each select="$days/day[1]/slot">
+  <xsl:for-each select="($days/day[slot])[1]/slot">
     <xsl:variable name="covered" select="key('trend-slot', @key, $days)[not(@uncovered)]"/>
     <slot key="{@key}" label="{@time}" time="{@time}" hour="{@hour}" days="{count($covered)}">
       <xsl:choose>
@@ -2141,9 +2141,9 @@
   <xsl:param name="days" as="document-node()"/>
   <xsl:param name="average" as="element(slot)*"/>
   <xsl:param name="step" as="xs:integer"/>
-  <xsl:variable name="slots" select="$days/day[1]/slot"/>
+  <xsl:variable name="slots" select="($days/day[slot])[1]/slot"/>
   <xsl:choose>
-    <xsl:when test="exists($average)">
+    <xsl:when test="count($days/day) gt 1">
       <xsl:variable name="names" select="($days/day/@name, 'Average')"/>
       <bar-chart class="{$class}" type="line" role="img" aria-label="{$label}, {count($days/day)} days and their average" aria-details="trend-hours-table" unit="{$unit}"
                  labels="{string-join($slots/@time, ',')}" series="{string-join($names, ',')}" emphasis="Average"
@@ -2167,7 +2167,7 @@
   <xsl:param name="days" as="document-node()"/>
   <xsl:param name="average" as="element(slot)*"/>
   <xsl:param name="trends" as="element(request-trend)+"/>
-  <xsl:variable name="several" select="exists($average)"/>
+  <xsl:variable name="several" select="count($trends) gt 1"/>
   <xsl:variable name="hours" select="$days/day/slot"/>
   <xsl:variable name="total" select="sum($hours/@count/xs:integer(.))"/>
   <xsl:variable name="errors" select="sum($hours/@count-5xx/xs:integer(.))"/>

@@ -1232,6 +1232,18 @@ final class LogsXsltTest {
   }
 
   @Test
+  void comparesDaysWhenTheFirstHasNoRequests() throws Exception {
+    // The day before, an empty file: no slots of its own
+    String empty = "<request-trend id='0123456789abcde8' name='2026_12_08.request.log' size='0' read='0' complete='true' lines='0' recognized='0' no-time='0' outside='0'"
+        + " zone='Australia/Sydney' step='300'><buckets/><clients/></request-trend>";
+    String html = days(empty + TREND, "2026-12-08", "2026-12-09");
+    assertTrue(html.contains("<h2>Trends: 2 days <span class=\"tag\">Beta</span></h2>"), html);
+    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">3</dd><dd class=\"key-metric-detail\">On average, 5 in 2 days</dd>"), html);
+    assertTrue(html.contains(" labels=\"00:00,00:05,"), "The times of the day with requests: " + html);
+    assertTrue(html.contains("<td data-sort=\"11:00\">11:00</td>"), "The average of the days that cover the hour: " + html);
+  }
+
+  @Test
   void explainsWhyThereAreNoTrends() throws Exception {
     String none = trends("", content("logs-trends", "ok", "<request-trends/>"));
     assertTrue(none.contains("No daily request log: the Trends view shows request logs with a date in their name"), none);
