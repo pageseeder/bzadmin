@@ -670,21 +670,34 @@
   .panel + #request-trend > h2:first-child {
     margin-top: var(--space-8);
   }
+  /*
+    The days spread evenly over the width: the two weeks on one row when they fit, otherwise a week a
+    row, so that the same weekdays line up, and on a narrow screen as many as fit
+  */
+  .trend-form {
+    container-type: inline-size;
+  }
   .trend-days {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
     gap: var(--space-2);
     margin: var(--space-4) 0 0;
     padding: 0;
     border: 0;
+    @container (min-width: 36rem) {
+      grid-template-columns: repeat(7, 1fr);
+    }
+    @container (min-width: 64rem) {
+      grid-template-columns: repeat(14, 1fr);
+    }
   }
   .trend-day {
     position: relative;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    min-width: 4.5rem;
-    padding: var(--space-1) var(--space-3);
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
     font-size: 0.875rem;
