@@ -1244,6 +1244,17 @@ final class LogsXsltTest {
   }
 
   @Test
+  void keepsTheLineOfEachDayWhenOneHasNoRequests() throws Exception {
+    String before = TREND.replace("2026-12-09", "2026-12-08").replace("2026_12_09", "2026_12_08").replace("id='0123456789abcdef'", "id='0123456789abcde8'");
+    String empty = "<request-trend id='0123456789abcde9' name='2026_12_09.request.log' size='0' read='0' complete='true' lines='0' recognized='0' no-time='0' outside='0'"
+        + " zone='Australia/Sydney' step='300'><buckets/><clients/></request-trend>";
+    String html = days(before + empty, "2026-12-08", "2026-12-09");
+    assertTrue(html.contains(" series=\"Tue 8 Dec,Wed 9 Dec,Average\" emphasis=\"Average\""), "The empty day is named from its file: " + html);
+    // 11:00: 2 requests on the day before, none known on the empty day, and their average
+    assertTrue(html.contains(" stacks=\"" + ",,;".repeat(132) + "2,,2;1,,1;"), "Each day keeps its place: " + html);
+  }
+
+  @Test
   void explainsWhyThereAreNoTrends() throws Exception {
     String none = trends("", content("logs-trends", "ok", "<request-trends/>"));
     assertTrue(none.contains("No daily request log: the Trends view shows request logs with a date in their name"), none);

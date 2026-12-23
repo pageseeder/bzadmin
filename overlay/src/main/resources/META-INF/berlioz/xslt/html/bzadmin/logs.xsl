@@ -1886,7 +1886,7 @@
 <!--
   The day that a summary shows, in the time zone of the server, as the chart by hour of the Requests
   view: the date in the name of the file (such as 2026_12_09.request.log) when the file has requests
-  on that day, otherwise the day of the last request
+  on that day or none at all, otherwise the day of the last request
 -->
 <xsl:function name="f:trend-date" as="xs:string?">
   <xsl:param name="trend" as="element(request-trend)"/>
@@ -1894,7 +1894,7 @@
   <xsl:variable name="pattern" select="'^.*?\D((19|20)\d{2})[-_](0[1-9]|1[0-2])[-_](0[1-9]|[12]\d|3[01])\D.*$'"/>
   <xsl:variable name="name" select="concat(' ', $trend/@name, ' ')"/>
   <xsl:variable name="named" select="if (matches($name, $pattern)) then replace($name, $pattern, '$1-$3-$4') else ''"/>
-  <xsl:sequence select="if ($named = $days) then $named else $days[last()]"/>
+  <xsl:sequence select="if ($named != '' and ($named = $days or empty($days))) then $named else $days[last()]"/>
 </xsl:function>
 
 <!-- The minute of the day of a bucket or an hour, from its local time -->
@@ -2132,6 +2132,7 @@
 <!--
   A line chart of the day, a value of the slots of a step: for one day, its line; for several, the
   line of each day and, emphasized, their average. Labels are the times, with the date for one day.
+  Each day has a value in every slot, empty where it has none, so that the lines keep their names.
 -->
 <xsl:template name="bzadmin-trend-chart">
   <xsl:param name="class" as="xs:string"/>
@@ -2147,7 +2148,7 @@
       <xsl:variable name="names" select="($days/day/@name, 'Average')"/>
       <bar-chart class="{$class}" type="line" role="img" aria-label="{$label}, {count($days/day)} days and their average" aria-details="trend-hours-table" unit="{$unit}"
                  labels="{string-join($slots/@time, ',')}" series="{string-join($names, ',')}" emphasis="Average"
-                 stacks="{string-join(for $a in $average return string-join((for $s in key('trend-slot', $a/@key, $days) return f:trend-value($s, $field), f:trend-value($a, $field)), ','), ';')}"
+                 stacks="{string-join(for $a in $average return string-join((for $d in $days/day return f:trend-value(key('trend-slot', $a/@key, $d), $field), f:trend-value($a, $field)), ','), ';')}"
                  ticks="{f:trend-ticks($slots, $step)}"/>
     </xsl:when>
     <xsl:otherwise>
