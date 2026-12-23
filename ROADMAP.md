@@ -28,7 +28,7 @@ Specify new services and changes to published behavior or artifacts in the [feat
 
 The Requests view of 0.14.2 analyses one request log at a time, in Jetty's default extended NCSA format or NCSA; see [request logs](docs/design/logs.md#request-logs). Next:
 
-- **0.14.3:** the summary of one request log for trends, in beta: requests in 5-minute buckets and an estimate of active clients by hour, in XML and JSON; see the [file summary](docs/design/log-trends.md#file-summary).
+- **0.14.3:** the summary of one request log for trends, in beta: requests in 5-minute buckets and an estimate of active clients by hour, in XML and JSON, and a Trends view of the last 14 days of a daily request log, each day selected as a line with their average; see the [file summary](docs/design/log-trends.md#file-summary).
 - **0.14.4:** a Trends view of up to two weeks of daily request logs, to see patterns and compare days or weeks, with an estimate of active clients, from those summaries; see the [draft contract](docs/design/log-trends.md).
 - **Later:** declared custom request-log patterns.
 

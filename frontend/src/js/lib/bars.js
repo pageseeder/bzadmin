@@ -52,27 +52,39 @@ export function withWeekday(label) {
 
 /**
  * @param {string} slot its label
- * @param {number|null} value the size in bytes, or the number of requests with `unit` 'requests';
- *   `null` without data
+ * @param {number|null} value the size in bytes, the number of requests with `unit` 'requests', or the
+ *   estimated number of clients with `unit` 'clients'; `null` without data
  * @param {number} count the number of files
- * @param {string} [unit] 'size' (default) or 'requests'
+ * @param {string} [unit] 'size' (default), 'requests' or 'clients'
  * @returns {string} the tooltip of a slot, with the day of the week: `Tue 2026-12-01: 2 KB, 2 files`,
- *   `Wed 2026-12-02: No file`, or `Wed 2026-12-09 14:00: 1,203 requests`
+ *   `Wed 2026-12-02: No file`, `Wed 2026-12-09 14:00: 1,203 requests` or
+ *   `Wed 2026-12-09 14:00: about 312 clients`
  */
 export function describeSlot(slot, value, count, unit = 'size') {
   const label = withWeekday(slot);
+  if (unit !== 'size' && value === null) return `${label}: Not in the file`;
   if (unit === 'requests') return `${label}: ${formatCount(value ?? 0)} ${value === 1 ? 'request' : 'requests'}`;
+  if (unit === 'clients') return `${label}: ${describeClients(value ?? 0)}`;
   if (value === null) return `${label}: No file`;
   return `${label}: ${formatSize(value)}, ${formatCount(count)} ${count === 1 ? 'file' : 'files'}`;
 }
 
 /**
  * @param {number} max the largest value
- * @param {string} [unit] 'size' (default) or 'requests'
+ * @param {string} [unit] 'size' (default), 'requests' or 'clients'
  * @returns {string} the label of the largest value, above the bars
  */
 export function describeMax(max, unit = 'size') {
+  if (unit === 'clients') return describeClients(max);
   return unit === 'requests' ? `${formatCount(max)} ${max === 1 ? 'request' : 'requests'}` : formatSize(max);
+}
+
+/**
+ * @param {number} n an estimated number of clients
+ * @returns {string} `about 312 clients`, `no clients`: an estimate is never exact, except none
+ */
+function describeClients(n) {
+  return n === 0 ? 'no clients' : `about ${formatCount(n)} ${n === 1 ? 'client' : 'clients'}`;
 }
 
 /**
@@ -124,4 +136,48 @@ export function describeStack(label, values, series) {
   // A single series is named without its count, the total of the slot
   if (parts.length === 1) return `${text} (${parts[0][0]})`;
   return `${text} (${parts.map(([name, v]) => `${name} ${formatCount(v)}`).join(', ')})`;
+}
+
+/**
+ * @param {string|null} value the values of the slots, separated by `;`, each the comma-separated
+ *   values of the series, such as `12,9.5;,3`
+ * @param {number} slots the number of slots
+ * @param {number} series the number of series
+ * @returns {(number|null)[][]} the values of each series, one per slot: `null` when empty, missing
+ *   or invalid, a slot without data for that series
+ */
+export function lineValues(value, slots, series) {
+  const stacks = value ? value.split(';') : [];
+  const parsed = Array.from({ length: slots }, (_, i) => {
+    const parts = toList(stacks[i] ?? null);
+    return Array.from({ length: series }, (_, j) => {
+      const n = parts[j] === undefined || parts[j] === '' ? NaN : Number(parts[j]);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    });
+  });
+  return Array.from({ length: series }, (_, j) => parsed.map((stack) => stack[j]));
+}
+
+/**
+ * @param {string} label
+ * @param {(number|null)[]} values the value of each series in the slot, `null` without data
+ * @param {string[]} series the names of the series
+ * @param {string} [unit] 'requests' (default) or 'clients'
+ * @returns {string} the tooltip of a slot of several lines, one line of text per series with data:
+ *   `14:00\nWed 23 Dec: 1,203 requests\nAverage: 1,104.5 requests`
+ */
+export function describeLines(label, values, series, unit = 'requests') {
+  const parts = series
+    .map((name, i) => [name, values[i] ?? null])
+    .filter(([, v]) => v !== null)
+    .map(([name, v]) => `${name}: ${describeValue(v, unit)}`);
+  if (parts.length === 0) return `${withWeekday(label)}: Not in the file`;
+  return [withWeekday(label), ...parts].join('\n');
+}
+
+/** @returns {string} `1,203 requests`, `2.5 requests`, `about 312 clients` */
+function describeValue(v, unit) {
+  const decimals = Number.isInteger(v) ? 0 : 1;
+  if (unit === 'clients') return v === 0 ? 'no clients' : `about ${formatCount(v, decimals)} clients`;
+  return `${formatCount(v, decimals)} ${v === 1 ? 'request' : 'requests'}`;
 }

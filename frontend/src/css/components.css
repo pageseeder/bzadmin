@@ -703,7 +703,10 @@ bar-chart {
     a {
       flex: 1 1 0;
       min-width: 0;
-      text-align: center;
+      /* Centred on the slot, even when wider than it */
+      display: flex;
+      justify-content: center;
+      white-space: nowrap;
     }
     a {
       color: inherit;
@@ -777,6 +780,39 @@ bar-chart {
   .bar-chart-empty {
     fill: var(--border-strong);
   }
+  /* A line chart: the line emphasized over a gradient, the others lighter; a page sets --chart-line */
+  .bar-chart-line {
+    fill: none;
+    stroke: var(--chart-line-other, color-mix(in srgb, var(--chart-line, var(--chart-bar)) 40%, transparent));
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+    &.is-emphasis {
+      stroke: var(--chart-line-emphasis, var(--chart-line, var(--chart-bar)));
+      stroke-width: 2;
+    }
+  }
+  .bar-chart-area {
+    pointer-events: none;
+  }
+  .bar-chart-fill-top {
+    stop-color: var(--chart-line, var(--chart-bar));
+    stop-opacity: 0.38;
+  }
+  .bar-chart-fill-bottom {
+    stop-color: var(--chart-line, var(--chart-bar));
+    stop-opacity: 0.03;
+  }
+  .bar-chart-guide {
+    stroke: transparent;
+    vector-effect: non-scaling-stroke;
+  }
+  .bar-chart-slot:hover .bar-chart-guide,
+  .bar-chart-slot.is-active .bar-chart-guide {
+    stroke: var(--text-muted);
+  }
   .bar-chart-slot:hover .bar-chart-hit,
   .bar-chart-slot.is-active .bar-chart-hit {
     fill: color-mix(in srgb, var(--text) 6%, transparent);
@@ -794,7 +830,8 @@ bar-chart {
     color: var(--text);
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    /* A line of text per series of a line chart */
+    white-space: pre;
     pointer-events: none;
     .bar-chart-tip-action {
       display: block;
@@ -837,6 +874,9 @@ bar-chart {
     .bar-chart-marked {
       fill: Highlight;
       background: Highlight;
+    }
+    .bar-chart-line {
+      stroke: CanvasText;
     }
   }
 }

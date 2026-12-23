@@ -75,6 +75,7 @@ final class AccessPolicyTest {
         Arguments.of("GET", "/bzadmin/files/document", "path=/content/home.psml"),
         Arguments.of("GET", "/bzadmin/logs/raw", "id=" + LogIds.fixture("fixture.log")),
         Arguments.of("GET", "/bzadmin/logs/requests", "id=" + LogIds.fixture("fixture.log")),
+        Arguments.of("GET", "/bzadmin/logs/trends", "id=" + LogIds.fixture("fixture.log")),
         Arguments.of("GET", "/bzadmin/logs/trends/file", "id=" + LogIds.fixture("fixture.log")),
         Arguments.of("GET", "/bzadmin/services/lookup", "url=/bzadmin/config"),
         Arguments.of("POST", "/bzadmin/api/reload", ""),

@@ -478,7 +478,7 @@ public final class GetRequestLog implements Generator {
   }
 
   /** The date (year, month and day) in the name of a file, such as {@code 2026_12_09.request.log}. */
-  private static final Pattern DATE_IN_NAME = Pattern.compile("(?<!\\d)((?:19|20)\\d{2})[-_](0[1-9]|1[0-2])[-_](0[1-9]|[12]\\d|3[01])(?!\\d)");
+  static final Pattern DATE_IN_NAME = Pattern.compile("(?<!\\d)((?:19|20)\\d{2})[-_](0[1-9]|1[0-2])[-_](0[1-9]|[12]\\d|3[01])(?!\\d)");
 
   /** @return the first valid date in the name of the file, if any. */
   static @Nullable LocalDate dateInName(String name) {

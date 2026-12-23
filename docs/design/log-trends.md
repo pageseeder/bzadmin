@@ -1,8 +1,8 @@
 # Request trends
 
-**Draft contract.** The [file summary](#file-summary) is implemented in 0.14.3 as a beta; the series and the page are proposed for 0.14.4 and not implemented. The [roadmap](../../ROADMAP.md#bounded-log-analysis) tracks them. The Requests view is described in [request logs](logs.md#request-logs).
+**Draft contract.** The [file summary](#file-summary) is implemented in 0.14.3 as a beta, with a first [Trends view of days](#beta-view-of-days), rendered on the server; the page of several days below, its comparisons and its measures are proposed for 0.14.4 and not implemented. The [roadmap](../../ROADMAP.md#bounded-log-analysis) tracks them. The Requests view is described in [request logs](logs.md#request-logs).
 
-**Beta.** The output of the file summary may change, without notice, until the Trends view uses it. `GetRequestTrend` and its classes have Berlioz's `@Beta` annotation. Like the other generators of the admin pages, it is designed for those pages: a host may call it, at its own risk.
+**Beta.** The output of the file summary may change, without notice, until the Trends view of several days uses it. `GetRequestTrend` and its classes have Berlioz's `@Beta` annotation. Like the other generators of the admin pages, it is designed for those pages: a host may call it, at its own risk.
 
 A Trends view on the Logs page shows the requests of one day, one week or two weeks from daily request logs, to see patterns (quiet periods, weekends) and compare days or weeks. It requires `VIEW` and is read-only. It complements the Requests view, which explains one file in detail with filters.
 
@@ -96,6 +96,25 @@ Summaries are kept in memory so that opening the view again reads only what chan
 
 ## Page
 
+### Beta: view of days
+
+In 0.14.3, the Trends view (`/bzadmin/logs/trends`, service `bzadmin-logs-trends`) shows days of a daily request log, from `GetRequestTrends`, rendered on the server; the page of `bzadmin-logs-trends-file` shows the view of one file, without the form.
+
+- **Daily request logs:** `RequestSeries` groups the request logs (named with "request" or "access") of a source by their name without its date: `logs/2026_12_09.request.log` and `logs/2026_12_10.request.log.gz` are `logs/*.request.log`. A day has one file, a text file rather than an archive, then the first by name; files split by size on the same day are series of their own. Files without a date in their name are not in the view: the Requests view analyses them.
+- **Form:** the request log, when there are several (`log`, by default the one with the most recent file), and a button for each of the last 14 days to the most recent file, a checkbox (`day`, repeated), those without a file disabled. By default the most recent day is selected. The script shows the days as soon as one is checked; without it, a button does.
+- **Reads:** each day selected is the summary of its file, from the cache while the file is unchanged, so that selecting one more day reads only its file; at most 14. When the permits are taken, the page says so and shows no summary.
+- **One day:** from midnight to midnight in the server's zone, always, as the chart by hour of the Requests view: the date in the name of the file when the file has requests that day, otherwise the day of the last request. For one day, the requests of other days are not shown, and the page says how many. A file named by GMT day on a server in another zone shows part of the day of its name, consistently for every file: a file covers the time from its first to its last request, extended to midnight when it has requests the day before or after; the rest of the day is a gap, never zero.
+- **Key metrics:** four, as on the other pages: requests, share of `5xx`, the most active clients in an hour, and the quietest hour that the file covers whole. For several days: the requests of a day on average, the share of `5xx` of all, the most active hour of any day, and the quietest hour of the average day.
+- **Requests:** every 5 minutes, 288 points, as a smooth line over a gradient: the total, or the requests of one class of status, each on its own scale (a switch, without script). There is no choice of step: the Requests view already has the requests by hour. A slot without requests is zero where the file covers it.
+- **Several days:** a thin line for each day, in a lighter colour of the measure, and their average, emphasized in the colour of text over the gradient, with a legend. The average of a slot is that of the days that cover it.
+- **Active clients:** by hour, on the same axis, in the same way, or the proxy note.
+- **Missing lines:** one callout gives the number of lines left out of the days shown, those that are not requests and those whose time cannot be read, without a note for each file.
+- **By hour:** a table of the same values for the hours covered, each hour with requests linking to the Requests view of the file with that hour; for several days, the average day, without links.
+
+Slots are by local time of the server's zone: when clocks go back, the repeated hour adds up into one, its clients the larger estimate; when they go forward, the hour skipped is zero. The page never includes the sketches. The page of several days below may replace this view.
+
+### Several days (0.14.4)
+
 The Trends view is a tab after Requests, at `/bzadmin/logs/trends` (service `bzadmin-logs-trends`). `ListRequestSeries` writes the series, their files with ID, date and size, and today's date in the server's zone. Without a series, the page shows the selector and reads no file.
 
 | Parameter | Values | Default |
@@ -117,7 +136,7 @@ A value that is not allowed is replaced by the default. Two weeks cannot be comp
 
 ### Charts
 
-- **Key metrics:** requests, share of `5xx`, bytes, active clients over the period and the busiest and quietest hours, over the part covered.
+- **Key metrics:** at most four: requests, share of `5xx`, active clients over the period and the quietest hour, over the part covered.
 - **Over time:** the measure chosen (requests, errors, bytes, robots or active clients) at the step chosen, with the compared period as a second line aligned by local time of day. Active clients are always by hour.
 - **Hour by day:** for a week or two, a grid of the 24 hours of each day, coloured by the measure, whose values are also text for assistive technology.
 - **By day:** a table of the days with their totals, active clients and coverage. A day links to the Requests view of its file.

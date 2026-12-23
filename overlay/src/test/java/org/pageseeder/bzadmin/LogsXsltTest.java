@@ -1084,6 +1084,211 @@ final class LogsXsltTest {
     assertTrue(missing.contains("No such log file"), missing);
   }
 
+  /**
+   * A summary over three hours in Sydney: 11:00 and 11:05 with requests, nothing from 11:10 to
+   * 12:55, then 13:00 with a server error and a robot; clients in two hours.
+   */
+  private static final String TREND = "<request-trend id='0123456789abcdef' name='2026_12_09.request.log' size='4096' read='4096' complete='true'"
+      + " lines='6' recognized='5' no-time='0' outside='0' first='2026-12-09T11:00:01+11:00' last='2026-12-09T13:04:59+11:00' zone='Australia/Sydney' step='300'>"
+      + "<buckets>"
+      + "<bucket start='2026-12-09T11:00:00+11:00' count='2' count-2xx='2' count-3xx='0' count-4xx='0' count-5xx='0' bytes='1500000' robots='0'/>"
+      + "<bucket start='2026-12-09T11:05:00+11:00' count='1' count-2xx='0' count-3xx='0' count-4xx='1' count-5xx='0' bytes='300' robots='0'/>"
+      + "<bucket start='2026-12-09T13:00:00+11:00' count='2' count-2xx='1' count-3xx='0' count-4xx='0' count-5xx='1' bytes='200' robots='1'/>"
+      + "</buckets>"
+      + "<clients precision='10'><hour start='2026-12-09T11:00:00+11:00' estimate='2'>AAAA</hour><hour start='2026-12-09T13:00:00+11:00' estimate='1'>AAAA</hour></clients>"
+      + "</request-trend>";
+
+  @Test
+  void showsTheTrendsOfARequestLog() throws Exception {
+    String html = trend(TREND);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/trends.html\" class=\"choice active\" aria-current=\"page\">Trends</a>"), html);
+    assertTrue(html.contains("<form id=\"trend-form\" class=\"trend-form\" action=\"/ctx/bzadmin/logs/trends.html\">"), html);
+    assertTrue(html.contains("<span class=\"trend-log\">Request log <code>logs/*.request.log</code></span><input type=\"hidden\" name=\"log\" value=\"logs/*.request.log\">"), html);
+    assertFalse(html.contains("name=\"period\""), "No choice of period: " + html);
+    assertTrue(html.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-09\" checked><span class=\"trend-day-week\">Wed</span> <span class=\"trend-day-date\">9 Dec</span></label>"), "The day shown is checked: " + html);
+    assertTrue(html.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-08\"><span class=\"trend-day-week\">Tue</span>"), html);
+    assertTrue(html.contains("<input type=\"checkbox\" name=\"day\" value=\"2026-12-07\" disabled><span class=\"trend-day-week\">Mon</span> <span class=\"trend-day-date\">7 Dec</span><span class=\"visually-hidden\"> (no file)</span>"), "A day without a file: " + html);
+    assertTrue(html.contains("<span class=\"tag\">Beta</span></h2>"), html);
+    assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">5</dd><dd class=\"key-metric-detail\">Of 6 lines read</dd>"), html);
+    assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Server errors</dt><dd class=\"key-metric-value\">20.0%</dd>"), html);
+    assertTrue(html.contains("<dt>Active clients</dt><dd class=\"key-metric-value\">About 2</dd><dd class=\"key-metric-detail\">In the hour from 11:00</dd>"), html);
+    String metrics = html.substring(html.indexOf("id=\"trend-metrics\""), html.indexOf("</dl>", html.indexOf("id=\"trend-metrics\"")));
+    assertEquals(4, metrics.split("<dt>", -1).length - 1, "Four key metrics: " + metrics);
+    assertTrue(html.contains("<dt>Quietest hour</dt><dd class=\"key-metric-value\">12:00</dd><dd class=\"key-metric-detail\">0 requests in the hour</dd>"), "An hour without requests is shown: " + html);
+    assertTrue(html.contains("<p class=\"info callout\">1 line is missing from the trends: not a request, or a time that cannot be read.</p>"), html);
+    assertFalse(html.contains("is not a request"), "One callout, not a note per file: " + html);
+    assertTrue(html.contains("<p class=\"muted\">2026-12-09 · Australia/Sydney (UTC+11:00)</p>"), html);
+    assertFalse(html.contains("AAAA"), "No sketch in the page: " + html);
+  }
+
+  @Test
+  void chartsTheRequestsOfTheDayEveryFiveMinutesFromMidnight() throws Exception {
+    String html = trend(TREND);
+    assertTrue(html.contains("<h3 id=\"trend-requests-title\">Requests every 5 minutes</h3>"), html);
+    assertTrue(html.contains("<input type=\"radio\" name=\"trend-requests-measure\" id=\"show-trend-total\" value=\"total\" checked> Total"), html);
+    assertTrue(html.contains("<input type=\"radio\" name=\"trend-requests-measure\" id=\"show-trend-4xx\" value=\"4xx\"> 4xx"), html);
+    assertTrue(html.contains("<bar-chart class=\"trend-chart trend-requests-total\" type=\"line\" role=\"img\" aria-label=\"Requests every 5 minutes\" aria-details=\"trend-hours-table\" unit=\"requests\""
+        + " labels=\"2026-12-09 00:00,2026-12-09 00:05,"), html);
+    assertEquals(288, count(html, "class=\"trend-chart trend-requests-total\"", "labels=\"", "2026-12-09"), "The whole day: " + html);
+    // Before 11:00 and after 13:00, the file says nothing: gaps, not zeros
+    assertTrue(html.contains(" values=\"" + ",".repeat(132) + "2,1,0,0,"), html);
+    assertTrue(html.contains(",0,0,2" + ",".repeat(131) + "\" ticks=\"00,"), html);
+    // A chart for each status class, on its own scale
+    assertTrue(html.contains("aria-label=\"Requests with status 4xx every 5 minutes\" aria-details=\"trend-hours-table\" unit=\"requests\""), html);
+    String errors = html.substring(html.indexOf("class=\"trend-chart trend-requests-4xx\""));
+    assertTrue(errors.contains(" values=\"" + ",".repeat(132) + "0,1,0,"), errors);
+    assertFalse(html.contains("emphasis="), "One day, no average: " + html);
+    assertFalse(html.contains("trend-legend"), html);
+    assertTrue(html.contains(" ticks=\"00" + ",".repeat(36) + "03" + ",".repeat(36) + "06" + ",".repeat(36) + "09"), "Every 3 hours: " + html);
+    assertTrue(html.contains("<bar-chart class=\"trend-chart trend-clients-chart\" type=\"line\" role=\"img\" aria-label=\"Active clients by hour, estimated\" aria-details=\"trend-hours-table\" unit=\"clients\" labels=\"2026-12-09 00:00,2026-12-09 01:00,"), html);
+    assertTrue(html.contains(" values=\"" + ",".repeat(11) + "2,0,1" + ",".repeat(10) + "\" ticks=\"00,01,02,"), html);
+    assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;hour=13\" title=\"Analyse the requests in this hour, on any day\">2026-12-09 13:00</a>"), html);
+    assertTrue(html.contains("<td data-sort=\"2026-12-09 12:00\">2026-12-09 12:00</td>"), "No link without requests: " + html);
+    assertFalse(html.contains("2026-12-09 10:00</td>"), "No row for an hour the file does not cover: " + html);
+    assertTrue(html.contains("<td class=\"number\" data-sort=\"2\">About 2</td>"), html);
+    assertFalse(html.contains("on other days"), html);
+  }
+
+  @Test
+  void showsTheDayInTheNameOfTheFile() throws Exception {
+    // A file named by the GMT day, in Sydney: from 11:00 on the day of its name to 11:00 the next day
+    String html = trend(TREND.replace("</buckets>", "<bucket start='2026-12-10T10:55:00+11:00' count='4' count-2xx='4' count-3xx='0' count-4xx='0' count-5xx='0' bytes='10' robots='0'/></buckets>"));
+    assertTrue(html.contains("<p class=\"muted\">2026-12-09 · Australia/Sydney (UTC+11:00)</p>"), html);
+    assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">5</dd>"), "The requests of the day: " + html);
+    assertTrue(html.contains("4 requests of this file are on other days: the trends show one day, from midnight in the time zone of the server"), html);
+    // The file goes on the next day: covered up to midnight
+    assertTrue(html.contains(",0,0,2" + ",0".repeat(131) + "\" ticks=\"00,"), html);
+  }
+
+  @Test
+  void showsTheDayOfTheLastRequestWithoutADateInTheName() throws Exception {
+    String html = trend("<request-trend id='0123456789abcdef' name='access.log' size='10' read='10' complete='true' lines='2' recognized='2' no-time='0' outside='0'"
+        + " first='2026-12-09T00:00:00Z' last='2026-12-12T00:00:00Z' zone='UTC' step='300'><buckets>"
+        + bucket("2026-12-09T00:00:00Z", 1) + bucket("2026-12-12T00:00:00Z", 1) + "</buckets><clients precision='10'/></request-trend>");
+    assertTrue(html.contains("<p class=\"muted\">2026-12-12 · UTC</p>"), html);
+    assertEquals(288, count(html, "class=\"trend-chart trend-requests-total\"", "labels=\"", "2026-12-12"), html);
+    // Covered from midnight, the file having started before, to the last request
+    assertTrue(html.contains(" values=\"1" + ",".repeat(287) + "\""), html);
+    assertTrue(html.contains("1 request of this file is on other days"), html);
+  }
+
+  @Test
+  void addsUpTheRepeatedHourWhenClocksGoBack() throws Exception {
+    // 2026-04-05 in Sydney: 02:00 twice, at +11:00 then +10:00
+    String html = trend("<request-trend id='0123456789abcdef' name='2026_04_05.request.log' size='10' read='10' complete='true' lines='2' recognized='2' no-time='0' outside='0'"
+        + " first='2026-04-05T02:10:00+11:00' last='2026-04-05T02:10:00+10:00' zone='Australia/Sydney' step='300'><buckets>"
+        + bucket("2026-04-05T02:10:00+11:00", 1) + bucket("2026-04-05T02:10:00+10:00", 1) + "</buckets>"
+        + "<clients precision='10'><hour start='2026-04-05T02:00:00+11:00' estimate='1'>AAAA</hour><hour start='2026-04-05T02:00:00+10:00' estimate='1'>AAAA</hour></clients></request-trend>");
+    assertTrue(html.contains(" values=\"" + ",".repeat(26) + "2" + ",".repeat(261) + "\""), html);
+    assertTrue(html.contains(" values=\",,1" + ",".repeat(21) + "\""), html);
+    assertTrue(html.contains("<p class=\"muted\">2026-04-05 · Australia/Sydney (UTC+11:00)</p>"), html);
+  }
+
+  @Test
+  void showsAProxyInPlaceOfTheClients() throws Exception {
+    String html = trend(TREND.replace("step='300'>", "step='300' proxy='10.0.0.2'>"));
+    assertTrue(html.contains("Most requests come from <code>10.0.0.2</code>, an internal address: the clients cannot be told apart."), html);
+    assertFalse(html.contains("unit=\"clients\""), html);
+    assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Active clients</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), html);
+  }
+
+  @Test
+  void saysWhatTheTrendsCover() throws Exception {
+    String partial = trend(TREND.replace("read='4096'", "read='2048' from='2048'"));
+    assertTrue(partial.contains("the trends cover its last 2 KB of 4.1 KB, from 2026-12-09 11:00:01, not the whole file."), partial);
+    String outside = trend(TREND.replace("outside='0'", "outside='3'"));
+    assertTrue(outside.contains("3 requests are not shown: a summary covers at most 15 days from the first request."), outside);
+    String cut = trend(TREND.replace("read='4096'", "read='4096' compressed='true' stopped='ends-early'"));
+    assertTrue(cut.contains("The archive ends early"), cut);
+    String none = trend("<request-trend id='0123456789abcdef' name='app.log' size='10' read='10' complete='true' lines='2' recognized='0' no-time='0' outside='0' zone='UTC' step='300'>"
+        + "<buckets/><clients precision='10'/></request-trend>");
+    assertTrue(none.contains("No line of this file is a request"), none);
+    assertFalse(none.contains("<bar-chart"), none);
+  }
+
+  @Test
+  void comparesSeveralDaysWithTheirAverage() throws Exception {
+    // The day before, with requests at 11:00 only: 6 of them, and 4 clients
+    String before = TREND.replace("2026-12-09", "2026-12-08").replace("2026_12_09", "2026_12_08").replace("id='0123456789abcdef'", "id='fedcba9876543210'")
+        .replace("<bucket start='2026-12-08T11:05:00+11:00' count='1' count-2xx='0' count-3xx='0' count-4xx='1' count-5xx='0' bytes='300' robots='0'/>", "")
+        .replace("<bucket start='2026-12-08T13:00:00+11:00' count='2' count-2xx='1' count-3xx='0' count-4xx='0' count-5xx='1' bytes='200' robots='1'/>", "")
+        .replace("count='2' count-2xx='2'", "count='6' count-2xx='6'").replace("last='2026-12-08T13:04:59+11:00'", "last='2026-12-08T11:04:59+11:00'")
+        .replace("estimate='2'", "estimate='4'").replace("<hour start='2026-12-08T13:00:00+11:00' estimate='1'>AAAA</hour>", "");
+    String html = days(before + TREND, "2026-12-08", "2026-12-09");
+    assertTrue(html.contains("<h2>Trends: 2 days <span class=\"tag\">Beta</span></h2>"), html);
+    assertTrue(html.contains("<p class=\"muted\">2 days, from Tue 8 Dec to Wed 9 Dec · Australia/Sydney (UTC+11:00)</p>"), html);
+    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">6</dd><dd class=\"key-metric-detail\">On average, 11 in 2 days</dd>"), html);
+    assertTrue(html.contains("<dd class=\"key-metric-detail\">In the hour from 11:00 on Tue 8 Dec</dd>"), html);
+    assertTrue(html.contains("<bar-chart class=\"trend-chart trend-requests-total\" type=\"line\" role=\"img\" aria-label=\"Requests every 5 minutes, 2 days and their average\" aria-details=\"trend-hours-table\" unit=\"requests\""
+        + " labels=\"00:00,00:05,"), html);
+    assertTrue(html.contains(" series=\"Tue 8 Dec,Wed 9 Dec,Average\" emphasis=\"Average\""), html);
+    // 11:00: 6 and 2, an average of 4; 11:05: the day before ends, so the average is that of the day after
+    assertTrue(html.contains(" stacks=\"" + ",,;".repeat(132) + "6,2,4;,1,1;,0,0;"), html);
+    assertTrue(html.contains("<span class=\"trend-legend-item\"><span class=\"trend-swatch trend-swatch-average\"></span>Average of 2 days</span>"), html);
+    assertTrue(html.contains("<summary>By hour, as a table: the average of 2 days</summary>"), html);
+    assertTrue(html.contains("<td data-sort=\"11:00\">11:00</td><td class=\"number\" data-sort=\"4.5\">4.5</td>"), "11:00: 6 requests, then 3: " + html);
+    assertFalse(html.contains("hour=11"), "No link to the requests of one file: " + html);
+    assertFalse(html.contains("on other days"), html);
+  }
+
+  @Test
+  void explainsWhyThereAreNoTrends() throws Exception {
+    String none = trends("", content("logs-trends", "ok", "<request-trends/>"));
+    assertTrue(none.contains("No daily request log: the Trends view shows request logs with a date in their name"), none);
+    assertTrue(none.contains("<section id=\"request-trend\"></section>"), none);
+    String busy = trends("", content("logs-trends", "service-unavailable", "<request-trends log='logs/*.request.log' start='2026-12-03' end='2026-12-09'>"
+        + "<series key='logs/*.request.log' selected='true'/><day date='2026-12-09' id='0123456789abcdef' name='2026_12_09.request.log' selected='true'/><no-log reason='busy'/></request-trends>"));
+    assertTrue(busy.contains("Too many log files are being read"), busy);
+    assertTrue(busy.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-09\" checked>"), busy);
+    // The page of the summary itself lists no files: the view without the form
+    String file = OverlayXslt.transform(new StreamSource(new StringReader("<root service='bzadmin-logs-trends-file' group='bzadmin'>"
+        + "<header><location path='/ctx/bzadmin/logs/trends/file.html'/><path context='/ctx' info='/bzadmin/logs/trends/file' extension='.html'/>"
+        + "<http-parameters/><berlioz version='0.14.4' mode='test'/></header>" + content("logs-trend", "ok", TREND) + "</root>")));
+    assertFalse(file.contains("trend-form"), file);
+    assertTrue(file.contains("class=\"trend-chart trend-requests-total\""), file);
+    assertFalse(file.contains("AAAA"), file);
+  }
+
+  /** The number of times a text occurs after a start and a field in it, up to the end of the attribute. */
+  private static int count(String html, String start, String field, String text) {
+    int from = html.indexOf(field, html.indexOf(start)) + field.length();
+    String value = html.substring(from, html.indexOf('"', from));
+    return value.split(text, -1).length - 1;
+  }
+
+  private static String bucket(String start, int count) {
+    return "<bucket start='" + start + "' count='" + count + "' count-2xx='" + count + "' count-3xx='0' count-4xx='0' count-5xx='0' bytes='10' robots='0'/>";
+  }
+
+  /** The Trends view of a summary of 2026-12-09, selected. */
+  private static String trend(String summary) throws Exception {
+    return days(summary, "2026-12-09");
+  }
+
+  /** The Trends view of summaries, the days from 2026-12-03 to 2026-12-09 with a file on the 8th and 9th, those given selected. */
+  private static String days(String summaries, String... selected) throws Exception {
+    StringBuilder xml = new StringBuilder("<request-trends log='logs/*.request.log' start='2026-12-03' end='2026-12-09'>"
+        + "<series key='logs/*.request.log' selected='true'/>");
+    for (int d = 3; d <= 9; d++) {
+      String date = "2026-12-0" + d;
+      xml.append("<day date='").append(date).append('\'');
+      if (d >= 8) xml.append(" id='0123456789abcde").append(d).append("' name='2026_12_0").append(d).append(".request.log'");
+      if (java.util.Arrays.asList(selected).contains(date)) xml.append(" selected='true'");
+      xml.append("/>");
+    }
+    return trends("", content("logs-trends", "ok", xml + summaries + "</request-trends>"));
+  }
+
+  /** The Trends view with the content given, and these HTTP parameters. */
+  private static String trends(String parameters, String summary) throws Exception {
+    String xml = "<root service='bzadmin-logs-trends' group='bzadmin'>"
+        + "<header><location path='/ctx/bzadmin/logs/trends.html'/><path context='/ctx' info='/bzadmin/logs/trends' extension='.html'/>"
+        + "<http-parameters>" + parameters + "</http-parameters>"
+        + "<berlioz version='0.14.4' mode='test'/></header>"
+        + summary + "</root>";
+    return OverlayXslt.transform(new StreamSource(new StringReader(xml)));
+  }
+
   /** The Requests view of the analysis of {@link #REQUESTS}, selected. */
   private static String requestLog() throws Exception {
     return requests("<parameter name='id'>0123456789abcdef</parameter>", content("logs-requests", "ok", REQUESTS));

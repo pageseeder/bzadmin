@@ -155,7 +155,14 @@
     <generator class="org.pageseeder.bzadmin.log.GetRequestLog" name="logs-requests" target="main"/>
   </service>
 
-  <!-- Beta: the summary of a listed request log for trends, in 5-minute buckets with hourly active clients (XML and JSON, no page) -->
+  <!-- Beta: the Trends view of a daily request log, the days of a week or two and the summaries of those selected (bzadmin/logs.xsl) -->
+  <service id="bzadmin-logs-trends" method="get">
+    <url pattern="/bzadmin/logs/trends" />
+    <!-- The summaries are kept in memory while their file is unchanged: one more day reads only its file -->
+    <generator class="org.pageseeder.bzadmin.log.GetRequestTrends" name="logs-trends" target="main"/>
+  </service>
+
+  <!-- Beta: the summary of a listed request log for trends, in 5-minute buckets with hourly active clients (for XML and JSON; the page shows the view without the selector) -->
   <service id="bzadmin-logs-trends-file" method="get">
     <url pattern="/bzadmin/logs/trends/file" />
     <generator class="org.pageseeder.bzadmin.log.GetRequestTrend" name="logs-trend" target="main"/>

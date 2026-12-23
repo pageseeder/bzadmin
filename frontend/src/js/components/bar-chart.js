@@ -13,7 +13,8 @@
  * the element's description gives the data to assistive technology.
  *
  * With `unit="requests"`, the values are numbers of requests: the tooltips and the largest value
- * are counts, and `counts` is not used.
+ * are counts, and `counts` is not used. With `unit="clients"`, the values are estimated numbers of
+ * clients: "about 312 clients".
  *
  * With `ticks`, one short label per slot (such as the hour, `00,01,…`), each is shown under its bar
  * in place of the first and last labels.
@@ -33,13 +34,24 @@
  * among many requests, stay visible. A stack is scaled by its running totals, so that the series at
  * the bottom get the most room.
  *
+ * With `type="line"`, the values are joined by a smooth line through the middle of their slots
+ * (`chartPath`, as `<line-chart>`), over the same axis, ticks and tooltips: `values` draws one line;
+ * `series` and `stacks` one line for each series, not stacked, the tooltip giving the value of each.
+ * The line emphasized, the only one or the series named by `emphasis`, is drawn last, in
+ * `--chart-line-emphasis` (by default `--chart-line`), with a gradient of `--chart-line` under it;
+ * the others in `--chart-line-other`. An empty value is a slot without data: a gap in its line.
+ * The slot pointed at has a guide from the axis. There is no legend: the page gives one.
+ *
  * Colours come from classes (`--chart-bar`, `--chart-bar-marked` in the CSS), not `style`, to fit
  * the CSP. The element itself carries `role="img"`, its label and a description of the same data
  * (`aria-describedby` or `aria-details`).
  */
 
+import { chartPath } from '../lib/chart-path.js';
 import {
+  describeLines,
   describeMax,
+  lineValues,
   describeSlot,
   describeStack,
   scaled,
@@ -64,6 +76,8 @@ function element(name, attributes = {}) {
   Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
   return node;
 }
+
+let nextChartId = 0;
 
 // The most series of a stacked chart that have their own fill
 const MAX_SERIES = 5;
@@ -127,7 +141,9 @@ class BarChart extends HTMLElement {
     'stacks',
     'scale',
     'links',
-    'link-action'
+    'link-action',
+    'type',
+    'emphasis'
   ];
 
   connectedCallback() {
@@ -201,9 +217,13 @@ class BarChart extends HTMLElement {
     if (this.isConnected) this.#render();
   }
 
+  #id = (nextChartId += 1);
+
   #render() {
     const labels = toList(this.getAttribute('labels'));
-    const series = toList(this.getAttribute('series')).slice(0, MAX_SERIES);
+    const line = this.getAttribute('type') === 'line';
+    // Lines are not filled: as many as given
+    const series = toList(this.getAttribute('series')).slice(0, line ? undefined : MAX_SERIES);
     const stacks = series.length > 0 ? stackValues(this.getAttribute('stacks'), labels.length, series.length) : null;
     const values = stacks
       ? stacks.map((stack) => stack.reduce((sum, v) => sum + v, 0))
@@ -214,7 +234,16 @@ class BarChart extends HTMLElement {
     const unit = this.getAttribute('unit') ?? 'size';
     const ticks = toList(this.getAttribute('ticks'));
     const links = slotLinks(this.getAttribute('links'), labels.length);
-    const max = Math.max(0, ...values.filter((v) => v !== null));
+    // A line for each series, null in a slot without data; or one line of the values
+    const lines = line
+      ? stacks
+        ? lineValues(this.getAttribute('stacks'), labels.length, series.length)
+        : [values]
+      : [];
+    const emphasis = stacks ? series.indexOf(this.getAttribute('emphasis')) : 0;
+    const max = line
+      ? Math.max(0, ...lines.flat().filter((v) => v !== null))
+      : Math.max(0, ...values.filter((v) => v !== null));
 
     // Stretched to the width of the element at a fixed height: the radius of the tops stays small
     const svg = element('svg', {
@@ -232,11 +261,29 @@ class BarChart extends HTMLElement {
       const value = values[i];
       const x = i * slot + (slot - width) / 2;
       const group = element('g', { class: links[i] ? 'bar-chart-slot is-linked' : 'bar-chart-slot' });
-      tips.push(stacks ? describeStack(label, stacks[i], series) : describeSlot(label, value, counts[i] ?? 0, unit));
+      if (line && stacks) {
+        tips.push(
+          describeLines(
+            label,
+            lines.map((l) => l[i]),
+            series,
+            unit
+          )
+        );
+      } else {
+        tips.push(stacks ? describeStack(label, stacks[i], series) : describeSlot(label, value, counts[i] ?? 0, unit));
+      }
       // The whole height of the slot shows the tooltip, however short the bar
       group.append(element('rect', { class: 'bar-chart-hit', x: i * slot, y: 0, width: slot, height: HEIGHT }));
-      // An hour without requests is a mark at the baseline too: a sliver would read as a few requests
-      if (value === null || (unit === 'requests' && value === 0)) {
+      if (line) {
+        // The guide of the slot pointed at; the lines are drawn over all the slots
+        const middle = (i + 0.5) * slot;
+        group.append(element('line', { class: 'bar-chart-guide', x1: middle, x2: middle, y1: 0, y2: HEIGHT }));
+        svg.append(group);
+        return;
+      }
+      // An hour without requests or clients is a mark at the baseline too: a sliver would read as a few
+      if (value === null || (unit !== 'size' && value === 0)) {
         group.append(element('rect', { class: 'bar-chart-empty', x, y: HEIGHT - 2, width, height: 2 }));
       } else if (stacks) {
         // Each series from the running total below it, the top one rounded, each at least a sliver
@@ -264,6 +311,41 @@ class BarChart extends HTMLElement {
       svg.append(group);
     });
     svg.append(element('line', { class: 'bar-chart-axis', x1: 0, x2: WIDTH, y1: HEIGHT - 0.5, y2: HEIGHT - 0.5 }));
+    if (line) {
+      // In units of slots across and of 0 (top) to 100 (axis) down, as chartPath draws them
+      const plot = element('svg', {
+        class: 'bar-chart-plot',
+        width: WIDTH,
+        height: HEIGHT - 1,
+        viewBox: `-0.5 0 ${Math.max(labels.length, 1)} 100`,
+        preserveAspectRatio: 'none',
+        overflow: 'visible'
+      });
+      // The line emphasized last, over the others
+      const order = lines.map((_, j) => j).filter((j) => j !== emphasis);
+      if (emphasis >= 0) order.push(emphasis);
+      order.forEach((j) => {
+        const { line: d, area } = chartPath(
+          lines[j].map((v) => (v === null ? null : scaled(v, max, scale))),
+          0,
+          1
+        );
+        if (j === emphasis && area) {
+          const id = `bar-chart-${this.#id}-fill`;
+          const fill = element('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 });
+          fill.append(
+            element('stop', { class: 'bar-chart-fill-top', offset: 0 }),
+            element('stop', { class: 'bar-chart-fill-bottom', offset: 1 })
+          );
+          const defs = element('defs');
+          defs.append(fill);
+          plot.append(defs, element('path', { class: 'bar-chart-area', d: area, fill: `url(#${id})` }));
+        }
+        if (d)
+          plot.append(element('path', { class: j === emphasis ? 'bar-chart-line is-emphasis' : 'bar-chart-line', d }));
+      });
+      svg.append(plot);
+    }
 
     const top = document.createElement('div');
     top.className = 'bar-chart-max';
@@ -296,7 +378,7 @@ class BarChart extends HTMLElement {
       parts.push(range);
     }
     const legendLabel = this.getAttribute('marked-label');
-    if (stacks) {
+    if (stacks && !line) {
       // The series from the top, as they are stacked
       const legend = document.createElement('div');
       legend.className = 'bar-chart-legend';

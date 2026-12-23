@@ -93,25 +93,41 @@ public final class GetRequestTrend implements Generator {
     if (id == null) return noLog(null, "no-file", ContentStatus.OK, out);
     LogFile file = LogFiles.fromSettings().find(id);
     if (file == null) return noLog(id, null, ContentStatus.NOT_FOUND, out);
-    ZoneId zone = ZoneId.systemDefault();
-    RequestTrends cache = RequestTrends.cache();
-    RequestTrend trend = cache.get(file, zone);
-    if (trend == null) {
-      if (!LogReads.acquireAnalysis()) return noLog(id, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
-      try {
-        trend = summarize(file, zone);
-      } catch (NoSuchFileException ex) {
-        // Deleted or replaced by a link since it was listed
-        return noLog(id, null, ContentStatus.NOT_FOUND, out);
-      } catch (IOException ex) {
-        throw new UncheckedIOException(ex);
-      } finally {
-        LogReads.releaseAnalysis();
-      }
-      cache.put(file, zone, trend);
+    RequestTrend trend;
+    try {
+      trend = load(file, ZoneId.systemDefault());
+    } catch (NoSuchFileException ex) {
+      // Deleted or replaced by a link since it was listed
+      return noLog(id, null, ContentStatus.NOT_FOUND, out);
+    } catch (IOException ex) {
+      throw new UncheckedIOException(ex);
     }
+    if (trend == null) return noLog(id, "busy", ContentStatus.SERVICE_UNAVAILABLE, out);
     write(trend, out);
     return Response.ok();
+  }
+
+  /**
+   * The summary of a file: from the cache while the file is unchanged, otherwise read under an
+   * analysis permit and kept in the cache.
+   *
+   * @param file The file.
+   * @param zone The time zone of the hours.
+   * @return its summary, or {@code null} when too many log files are being read.
+   * @throws NoSuchFileException when the file was deleted or replaced by a link since it was listed.
+   */
+  static @Nullable RequestTrend load(LogFile file, ZoneId zone) throws IOException {
+    RequestTrends cache = RequestTrends.cache();
+    RequestTrend trend = cache.get(file, zone);
+    if (trend != null) return trend;
+    if (!LogReads.acquireAnalysis()) return null;
+    try {
+      trend = summarize(file, zone);
+    } finally {
+      LogReads.releaseAnalysis();
+    }
+    cache.put(file, zone, trend);
+    return trend;
   }
 
   /**

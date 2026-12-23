@@ -423,3 +423,13 @@ if (page) {
     }
   });
 }
+
+// Trends view: the days are shown as soon as one is checked, or another log chosen
+const trendForm = document.querySelector('.page-bzadmin-logs-trends #trend-form');
+if (trendForm) {
+  trendForm.querySelector('.trend-form-actions').hidden = true;
+  trendForm.addEventListener('change', () => {
+    dim(document.querySelector('#request-trend'), true);
+    trendForm.requestSubmit();
+  });
+}

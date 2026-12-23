@@ -345,6 +345,21 @@ final class AdminOperationsTest {
     String json = host.get("/bzadmin/logs/trends/file.json?id=" + id).body();
     assertJson(json, "\"noTime\":0");
     assertJson(json, "\"count4xx\":1");
+    // The Trends view: the days of the daily request log, the summary of the day selected
+    String log = logs.getFileName() + "/*.request.log";
+    String query = "?log=" + java.net.URLEncoder.encode(log, java.nio.charset.StandardCharsets.UTF_8) + "&day=2026-12-10&day=2026-11-01";
+    Document trends = parse(host.get("/bzadmin/logs/trends.src" + query).body());
+    assertEquals(log, xpath(trends, "//request-trends/@log"));
+    assertEquals("14", xpath(trends, "count(//request-trends/day)"), "The last 14 days");
+    assertEquals(id, xpath(trends, "//request-trends/day[@date = '2026-12-10']/@id"));
+    assertEquals("true", xpath(trends, "//request-trends/day[@date = '2026-12-10']/@selected"));
+    assertEquals("1", xpath(trends, "count(//request-trends/request-trend)"), "Not a day outside the period");
+    assertEquals(id, xpath(trends, "//request-trends/request-trend/@id"));
+    HttpResponse<String> page = host.get("/bzadmin/logs/trends.html" + query);
+    assertEquals(200, page.statusCode(), page.body());
+    assertTrue(page.body().contains("class=\"trend-chart trend-requests-total\""), page.body());
+    assertTrue(page.body().contains("unit=\"clients\""), page.body());
+    assertFalse(page.body().contains(xpath(xml, "string(//clients/hour[1])")), "No sketch in the page");
 
     assertEquals(404, host.get("/bzadmin/logs/trends/file.src?id=0000000000000000").statusCode());
     assertEquals("no-file", xpath(parse(host.get("/bzadmin/logs/trends/file.src").body()), "//no-log/@reason"));

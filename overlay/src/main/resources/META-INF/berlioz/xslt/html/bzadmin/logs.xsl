@@ -3,8 +3,9 @@
   Display the logs of the application, in four views: the recent events captured by the logging
   adapter ('logs-recent', the default), the log files ('logs-files', view=files), one of which
   is shown in #log-content ('logs-raw', also a page of its own in the Files view), the requests of
-  a log file analysed as a request log ('logs-requests', a page of its own), and the logging
-  configuration ('logs-config', view=config).
+  a log file analysed as a request log ('logs-requests', a page of its own), the trends of a request
+  log ('logs-trends', and 'logs-trend' for the page of one file, beta), and the logging configuration ('logs-config',
+  view=config).
 -->
 <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                               xmlns:f="http://pageseeder.org/berlioz/xslt/function"
@@ -12,7 +13,7 @@
                               exclude-result-prefixes="#all">
 
 <!-- The views of the logs: the recent events, or the log files (also for a log file) -->
-<xsl:template match="content[@name='logs-recent']|content[@name='logs-raw']|content[@name='logs-requests']" mode="bzadmin-secondary-nav">
+<xsl:template match="content[@name='logs-recent']|content[@name='logs-raw']|content[@name='logs-requests']|content[@name='logs-trend']|content[@name='logs-trends']" mode="bzadmin-secondary-nav">
   <xsl:variable name="view" select="f:logs-view(.)"/>
   <xsl:call-template name="bzadmin-secondary-link">
     <xsl:with-param name="href"   select="f:to-path('/bzadmin/logs')"/>
@@ -30,6 +31,11 @@
     <xsl:with-param name="active" select="$view = 'requests'"/>
   </xsl:call-template>
   <xsl:call-template name="bzadmin-secondary-link">
+    <xsl:with-param name="href"   select="f:to-path('/bzadmin/logs/trends')"/>
+    <xsl:with-param name="label"  select="'Trends'"/>
+    <xsl:with-param name="active" select="$view = 'trends'"/>
+  </xsl:call-template>
+  <xsl:call-template name="bzadmin-secondary-link">
     <xsl:with-param name="href"   select="concat(f:to-path('/bzadmin/logs'), '?view=config')"/>
     <xsl:with-param name="label"  select="'Configuration'"/>
     <xsl:with-param name="active" select="$view = 'config'"/>
@@ -38,7 +44,8 @@
 
 <!--
   The view of the logs page: 'files' (the log files, and a log file), 'requests' (a log file
-  analysed as a request log), 'config' (the logging configuration), or '' for the recent events
+  analysed as a request log), 'trends' (the trends of a request log), 'config' (the logging
+  configuration), or '' for the recent events
 -->
 <xsl:function name="f:logs-view" as="xs:string">
   <xsl:param name="content" as="element(content)"/>
@@ -46,6 +53,7 @@
   <xsl:variable name="view" select="string($root/header/http-parameters/parameter[@name = 'view'][1])"/>
   <xsl:sequence select="if ($root/@service = 'bzadmin-logs-raw' or $view = 'files') then 'files'
                         else if ($root/@service = 'bzadmin-logs-requests') then 'requests'
+                        else if ($root/@service = ('bzadmin-logs-trends', 'bzadmin-logs-trends-file')) then 'trends'
                         else if ($view = 'config') then 'config' else ''"/>
 </xsl:function>
 
@@ -1772,6 +1780,523 @@
       </tbody>
     </table>
     </sortable-table></div>
+  </section>
+</xsl:template>
+
+<!--
+  The Trends view (beta): a form to select a daily request log and days of its last 14, and
+  the summaries of the days selected in #request-trend, from GetRequestTrends: the requests every
+  5 minutes and the active clients by hour, of one day or, for several days, of each day and their
+  average, and a table by hour.
+-->
+<xsl:template match="content[@name='logs-trends']" mode="bzadmin-content">
+  <xsl:variable name="trends" select="request-trends"/>
+  <div id="request-trend-view">
+    <section class="panel">
+      <xsl:choose>
+        <xsl:when test="$trends/@log">
+          <xsl:apply-templates select="$trends" mode="bzadmin-trend-form"/>
+        </xsl:when>
+        <xsl:otherwise>
+          <p>No daily request log: the Trends view shows request logs with a date in their name, such as <code>2026_12_23.request.log</code>. The <a href="{f:to-path('/bzadmin/logs/requests')}">Requests view</a> analyses any log file.</p>
+        </xsl:otherwise>
+      </xsl:choose>
+    </section>
+    <section id="request-trend">
+      <xsl:apply-templates select="$trends/no-log" mode="bzadmin-request-log"/>
+      <xsl:if test="$trends/request-trend">
+        <xsl:call-template name="bzadmin-trend-view">
+          <xsl:with-param name="trends" select="$trends/request-trend"/>
+        </xsl:call-template>
+      </xsl:if>
+    </section>
+  </div>
+</xsl:template>
+
+<!--
+  The page of the summary of one file ('bzadmin-logs-trends-file'), from GetRequestTrend: the view
+  of its day, without a form
+-->
+<xsl:template match="content[@name='logs-trend']" mode="bzadmin-content">
+  <div id="request-trend-view">
+    <section id="request-trend">
+      <xsl:apply-templates select="no-log[not(@reason = 'no-file')]" mode="bzadmin-request-log"/>
+      <xsl:if test="request-trend">
+        <xsl:call-template name="bzadmin-trend-view">
+          <xsl:with-param name="trends" select="request-trend"/>
+        </xsl:call-template>
+      </xsl:if>
+    </section>
+  </div>
+</xsl:template>
+
+<!--
+  The form of the Trends view: the request log, when there are several, and a button for each of
+  the last 14 days, a checkbox, those without a file disabled. The script shows the days at once when one is
+  checked; without it, the button "Show" does.
+-->
+<xsl:template match="request-trends" mode="bzadmin-trend-form">
+  <form id="trend-form" class="trend-form" action="{f:to-path('/bzadmin/logs/trends')}">
+    <div class="trend-form-header">
+      <xsl:choose>
+        <xsl:when test="count(series) gt 1">
+          <label for="trend-log">Request log</label>
+          <select id="trend-log" name="log">
+            <xsl:for-each select="series">
+              <option value="{@key}"><xsl:if test="@selected"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if><xsl:value-of select="@key"/></option>
+            </xsl:for-each>
+          </select>
+        </xsl:when>
+        <xsl:otherwise>
+          <span class="trend-log">Request log <code><xsl:value-of select="@log"/></code></span>
+          <input type="hidden" name="log" value="{@log}"/>
+        </xsl:otherwise>
+      </xsl:choose>
+      <button type="button" class="info-button link-button" popovertarget="trend-about" aria-label="About trends"><svg-icon name="info-circle"/></button>
+      <div id="trend-about" class="info-popover" popover="">
+        <p>The requests of a daily request log every 5 minutes, and its active clients by hour, from midnight in the time zone of the server. Select several days to compare them with their average. A summary of each file is kept in memory while the file is unchanged, so that showing it again reads only what was added.</p>
+        <p>This view is a beta.</p>
+      </div>
+    </div>
+    <fieldset class="trend-days">
+      <legend class="visually-hidden">Days to show</legend>
+      <xsl:for-each select="day">
+        <label class="trend-day">
+          <input type="checkbox" name="day" value="{@date}">
+            <xsl:if test="@selected"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
+            <xsl:if test="not(@id)"><xsl:attribute name="disabled">disabled</xsl:attribute></xsl:if>
+          </input>
+          <span class="trend-day-week"><xsl:value-of select="format-date(xs:date(@date), '[FNn,3-3]')"/></span>
+          <xsl:text> </xsl:text>
+          <span class="trend-day-date"><xsl:value-of select="format-date(xs:date(@date), '[D] [MNn,3-3]')"/></span>
+          <xsl:if test="not(@id)"><span class="visually-hidden"> (no file)</span></xsl:if>
+        </label>
+      </xsl:for-each>
+    </fieldset>
+    <p class="trend-form-actions"><button type="submit" id="trend-submit" class="button">Show<span class="visually-hidden"> the days selected</span></button></p>
+  </form>
+</xsl:template>
+
+<!-- A day, as on the buttons of the form: 'Wed 23 Dec' -->
+<xsl:function name="f:trend-day-name" as="xs:string">
+  <xsl:param name="date" as="xs:string"/>
+  <xsl:sequence select="if ($date castable as xs:date) then format-date(xs:date($date), '[FNn,3-3] [D] [MNn,3-3]') else $date"/>
+</xsl:function>
+
+<!--
+  The day that a summary shows, in the time zone of the server, as the chart by hour of the Requests
+  view: the date in the name of the file (such as 2026_12_09.request.log) when the file has requests
+  on that day, otherwise the day of the last request
+-->
+<xsl:function name="f:trend-date" as="xs:string?">
+  <xsl:param name="trend" as="element(request-trend)"/>
+  <xsl:variable name="days" select="$trend/buckets/bucket/substring(@start, 1, 10)"/>
+  <xsl:variable name="pattern" select="'^.*?\D((19|20)\d{2})[-_](0[1-9]|1[0-2])[-_](0[1-9]|[12]\d|3[01])\D.*$'"/>
+  <xsl:variable name="name" select="concat(' ', $trend/@name, ' ')"/>
+  <xsl:variable name="named" select="if (matches($name, $pattern)) then replace($name, $pattern, '$1-$3-$4') else ''"/>
+  <xsl:sequence select="if ($named = $days) then $named else $days[last()]"/>
+</xsl:function>
+
+<!-- The minute of the day of a bucket or an hour, from its local time -->
+<xsl:function name="f:trend-minute" as="xs:integer">
+  <xsl:param name="start" as="attribute(start)"/>
+  <xsl:sequence select="xs:integer(substring($start, 12, 2)) * 60 + xs:integer(substring($start, 15, 2))"/>
+</xsl:function>
+
+<!-- The values of a slot, added up from buckets -->
+<xsl:variable name="trend-fields" select="('count', 'count-2xx', 'count-3xx', 'count-4xx', 'count-5xx', 'bytes', 'robots')"/>
+
+<!--
+  The slots of a step in minutes (5 or 60) over the day of a summary, from midnight, by local time:
+  288 or 24 of them, whatever the requests. A slot is covered when it is between the first and last
+  requests of the file, the day before or after included: the others are unknown, not zero. A covered
+  slot without requests is zero. When clocks go back, the repeated hour adds up into one; when they go
+  forward, the hour skipped is zero. With a step of 60, each slot has the estimate of its active clients,
+  and `whole` when the file covers all of it, within 5 minutes.
+-->
+<xsl:function name="f:trend-slots" as="element(slot)*">
+  <xsl:param name="trend" as="element(request-trend)"/>
+  <xsl:param name="step" as="xs:integer"/>
+  <xsl:variable name="day" select="f:trend-date($trend)"/>
+  <xsl:variable name="all" select="$trend/buckets/bucket[@start castable as xs:dateTime]"/>
+  <xsl:variable name="buckets" select="$all[substring(@start, 1, 10) = $day]"/>
+  <xsl:variable name="from" select="if (empty($buckets)) then 1440 else if (substring($all[1]/@start, 1, 10) lt $day) then 0 else f:trend-minute($buckets[1]/@start)"/>
+  <xsl:variable name="to" select="if (empty($buckets)) then -1 else if (substring($all[last()]/@start, 1, 10) gt $day) then 1435 else f:trend-minute($buckets[last()]/@start)"/>
+  <!-- The buckets added up by slot, found by key -->
+  <xsl:variable name="sums">
+    <xsl:for-each-group select="$buckets" group-by="f:trend-minute(@start) idiv $step">
+      <sum key="{current-grouping-key()}">
+        <xsl:for-each select="$trend-fields">
+          <xsl:variable name="name" select="."/>
+          <xsl:attribute name="{$name}" select="sum(current-group()/@*[name() = $name]/xs:integer(.))"/>
+        </xsl:for-each>
+      </sum>
+    </xsl:for-each-group>
+  </xsl:variable>
+  <xsl:variable name="hours" select="$trend/clients/hour[substring(@start, 1, 10) = $day]"/>
+  <xsl:if test="exists($buckets)">
+    <xsl:for-each select="0 to 1440 idiv $step - 1">
+      <xsl:variable name="key" select="."/>
+      <xsl:variable name="minute" select="$key * $step"/>
+      <xsl:variable name="time" select="concat(format-number($minute idiv 60, '00'), ':', format-number($minute mod 60, '00'))"/>
+      <xsl:variable name="sum" select="key('trend-sum', string($key), $sums)"/>
+      <slot key="{$key}" label="{concat($day, ' ', $time)}" time="{$time}" hour="{$minute idiv 60}" day="{$day}">
+        <xsl:choose>
+          <xsl:when test="$minute + $step gt $from and $minute le $to">
+            <xsl:for-each select="$trend-fields">
+              <xsl:attribute name="{.}" select="($sum/@*[name() = current()], 0)[1]"/>
+            </xsl:for-each>
+            <xsl:if test="$step = 60">
+              <xsl:attribute name="clients" select="(max($hours[f:trend-minute(@start) idiv 60 = $key]/@estimate/xs:integer(.)), 0)[1]"/>
+              <xsl:if test="$minute ge $from - 5 and $minute + 55 le $to + 5"><xsl:attribute name="whole" select="'true'"/></xsl:if>
+            </xsl:if>
+          </xsl:when>
+          <xsl:otherwise><xsl:attribute name="uncovered" select="'true'"/></xsl:otherwise>
+        </xsl:choose>
+      </slot>
+    </xsl:for-each>
+  </xsl:if>
+</xsl:function>
+
+<xsl:key name="trend-sum" match="sum" use="@key"/>
+<xsl:key name="trend-slot" match="slot" use="@key"/>
+
+<!--
+  The slots of several days, in a document, so that those of the same time are found by key: a day
+  for each summary, with its slots of the step
+-->
+<xsl:function name="f:trend-days" as="document-node()">
+  <xsl:param name="trends" as="element(request-trend)*"/>
+  <xsl:param name="step" as="xs:integer"/>
+  <xsl:document>
+    <xsl:for-each select="$trends">
+      <day date="{f:trend-date(.)}" name="{f:trend-day-name(string(f:trend-date(.)))}"><xsl:sequence select="f:trend-slots(., $step)"/></day>
+    </xsl:for-each>
+  </xsl:document>
+</xsl:function>
+
+<!--
+  The average of the days at each time: the values of the days that cover it, divided by their
+  number, to one decimal (bytes to the byte); `uncovered` when none does. An hour is `whole` when every day that covers
+  it covers all of it.
+-->
+<xsl:function name="f:trend-average" as="element(slot)*">
+  <xsl:param name="days" as="document-node()"/>
+  <xsl:for-each select="$days/day[1]/slot">
+    <xsl:variable name="covered" select="key('trend-slot', @key, $days)[not(@uncovered)]"/>
+    <slot key="{@key}" label="{@time}" time="{@time}" hour="{@hour}" days="{count($covered)}">
+      <xsl:choose>
+        <xsl:when test="exists($covered)">
+          <xsl:for-each select="$trend-fields, (if (exists($covered/@clients)) then 'clients' else ())">
+            <xsl:variable name="average" select="avg($covered/@*[name() = current()]/xs:decimal(.))"/>
+            <xsl:attribute name="{.}" select="if (. = 'bytes') then round($average) else round-half-to-even($average, 1)"/>
+          </xsl:for-each>
+          <xsl:if test="exists($covered/@clients) and empty($covered[not(@whole)])"><xsl:attribute name="whole" select="'true'"/></xsl:if>
+        </xsl:when>
+        <xsl:otherwise><xsl:attribute name="uncovered" select="'true'"/></xsl:otherwise>
+      </xsl:choose>
+    </slot>
+  </xsl:for-each>
+</xsl:function>
+
+<!-- The ticks under a chart of the day: every hour by hour, every 3 hours by 5 minutes -->
+<xsl:function name="f:trend-ticks" as="xs:string">
+  <xsl:param name="slots" as="element(slot)*"/>
+  <xsl:param name="step" as="xs:integer"/>
+  <xsl:variable name="every" select="if ($step = 60) then 1 else 3"/>
+  <xsl:sequence select="string-join(for $s in $slots return
+      if (ends-with($s/@time, ':00') and xs:integer($s/@hour) mod $every = 0) then substring($s/@time, 1, 2) else '', ',')"/>
+</xsl:function>
+
+<!-- A value of a slot for a chart: empty where the file says nothing -->
+<xsl:function name="f:trend-value" as="xs:string">
+  <xsl:param name="slot" as="element(slot)?"/>
+  <xsl:param name="field" as="xs:string"/>
+  <xsl:sequence select="if (empty($slot) or $slot/@uncovered) then '' else string($slot/@*[name() = $field])"/>
+</xsl:function>
+
+<!-- An average, to one decimal at most: '1,203' or '2.5' -->
+<xsl:function name="f:trend-number" as="xs:string">
+  <xsl:param name="value"/>
+  <xsl:sequence select="format-number(number($value), '#,##0.#')"/>
+</xsl:function>
+
+<!--
+  The view of the summaries of one day or more: what was read, the key metrics, the requests every 5
+  minutes, the active clients by hour and the table by hour; for several days, the line of each day
+  and their average.
+-->
+<xsl:template name="bzadmin-trend-view">
+  <xsl:param name="trends" as="element(request-trend)+"/>
+  <xsl:variable name="several" select="count($trends) gt 1"/>
+  <xsl:variable name="days5" select="f:trend-days($trends, 5)"/>
+  <xsl:variable name="days60" select="f:trend-days($trends, 60)"/>
+  <xsl:variable name="average5" select="if ($several) then f:trend-average($days5) else ()"/>
+  <xsl:variable name="average60" select="if ($several) then f:trend-average($days60) else ()"/>
+  <xsl:variable name="first" select="$trends[1]"/>
+  <xsl:choose>
+    <xsl:when test="$several">
+      <h2>Trends: <xsl:value-of select="count($trends)"/> days <span class="tag">Beta</span></h2>
+    </xsl:when>
+    <xsl:otherwise>
+      <h2>Trends: <a href="{f:to-path('/bzadmin/logs/raw')}?id={$first/@id}"><i><xsl:value-of select="$first/@name"/></i></a><xsl:text> </xsl:text><span class="tag">Beta</span></h2>
+    </xsl:otherwise>
+  </xsl:choose>
+  <xsl:call-template name="bzadmin-trend-metrics">
+    <xsl:with-param name="days" select="$days60"/>
+    <xsl:with-param name="average" select="$average60"/>
+    <xsl:with-param name="trends" select="$trends"/>
+  </xsl:call-template>
+  <xsl:for-each select="$trends">
+    <xsl:variable name="i" select="position()"/>
+    <xsl:apply-templates select="." mode="bzadmin-trend-coverage">
+      <xsl:with-param name="hours" select="$days60/day[$i]/slot"/>
+      <xsl:with-param name="several" select="$several"/>
+    </xsl:apply-templates>
+  </xsl:for-each>
+  <xsl:call-template name="bzadmin-trend-missing">
+    <xsl:with-param name="trends" select="$trends[@recognized != '0']"/>
+  </xsl:call-template>
+  <xsl:if test="$days60/day/slot">
+    <xsl:variable name="period">
+      <xsl:apply-templates select="$first" mode="bzadmin-trend-period"><xsl:with-param name="days" select="$days60/day"/></xsl:apply-templates>
+    </xsl:variable>
+    <xsl:variable name="legend">
+      <xsl:if test="$several">
+        <p class="trend-legend"><span class="trend-legend-item"><span class="trend-swatch trend-swatch-day"/>Each day</span><span class="trend-legend-item"><span class="trend-swatch trend-swatch-average"/>Average of <xsl:value-of select="count($trends)"/> days</span></p>
+      </xsl:if>
+    </xsl:variable>
+    <section class="panel trend-requests" aria-labelledby="trend-requests-title">
+      <div class="request-clients-header">
+        <h3 id="trend-requests-title">Requests every 5 minutes</h3>
+        <fieldset class="request-clients-switch">
+          <legend class="visually-hidden">Show the requests</legend>
+          <xsl:for-each select="'total', '2xx', '3xx', '4xx', '5xx'">
+            <label><input type="radio" name="trend-requests-measure" id="show-trend-{.}" value="{.}">
+              <xsl:if test=". = 'total'"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
+            </input><xsl:text> </xsl:text><xsl:value-of select="if (. = 'total') then 'Total' else ."/></label>
+          </xsl:for-each>
+        </fieldset>
+      </div>
+      <xsl:sequence select="$period"/>
+      <xsl:for-each select="'total', '2xx', '3xx', '4xx', '5xx'">
+        <xsl:call-template name="bzadmin-trend-chart">
+          <xsl:with-param name="class" select="concat('trend-chart trend-requests-', .)"/>
+          <xsl:with-param name="label" select="if (. = 'total') then 'Requests every 5 minutes' else concat('Requests with status ', ., ' every 5 minutes')"/>
+          <xsl:with-param name="field" select="if (. = 'total') then 'count' else concat('count-', .)"/>
+          <xsl:with-param name="unit" select="'requests'"/>
+          <xsl:with-param name="days" select="$days5"/>
+          <xsl:with-param name="average" select="$average5"/>
+          <xsl:with-param name="step" select="5"/>
+        </xsl:call-template>
+      </xsl:for-each>
+      <xsl:sequence select="$legend"/>
+    </section>
+    <section class="panel trend-clients" aria-labelledby="trend-clients-title">
+      <div class="request-clients-header">
+        <h3 id="trend-clients-title">Active clients by hour</h3>
+      </div>
+      <xsl:choose>
+        <xsl:when test="$trends/@proxy">
+          <p class="warning callout">Most requests come from <code><xsl:value-of select="($trends/@proxy)[1]"/></code>, an internal address: the clients cannot be told apart. If it is a proxy's, the container must apply the forwarded headers before it logs requests: Jetty's <code>ForwardedRequestCustomizer</code> (the <code>http-forwarded</code> module), or Tomcat's <code>RemoteIpValve</code> with <code>requestAttributesEnabled="true"</code> on the <code>AccessLogValve</code>.</p>
+        </xsl:when>
+        <xsl:otherwise>
+          <xsl:sequence select="$period"/>
+          <xsl:call-template name="bzadmin-trend-chart">
+            <xsl:with-param name="class" select="'trend-chart trend-clients-chart'"/>
+            <xsl:with-param name="label" select="'Active clients by hour, estimated'"/>
+            <xsl:with-param name="field" select="'clients'"/>
+            <xsl:with-param name="unit" select="'clients'"/>
+            <xsl:with-param name="days" select="$days60"/>
+            <xsl:with-param name="average" select="$average60"/>
+            <xsl:with-param name="step" select="60"/>
+          </xsl:call-template>
+          <xsl:sequence select="$legend"/>
+          <p class="muted">The distinct pairs of address and User Agent that made a request in the hour, robots and tools excluded, estimated within about 3%.
+            They are not people: those who share an address and a browser count once, and a device whose address changes counts more than once. The numbers of different hours cannot be added.</p>
+        </xsl:otherwise>
+      </xsl:choose>
+    </section>
+    <xsl:call-template name="bzadmin-trend-hours">
+      <xsl:with-param name="trend" select="if ($several) then () else $first"/>
+      <xsl:with-param name="hours" select="if ($several) then $average60 else $days60/day/slot"/>
+      <xsl:with-param name="proxy" select="exists($trends/@proxy)"/>
+      <xsl:with-param name="days" select="count($trends)"/>
+    </xsl:call-template>
+  </xsl:if>
+  <xsl:if test="not($several)">
+    <p class="muted">The <a href="{f:to-path('/bzadmin/logs/requests')}?id={$first/@id}">Requests view</a> analyses the requests of this file in detail, with filters.</p>
+  </xsl:if>
+</xsl:template>
+
+<!--
+  A line chart of the day, a value of the slots of a step: for one day, its line; for several, the
+  line of each day and, emphasized, their average. Labels are the times, with the date for one day.
+-->
+<xsl:template name="bzadmin-trend-chart">
+  <xsl:param name="class" as="xs:string"/>
+  <xsl:param name="label" as="xs:string"/>
+  <xsl:param name="field" as="xs:string"/>
+  <xsl:param name="unit" as="xs:string"/>
+  <xsl:param name="days" as="document-node()"/>
+  <xsl:param name="average" as="element(slot)*"/>
+  <xsl:param name="step" as="xs:integer"/>
+  <xsl:variable name="slots" select="$days/day[1]/slot"/>
+  <xsl:choose>
+    <xsl:when test="exists($average)">
+      <xsl:variable name="names" select="($days/day/@name, 'Average')"/>
+      <bar-chart class="{$class}" type="line" role="img" aria-label="{$label}, {count($days/day)} days and their average" aria-details="trend-hours-table" unit="{$unit}"
+                 labels="{string-join($slots/@time, ',')}" series="{string-join($names, ',')}" emphasis="Average"
+                 stacks="{string-join(for $a in $average return string-join((for $s in key('trend-slot', $a/@key, $days) return f:trend-value($s, $field), f:trend-value($a, $field)), ','), ';')}"
+                 ticks="{f:trend-ticks($slots, $step)}"/>
+    </xsl:when>
+    <xsl:otherwise>
+      <bar-chart class="{$class}" type="line" role="img" aria-label="{$label}" aria-details="trend-hours-table" unit="{$unit}"
+                 labels="{string-join($slots/@label, ',')}" values="{string-join(for $s in $slots return f:trend-value($s, $field), ',')}"
+                 ticks="{f:trend-ticks($slots, $step)}"/>
+    </xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<!--
+  The four key metrics: requests, server errors, the most active clients in an hour and the quietest
+  hour that the file covers whole; for several days, the requests of a day and the quietest hour on
+  average.
+-->
+<xsl:template name="bzadmin-trend-metrics">
+  <xsl:param name="days" as="document-node()"/>
+  <xsl:param name="average" as="element(slot)*"/>
+  <xsl:param name="trends" as="element(request-trend)+"/>
+  <xsl:variable name="several" select="exists($average)"/>
+  <xsl:variable name="hours" select="$days/day/slot"/>
+  <xsl:variable name="total" select="sum($hours/@count/xs:integer(.))"/>
+  <xsl:variable name="errors" select="sum($hours/@count-5xx/xs:integer(.))"/>
+  <xsl:variable name="whole" select="(if ($several) then $average else $hours)[@whole]"/>
+  <xsl:variable name="quietest" select="$whole[number(@count) = min($whole/@count/number(.))][1]"/>
+  <xsl:variable name="active" select="$hours[@clients][number(@clients) = max($hours/@clients/number(.))][1]"/>
+  <xsl:variable name="proxy" select="exists($trends/@proxy)"/>
+  <dl class="key-metrics" id="trend-metrics">
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="if ($several) then 'Requests a day' else 'Requests'"/>
+      <xsl:with-param name="value" select="f:count(if ($several) then round($total div count($trends)) else $total)"/>
+      <xsl:with-param name="detail" select="if ($several) then concat('On average, ', f:count($total), ' in ', count($trends), ' days') else concat('Of ', f:count($trends/@lines), if ($trends/@lines = '1') then ' line read' else ' lines read')"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Server errors'"/>
+      <xsl:with-param name="value" select="if ($total gt 0) then f:to-percent($errors div $total) else ()"/>
+      <xsl:with-param name="detail" select="concat(f:count($errors), if ($errors = 1) then ' request' else ' requests', ' with status 5xx')"/>
+      <xsl:with-param name="warning" select="$errors gt 0"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Active clients'"/>
+      <xsl:with-param name="value" select="if ($proxy or empty($active)) then () else if ($active/@clients = '0') then '0' else concat('About ', f:count($active/@clients))"/>
+      <xsl:with-param name="detail" select="if ($proxy) then 'Not known behind a proxy' else if (exists($active) and $active/@clients != '0') then concat('In the hour from ', $active/@time, if ($several) then concat(' on ', f:trend-day-name($active/@day)) else '') else ()"/>
+      <xsl:with-param name="warning" select="$proxy"/>
+    </xsl:call-template>
+    <xsl:call-template name="bzadmin-key-metric">
+      <xsl:with-param name="label" select="'Quietest hour'"/>
+      <xsl:with-param name="value" select="if (exists($quietest)) then string($quietest/@time) else ()"/>
+      <xsl:with-param name="detail" select="if (exists($quietest)) then concat(f:trend-number($quietest/@count), if ($quietest/@count = '1') then ' request' else ' requests', if ($several) then ' in the hour on average' else ' in the hour') else ()"/>
+      <xsl:with-param name="zero-muted" select="false()"/>
+    </xsl:call-template>
+  </dl>
+</xsl:template>
+
+<!-- What a summary covers, when not the whole file or not every request, and the requests of other days -->
+<xsl:template match="request-trend" mode="bzadmin-trend-coverage">
+  <xsl:param name="hours" as="element(slot)*"/>
+  <xsl:param name="several" as="xs:boolean" select="false()"/>
+  <xsl:variable name="who" select="if ($several) then concat(@name, ': ') else ''"/>
+  <xsl:if test="@from">
+    <div class="warning callout">
+      <p><svg-icon name="warning"/><xsl:text> </xsl:text><xsl:value-of select="$who"/>The file is larger than a summary reads: the trends cover its last <xsl:value-of select="f:size(@read)"/> of <xsl:value-of select="f:size(@size)"/><xsl:if test="@first">, from <xsl:value-of select="f:request-time(@first)"/></xsl:if>, not the whole file.</p>
+    </div>
+  </xsl:if>
+  <xsl:if test="@stopped">
+    <div class="warning callout">
+      <p><svg-icon name="warning"/><xsl:text> </xsl:text><xsl:value-of select="$who"/>
+      <xsl:choose>
+        <xsl:when test="@stopped = 'invalid' and @lines = '0'">This file cannot be read as gzip: it is not a gzip archive, or it is corrupt.</xsl:when>
+        <xsl:when test="@stopped = 'invalid'">The archive is corrupt after <xsl:value-of select="f:size(@read)"/>: the trends cover the requests before.</xsl:when>
+        <xsl:when test="@stopped = 'ends-early'">The archive ends early: it may still be being compressed, or it was cut short. The trends cover the requests before.</xsl:when>
+        <xsl:otherwise>Reading stopped after <xsl:value-of select="f:size(@read)"/> of uncompressed text, the most that a summary reads: the trends cover the first part of the archive<xsl:if test="@last">, up to <xsl:value-of select="f:request-time(@last)"/></xsl:if>.</xsl:otherwise>
+      </xsl:choose></p>
+    </div>
+  </xsl:if>
+  <xsl:if test="number(@outside) gt 0">
+    <div class="warning callout">
+      <p><svg-icon name="warning"/><xsl:text> </xsl:text><xsl:value-of select="$who"/><xsl:value-of select="f:count(@outside)"/><xsl:value-of select="if (@outside = '1') then ' request is' else ' requests are'"/> not shown: a summary covers at most 15 days from the first request.</p>
+    </div>
+  </xsl:if>
+  <xsl:variable name="others" select="sum(buckets/bucket/@count/xs:integer(.)) - sum($hours/@count/xs:integer(.))"/>
+  <xsl:if test="$others gt 0 and not($several)">
+    <p class="muted"><xsl:value-of select="f:count($others)"/><xsl:value-of select="if ($others = 1) then ' request of this file is' else ' requests of this file are'"/> on other days: the trends show one day, from midnight in the time zone of the server, as the chart by hour of the Requests view.</p>
+  </xsl:if>
+  <xsl:if test="@recognized = '0'">
+    <p class="warning callout"><xsl:value-of select="$who"/><xsl:value-of select="if (@lines = '0') then 'The file has no complete line.' else 'No line of this file is a request in the extended NCSA or NCSA format.'"/></p>
+  </xsl:if>
+</xsl:template>
+
+<!--
+  The lines that the trends leave out, of the files with requests: those that are not requests and
+  those whose time cannot be read, in one callout for all the days
+-->
+<xsl:template name="bzadmin-trend-missing">
+  <xsl:param name="trends" as="element(request-trend)*"/>
+  <xsl:variable name="missing" select="sum(for $t in $trends return xs:integer($t/@lines) - xs:integer($t/@recognized) + xs:integer(($t/@no-time, 0)[1]))"/>
+  <xsl:if test="$missing gt 0">
+    <p class="info callout"><xsl:value-of select="f:count($missing)"/><xsl:value-of select="if ($missing = 1) then ' line is' else ' lines are'"/> missing from the trends: not a request, or a time that cannot be read.</p>
+  </xsl:if>
+</xsl:template>
+
+<!--
+  The day and time zone of the summaries, as in the chart by hour of the Requests view:
+  '2026-12-09 · Australia/Sydney (UTC+11:00)', or '3 days · Australia/Sydney (UTC+11:00)'
+-->
+<xsl:template match="request-trend" mode="bzadmin-trend-period">
+  <xsl:param name="days" as="element(day)*"/>
+  <xsl:variable name="day" select="f:trend-date(.)"/>
+  <xsl:variable name="offset" select="substring(buckets/bucket[substring(@start, 1, 10) = $day][1]/@start, 20)"/>
+  <xsl:variable name="utc" select="if ($offset = 'Z') then 'UTC' else concat('UTC', $offset)"/>
+  <p class="muted"><xsl:value-of select="if (count($days) gt 1) then concat(count($days), ' days, from ', f:trend-day-name($days[1]/@date), ' to ', f:trend-day-name($days[last()]/@date)) else $day"/>
+    <xsl:text> · </xsl:text><xsl:value-of select="if (@zone = ('Z', 'UTC', $offset)) then $utc else concat(@zone, ' (', $utc, ')')"/></p>
+</xsl:template>
+
+<!--
+  The table by hour: the same values as the charts, for the hours covered; for one file, each hour
+  with a link to its requests; for several days, their average
+-->
+<xsl:template name="bzadmin-trend-hours">
+  <xsl:param name="trend" as="element(request-trend)?"/>
+  <xsl:param name="hours" as="element(slot)*"/>
+  <xsl:param name="proxy" as="xs:boolean"/>
+  <xsl:param name="days" as="xs:integer"/>
+  <section class="panel trend-hours">
+    <details id="trend-hours-table">
+      <summary>By hour, as a table<xsl:if test="$days gt 1">: the average of <xsl:value-of select="$days"/> days</xsl:if></summary>
+      <div class="table-scroll" tabindex="0" role="group" aria-label="Trends by hour"><sortable-table>
+      <table class="basic-table" aria-label="Trends by hour">
+        <thead><tr><th>Hour</th><th class="number">Requests</th><th class="number">2xx</th><th class="number">3xx</th><th class="number">4xx</th><th class="number">5xx</th><th class="number">Sent</th><th class="number">Robots and tools</th><th class="number">Active clients</th></tr></thead>
+        <tbody>
+          <xsl:for-each select="reverse($hours[not(@uncovered)])">
+            <xsl:variable name="label" select="string(@label)"/>
+            <tr><td data-sort="{@label}"><xsl:choose>
+                <xsl:when test="exists($trend) and number(@count) gt 0"><a href="{f:to-path('/bzadmin/logs/requests')}?id={$trend/@id}&amp;hour={@hour}" title="Analyse the requests in this hour, on any day"><xsl:value-of select="$label"/></a></xsl:when>
+                <xsl:otherwise><xsl:value-of select="$label"/></xsl:otherwise>
+              </xsl:choose></td>
+              <td class="number" data-sort="{@count}"><xsl:value-of select="f:trend-number(@count)"/></td>
+              <xsl:for-each select="@count-2xx, @count-3xx, @count-4xx, @count-5xx">
+                <td class="number" data-sort="{.}"><xsl:value-of select="f:trend-number(.)"/></td>
+              </xsl:for-each>
+              <td class="number" data-sort="{@bytes}"><xsl:value-of select="f:size(@bytes)"/></td>
+              <td class="number" data-sort="{@robots}"><xsl:value-of select="f:trend-number(@robots)"/></td>
+              <td class="number" data-sort="{@clients}"><xsl:value-of select="if ($proxy) then '—' else if (number(@clients) = 0) then '0' else concat('About ', f:count(@clients))"/></td>
+            </tr>
+          </xsl:for-each>
+        </tbody>
+      </table>
+      </sortable-table></div>
+    </details>
   </section>
 </xsl:template>
 

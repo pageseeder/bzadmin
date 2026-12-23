@@ -1,6 +1,8 @@
 .page-bzadmin-logs,
 .page-bzadmin-logs-raw,
-.page-bzadmin-logs-requests {
+.page-bzadmin-logs-requests,
+.page-bzadmin-logs-trends,
+.page-bzadmin-logs-trends-file {
   /* The controls of the recent events: the filters, then the threshold and Refresh on the right */
   .recent-events-toolbar {
     display: flex;
@@ -497,8 +499,10 @@
     grey), validated as a categorical palette in light and dark mode, in the chart and in the tags of
     the rows; the table beside the chart names each class and gives its count, and each tag its
     code, so colour is never the only key. The text on each fill has a contrast of at least 4.5:1.
+    The Trends view uses the same colours.
   */
-  #request-log-view {
+  #request-log-view,
+  #request-trend-view {
     --chart-slice-1: #066aa2;
     --chart-slice-2: #00b894;
     --chart-slice-3: #f2a600;
@@ -541,7 +545,7 @@
       border-color: var(--chart-slice-4);
     }
   }
-  /* The hours stacked from 5xx at the bottom, in the colours of the status classes */
+  /* The hours, stacked from 5xx at the bottom, in the colours of the status classes */
   .request-hours {
     --chart-stack-1: var(--chart-slice-4);
     --chart-stack-2: var(--chart-slice-3);
@@ -633,6 +637,11 @@
       }
     }
   }
+  .trend-requests:not(:has(#show-trend-total:checked)) .trend-requests-total,
+  .trend-requests:not(:has(#show-trend-2xx:checked)) .trend-requests-2xx,
+  .trend-requests:not(:has(#show-trend-3xx:checked)) .trend-requests-3xx,
+  .trend-requests:not(:has(#show-trend-4xx:checked)) .trend-requests-4xx,
+  .trend-requests:not(:has(#show-trend-5xx:checked)) .trend-requests-5xx,
   .request-hours:has(#show-hours-linear:checked) .request-hours-log,
   .request-hours:has(#show-hours-log:checked) .request-hours-linear,
   .request-clients:has(#show-client-addresses:checked) .request-client-ranges,
@@ -646,6 +655,112 @@
   .request-statuses:has(#show-status-codes:checked) .request-status-methods,
   .request-statuses:has(#show-status-methods:checked) .request-status-codes {
     display: none;
+  }
+  /* The Trends view: the log on one line, then a button for each day */
+  .trend-form-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  /* The heading of the days apart from their key metrics */
+  #request-trend > h2 {
+    margin-bottom: var(--space-5);
+  }
+  .trend-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .trend-day {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 4.5rem;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+    line-height: 1.3;
+    cursor: pointer;
+    .trend-day-week {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+    /* The checkbox is hidden, not removed: the label stays a keyboard and screen-reader control */
+    input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    &:has(:checked) {
+      background: var(--action-fill);
+      border-color: var(--action-fill);
+      color: var(--action-on-fill);
+      .trend-day-week {
+        color: inherit;
+      }
+    }
+    &:has(:focus-visible) {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    &:has(:disabled) {
+      border-style: dashed;
+      color: var(--text-muted);
+      cursor: default;
+    }
+  }
+  .trend-form-actions {
+    margin: var(--space-3) 0 0;
+  }
+  /* The line of each measure: the total, or the colour of its status class; the average of several days in the colour of text */
+  .trend-requests,
+  .trend-clients {
+    --chart-line: var(--chart-bar);
+  }
+  .trend-requests:has(#show-trend-2xx:checked) {
+    --chart-line: var(--chart-slice-1);
+  }
+  .trend-requests:has(#show-trend-3xx:checked) {
+    --chart-line: var(--chart-slice-2);
+  }
+  .trend-requests:has(#show-trend-4xx:checked) {
+    --chart-line: var(--chart-slice-3);
+  }
+  .trend-requests:has(#show-trend-5xx:checked) {
+    --chart-line: var(--chart-slice-4);
+  }
+  .trend-chart[emphasis] {
+    --chart-line-emphasis: var(--text);
+  }
+  .trend-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin-block: 0 var(--space-3);
+    font-size: 0.875rem;
+  }
+  .trend-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .trend-swatch {
+    display: inline-block;
+    width: 1rem;
+    height: 3px;
+    border-radius: 2px;
+  }
+  .trend-swatch-day {
+    background: color-mix(in srgb, var(--chart-line) 40%, transparent);
+  }
+  .trend-swatch-average {
+    background: var(--text);
   }
   /*
     The values of a table of counts after the first, shown by the switch under the table, without

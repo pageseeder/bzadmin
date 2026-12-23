@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   describeMax,
   describeSlot,
+  describeLines,
   describeStack,
+  lineValues,
   scaled,
   slotLinks,
   slotValues,
@@ -26,11 +28,17 @@ test('describes a slot with its size and number of files', () => {
   assert.equal(describeSlot('2026-12-02', null, 0), 'Wed 2026-12-02: No file');
 });
 
-test('describes a slot and the largest value as requests', () => {
+test('describes a slot and the largest value as requests or clients', () => {
   assert.equal(describeSlot('2026-12-09 14:00', 1203, 0, 'requests'), 'Wed 2026-12-09 14:00: 1,203 requests');
   assert.equal(describeSlot('2026-12-09 15:00', 1, 0, 'requests'), 'Wed 2026-12-09 15:00: 1 request');
   assert.equal(describeSlot('2026-12-09 16:00', 0, 0, 'requests'), 'Wed 2026-12-09 16:00: 0 requests');
   assert.equal(describeMax(1203, 'requests'), '1,203 requests');
+  assert.equal(describeSlot('2026-12-09 14:00', 1203, 0, 'clients'), 'Wed 2026-12-09 14:00: about 1,203 clients');
+  assert.equal(describeSlot('2026-12-09 15:00', 1, 0, 'clients'), 'Wed 2026-12-09 15:00: about 1 client');
+  assert.equal(describeSlot('2026-12-09 16:00', 0, 0, 'clients'), 'Wed 2026-12-09 16:00: no clients');
+  assert.equal(describeSlot('2026-12-09 17:00', null, 0, 'clients'), 'Wed 2026-12-09 17:00: Not in the file');
+  assert.equal(describeSlot('2026-12-09 17:00', null, 0, 'requests'), 'Wed 2026-12-09 17:00: Not in the file');
+  assert.equal(describeMax(312, 'clients'), 'about 312 clients');
   assert.equal(describeMax(2048), '2 KB');
 });
 
@@ -77,4 +85,22 @@ test('reads the link of each slot', () => {
   );
   assert.deepEqual(slotLinks(null, 2), [null, null]);
   assert.deepEqual(slotLinks('/a /b /c', 2), ['/a', '/b'], 'Only one per slot');
+});
+
+test('reads the lines of the series, an empty value without data', () => {
+  assert.deepEqual(lineValues(';1,2;0,x;,3.5', 4, 2), [
+    [null, 1, 0, null],
+    [null, 2, null, 3.5]
+  ]);
+  assert.deepEqual(lineValues(null, 2, 1), [[null, null]]);
+});
+
+test('describes the lines of a slot, those with data', () => {
+  assert.equal(
+    describeLines('14:00', [1203, null, 1104.5], ['Wed 23 Dec', 'Tue 22 Dec', 'Average']),
+    '14:00\nWed 23 Dec: 1,203 requests\nAverage: 1,104.5 requests'
+  );
+  assert.equal(describeLines('2026-12-23 14:00', [1], ['Wed 23 Dec']), 'Wed 2026-12-23 14:00\nWed 23 Dec: 1 request');
+  assert.equal(describeLines('14:00', [12, 0], ['A', 'B'], 'clients'), '14:00\nA: about 12 clients\nB: no clients');
+  assert.equal(describeLines('14:00', [null], ['A']), '14:00: Not in the file');
 });

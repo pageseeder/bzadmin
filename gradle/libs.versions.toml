@@ -3,7 +3,7 @@
 # dependency. Raise it only when the overlay needs a newer API, not because a newer version is available
 berlioz = "0.14.7"
 # The latest Berlioz, for the test host (dev server and packaged-host tests); `-PtestBerlioz=minimum` selects the other
-latest-berlioz = "0.14.9"
+latest-berlioz = "0.14.10"
 logback = "1.5.38"
 slf4j = "2.0.20"
 xmlwriter = "1.1.1"
