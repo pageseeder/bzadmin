@@ -1854,7 +1854,7 @@
       </xsl:choose>
       <button type="button" class="info-button link-button" popovertarget="trend-about" aria-label="About trends"><svg-icon name="info-circle"/></button>
       <div id="trend-about" class="info-popover" popover="">
-        <p>The requests of a daily request log every 5 minutes, and its active clients by hour, from midnight in the time zone of the server. Select several days to compare them with their average. A summary of each file is kept in memory while the file is unchanged, so that showing it again reads only what was added.</p>
+        <p>The requests of a daily request log every 5 minutes, and its active clients by hour, from midnight in the time zone of the server. Select several days to compare them with their average. A summary of each file is kept in memory while the file is unchanged, so that showing it again does not read it. The log being written is read again at most once a minute: the requests of the last minute may not be shown yet.</p>
         <p>This view is a beta.</p>
       </div>
     </div>

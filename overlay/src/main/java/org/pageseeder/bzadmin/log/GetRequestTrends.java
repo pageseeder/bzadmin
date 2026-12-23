@@ -32,8 +32,8 @@ import org.jspecify.annotations.Nullable;
  * pages, it is designed for those pages.
  *
  * <p>The work is bounded by that of {@link GetRequestTrend} for each day selected, at most
- * {@value #PERIOD}: a summary in memory is used while its file is unchanged, so selecting one
- * more day reads only its file.
+ * {@value #PERIOD}: a summary in memory is used while its file is unchanged, or for a minute while
+ * it grows, so selecting one more day reads only its file.
  *
  * <h3>Parameters</h3>
  * <ul>

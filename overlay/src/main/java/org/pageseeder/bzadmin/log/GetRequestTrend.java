@@ -108,7 +108,8 @@ public final class GetRequestTrend implements Generator {
   }
 
   /**
-   * The summary of a file: from the cache while the file is unchanged, otherwise read under an
+   * The summary of a file: from the cache while the file is unchanged, or has grown in the last
+   * minute ({@link RequestTrends}), otherwise read under an
    * analysis permit and kept in the cache.
    *
    * @param file The file.

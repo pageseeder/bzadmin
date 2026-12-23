@@ -234,7 +234,8 @@ final class RequestTrendTest {
   @Test
   void keepsSummariesWhileTheirFileIsTheSame() throws Exception {
     Path file = write("a.request.log", line("203.0.113.1", "2026-12-09T00:00:00Z", 200, 1, "a"));
-    RequestTrends cache = new RequestTrends(RequestTrends.MAX_BYTES);
+    long[] now = {0};
+    RequestTrends cache = new RequestTrends(RequestTrends.MAX_BYTES, () -> now[0]);
     LogFile listed = logFile(file);
     RequestTrend trend = GetRequestTrend.summarize(listed, ZoneOffset.UTC);
     cache.put(listed, ZoneOffset.UTC, trend);
@@ -244,8 +245,13 @@ final class RequestTrendTest {
     assertNull(cache.get(logFile(file), ZoneId.of("Australia/Sydney")), "Another zone");
 
     cache.put(listed, ZoneOffset.UTC, trend);
-    // Grown
+    // Grown: the summary is used for a minute, then the file is read again
     Files.writeString(file, line("203.0.113.1", "2026-12-09T00:10:00Z", 200, 1, "a") + "\n", java.nio.file.StandardOpenOption.APPEND);
+    now[0] = java.util.concurrent.TimeUnit.SECONDS.toNanos(59);
+    assertSame(trend, cache.get(logFile(file), ZoneOffset.UTC), "Fresh");
+    assertNull(cache.get(logFile(file), ZoneId.of("Australia/Sydney")), "Another zone");
+    cache.put(listed, ZoneOffset.UTC, trend);
+    now[0] = java.util.concurrent.TimeUnit.SECONDS.toNanos(120);
     assertNull(cache.get(logFile(file), ZoneOffset.UTC));
     assertEquals(0, cache.size());
     assertEquals(0, cache.bytes());
@@ -254,16 +260,24 @@ final class RequestTrendTest {
     cache.put(grown, ZoneOffset.UTC, GetRequestTrend.summarize(grown, ZoneOffset.UTC));
     Files.setLastModifiedTime(file, FileTime.fromMillis(grown.modified() - 60_000));
     assertNull(cache.get(logFile(file), ZoneOffset.UTC));
+    // Rotated: smaller, even while fresh
+    cache.put(grown, ZoneOffset.UTC, GetRequestTrend.summarize(grown, ZoneOffset.UTC));
+    Files.writeString(file, "");
+    assertNull(cache.get(logFile(file), ZoneOffset.UTC), "Smaller");
   }
 
   @Test
-  void doesNotKeepTheSummaryOfAFileThatChangedWhileItWasRead() throws Exception {
+  void keepsTheSummaryOfAFileThatChangedWhileItWasReadForAMinute() throws Exception {
     Path file = write("a.request.log", line("203.0.113.1", "2026-12-09T00:00:00Z", 200, 1, "a"));
     LogFile listed = logFile(file);
     Files.writeString(file, line("203.0.113.1", "2026-12-09T00:10:00Z", 200, 1, "a") + "\n", java.nio.file.StandardOpenOption.APPEND);
-    RequestTrends cache = new RequestTrends(RequestTrends.MAX_BYTES);
-    cache.put(listed, ZoneOffset.UTC, GetRequestTrend.summarize(listed, ZoneOffset.UTC));
-    assertEquals(0, cache.size());
+    long[] now = {0};
+    RequestTrends cache = new RequestTrends(RequestTrends.MAX_BYTES, () -> now[0]);
+    RequestTrend trend = GetRequestTrend.summarize(listed, ZoneOffset.UTC);
+    cache.put(listed, ZoneOffset.UTC, trend);
+    assertSame(trend, cache.get(logFile(file), ZoneOffset.UTC), "The log being written, read again at most once a minute");
+    now[0] = java.util.concurrent.TimeUnit.SECONDS.toNanos(RequestTrends.FRESH_SECONDS);
+    assertNull(cache.get(logFile(file), ZoneOffset.UTC));
   }
 
   @Test
