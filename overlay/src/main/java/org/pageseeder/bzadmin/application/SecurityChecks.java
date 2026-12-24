@@ -37,6 +37,9 @@ final class SecurityChecks {
   /** The fact with the servlet a check is about. */
   private static final String FACT_SERVLET = "servlet";
 
+  /** The fact with the servlet container the application runs in. */
+  private static final String FACT_CONTAINER = "container";
+
   private SecurityChecks() {
   }
 
@@ -330,7 +333,7 @@ final class SecurityChecks {
    * @return always verify: the request log is set in the container's own configuration.
    */
   static Check requestLogRetention(String container) {
-    return new Check("request-log-retention", Category.LOGGING, Result.VERIFY).fact("container", container);
+    return new Check("request-log-retention", Category.LOGGING, Result.VERIFY).fact(FACT_CONTAINER, container);
   }
 
   /**
@@ -422,7 +425,7 @@ final class SecurityChecks {
    * @return always verify: the {@code Server} header is set in the container's own configuration.
    */
   static Check serverHeader(String container) {
-    return new Check("server-header", Category.CONTAINER, Result.VERIFY).fact("container", container);
+    return new Check("server-header", Category.CONTAINER, Result.VERIFY).fact(FACT_CONTAINER, container);
   }
 
   /**
@@ -430,7 +433,7 @@ final class SecurityChecks {
    * @return always verify: the container's error pages are set in its own configuration.
    */
   static Check errorPages(String container) {
-    return new Check("error-pages", Category.CONTAINER, Result.VERIFY).fact("container", container);
+    return new Check("error-pages", Category.CONTAINER, Result.VERIFY).fact(FACT_CONTAINER, container);
   }
 
   /**
