@@ -90,13 +90,24 @@ public final class IpAddress {
   public Scope scope() {
     int a = this.bytes[0] & 0xFF;
     int b = this.bytes[1] & 0xFF;
-    if (isIpv4()) {
-      if (a == 127) return Scope.LOOPBACK;
-      if (a == 10 || a == 172 && (b & 0xF0) == 16 || a == 192 && b == 168) return Scope.PRIVATE;
-      if (a == 169 && b == 254) return Scope.LINK_LOCAL;
-      if (a == 100 && (b & 0xC0) == 64) return Scope.SHARED;
-      return Scope.PUBLIC;
-    }
+    return isIpv4() ? ipv4Scope(a, b) : ipv6Scope(a, b);
+  }
+
+  /**
+   * @return the scope of an IPv4 address from its first two bytes.
+   */
+  private static Scope ipv4Scope(int a, int b) {
+    if (a == 127) return Scope.LOOPBACK;
+    if (a == 10 || a == 172 && (b & 0xF0) == 16 || a == 192 && b == 168) return Scope.PRIVATE;
+    if (a == 169 && b == 254) return Scope.LINK_LOCAL;
+    if (a == 100 && (b & 0xC0) == 64) return Scope.SHARED;
+    return Scope.PUBLIC;
+  }
+
+  /**
+   * @return the scope of this IPv6 address, given its first two bytes.
+   */
+  private Scope ipv6Scope(int a, int b) {
     if ((a & 0xFE) == 0xFC) return Scope.PRIVATE;
     if (a == 0xFE && (b & 0xC0) == 0x80) return Scope.LINK_LOCAL;
     for (int i = 0; i < 15; i++) {
