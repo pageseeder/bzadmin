@@ -134,11 +134,24 @@
   <xsl:sequence select="if ($origin = ('app', 'bzindex')) then concat('origin-', $origin) else ()"/>
 </xsl:function>
 
+<!--
+  The name of a class after its known package root, starting with a dot: the root is replaced by
+  its label and the subpackages are kept, as in f:abbr-classname.
+
+  @param class the fully qualified class name
+  @return the rest of the name, or an empty string when the class is in no known package
+-->
+<xsl:function name="f:package-relative-name" as="xs:string">
+  <xsl:param name="class" as="xs:string?"/>
+  <xsl:variable name="package" select="f:known-package($class)"/>
+  <xsl:sequence select="if ($package != '') then substring($class, string-length($package) + 1) else ''"/>
+</xsl:function>
+
 <xsl:function name="f:generator-label" as="xs:string">
   <xsl:param name="class" as="xs:string?"/>
   <xsl:variable name="normalized" select="f:generator-class($class)"/>
   <xsl:variable name="origin" select="f:generator-origin($normalized)"/>
-  <xsl:sequence select="if ($origin != '') then concat('[', $origin, '].', tokenize($normalized, '\.')[last()]) else $normalized"/>
+  <xsl:sequence select="if ($origin != '') then concat('[', $origin, ']', f:package-relative-name($normalized)) else $normalized"/>
 </xsl:function>
 
 <!-- Native popovers expose selectable names without changing table layout. -->
@@ -150,7 +163,7 @@
   <xsl:choose>
     <xsl:when test="$origin != ''">
       <div class="generator-name">
-        <button type="button" class="info-button link-button generator-name-button" popovertarget="{$id}" aria-label="{concat(f:generator-label($normalized), ': full class name')}"><span class="{f:origin-class($origin)}">[<xsl:value-of select="$origin"/>]</span><xsl:text>.</xsl:text><xsl:value-of select="tokenize($normalized, '\.')[last()]"/></button>
+        <button type="button" class="info-button link-button generator-name-button" popovertarget="{$id}" aria-label="{concat(f:generator-label($normalized), ': full class name')}"><span class="{f:origin-class($origin)}">[<xsl:value-of select="$origin"/>]</span><xsl:value-of select="f:package-relative-name($normalized)"/></button>
         <div id="{$id}" class="info-popover generator-name-popover" popover="" role="group" aria-label="Full class name">
           <code class="generator-full-name"><xsl:value-of select="$normalized"/></code>
           <button type="button" class="link-button" popovertarget="{$id}" popovertargetaction="hide">Close</button>
