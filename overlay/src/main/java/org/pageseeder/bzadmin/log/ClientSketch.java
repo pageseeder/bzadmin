@@ -8,7 +8,7 @@ import org.pageseeder.berlioz.Beta;
 import org.jspecify.annotations.Nullable;
 
 /**
- * An estimate of the number of distinct clients, with HyperLogLog: {@value #REGISTERS} registers of
+ * An estimate of the number of distinct clients, with HyperLogLog: {@value #REGISTER_COUNT} registers of
  * one byte, and linear counting for small numbers. The standard error is about 3% whatever the
  * number, and the memory is fixed. It holds no client: only the largest rank seen in each register.
  *
@@ -30,10 +30,10 @@ final class ClientSketch {
   static final int PRECISION = 10;
 
   /** The number of registers, and of bytes. */
-  static final int REGISTERS = 1 << PRECISION;
+  static final int REGISTER_COUNT = 1 << PRECISION;
 
-  /** The bias correction of HyperLogLog for {@value #REGISTERS} registers. */
-  private static final double ALPHA = 0.7213 / (1 + 1.079 / REGISTERS);
+  /** The bias correction of HyperLogLog for {@value #REGISTER_COUNT} registers. */
+  private static final double ALPHA = 0.7213 / (1 + 1.079 / REGISTER_COUNT);
 
   private static final long FNV_OFFSET = 0xcbf29ce484222325L;
 
@@ -42,7 +42,7 @@ final class ClientSketch {
   private final byte[] registers;
 
   ClientSketch() {
-    this.registers = new byte[REGISTERS];
+    this.registers = new byte[REGISTER_COUNT];
   }
 
   private ClientSketch(byte[] registers) {
@@ -78,7 +78,7 @@ final class ClientSketch {
 
   /** Keeps the largest value of each register of the two sketches. */
   void merge(ClientSketch other) {
-    for (int i = 0; i < REGISTERS; i++) {
+    for (int i = 0; i < REGISTER_COUNT; i++) {
       if (other.registers[i] > this.registers[i]) this.registers[i] = other.registers[i];
     }
   }
@@ -89,7 +89,7 @@ final class ClientSketch {
   }
 
   /**
-   * @param registers {@value #REGISTERS} registers.
+   * @param registers {@value #REGISTER_COUNT} registers.
    * @return the estimated number of distinct clients.
    */
   static long estimate(byte[] registers) {
@@ -99,9 +99,9 @@ final class ClientSketch {
       sum += Math.scalb(1.0, -register);
       if (register == 0) zeros++;
     }
-    double estimate = ALPHA * REGISTERS * REGISTERS / sum;
+    double estimate = ALPHA * REGISTER_COUNT * REGISTER_COUNT / sum;
     // Linear counting while registers are empty: much more accurate for small numbers
-    if (estimate <= 2.5 * REGISTERS && zeros > 0) estimate = REGISTERS * Math.log((double) REGISTERS / zeros);
+    if (estimate <= 2.5 * REGISTER_COUNT && zeros > 0) estimate = REGISTER_COUNT * Math.log((double) REGISTER_COUNT / zeros);
     return Math.round(estimate);
   }
 
@@ -126,11 +126,11 @@ final class ClientSketch {
   /**
    * @param base64 The registers of a sketch, from {@link #toBase64()}.
    * @return the sketch.
-   * @throws IllegalArgumentException if it is not {@value #REGISTERS} bytes in Base64.
+   * @throws IllegalArgumentException if it is not {@value #REGISTER_COUNT} bytes in Base64.
    */
   static ClientSketch fromBase64(String base64) {
     byte[] registers = Base64.getDecoder().decode(base64);
-    if (registers.length != REGISTERS) throw new IllegalArgumentException("Not " + REGISTERS + " registers: " + registers.length);
+    if (registers.length != REGISTER_COUNT) throw new IllegalArgumentException("Not " + REGISTER_COUNT + " registers: " + registers.length);
     return new ClientSketch(registers);
   }
 

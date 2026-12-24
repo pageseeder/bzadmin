@@ -156,7 +156,7 @@ final class RequestTrend {
     bytes += 16 + 8L * this.bucketStarts.length;
     bytes += 16 + 8L * this.bucketCounts.length;
     bytes += 16 + 8L * this.hourStarts.length;
-    bytes += 16 + this.sketches.length * (24L + ClientSketch.REGISTERS);
+    bytes += 16 + this.sketches.length * (24L + ClientSketch.REGISTER_COUNT);
     return bytes;
   }
 

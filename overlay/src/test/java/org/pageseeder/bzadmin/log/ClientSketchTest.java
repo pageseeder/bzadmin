@@ -102,7 +102,7 @@ final class ClientSketchTest {
     ClientSketch sketch = new ClientSketch();
     for (int n = 0; n < 100; n++) sketch.add(address(n));
     String base64 = sketch.toBase64();
-    assertEquals(ClientSketch.REGISTERS, Base64.getDecoder().decode(base64).length);
+    assertEquals(ClientSketch.REGISTER_COUNT, Base64.getDecoder().decode(base64).length);
     assertEquals(sketch, ClientSketch.fromBase64(base64));
     assertThrows(IllegalArgumentException.class, () -> ClientSketch.fromBase64("AAAA"));
   }
@@ -115,7 +115,7 @@ final class ClientSketchTest {
     assertEquals(1, sketch.registers()[0]);
     // Register 1023, every remaining bit 0: the largest rank
     sketch.addHash(-1L << (64 - ClientSketch.PRECISION));
-    assertEquals(64 - ClientSketch.PRECISION + 1, sketch.registers()[ClientSketch.REGISTERS - 1]);
+    assertEquals(64 - ClientSketch.PRECISION + 1, sketch.registers()[ClientSketch.REGISTER_COUNT - 1]);
   }
 
   private static String address(int n) {

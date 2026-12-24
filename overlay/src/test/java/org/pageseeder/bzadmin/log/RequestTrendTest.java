@@ -240,7 +240,7 @@ final class RequestTrendTest {
     RequestTrend trend = GetRequestTrend.summarize(listed, ZoneOffset.UTC);
     cache.put(listed, ZoneOffset.UTC, trend);
     assertEquals(1, cache.size());
-    assertTrue(cache.bytes() > ClientSketch.REGISTERS);
+    assertTrue(cache.bytes() > ClientSketch.REGISTER_COUNT);
     assertSame(trend, cache.get(logFile(file), ZoneOffset.UTC));
     assertNull(cache.get(logFile(file), ZoneId.of("Australia/Sydney")), "Another zone");
 
