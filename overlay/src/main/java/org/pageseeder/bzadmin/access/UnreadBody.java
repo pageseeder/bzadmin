@@ -48,10 +48,9 @@ final class UnreadBody {
       while (discarded < length && (read = in.read(buffer, 0, (int) Math.min(buffer.length, length - discarded))) >= 0) {
         discarded += read;
       }
-    } catch (IllegalStateException ex) {
-      // Already read with getReader(): nothing left to discard here
-    } catch (IOException ex) {
-      // The client stopped sending, or closed the connection
+    } catch (IllegalStateException | IOException ex) {
+      // Already read with getReader(), or the client stopped sending or closed the connection:
+      // nothing left to discard here
     }
     return discarded;
   }
