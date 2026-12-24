@@ -776,6 +776,7 @@ final class LogsXsltTest {
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=404\" title=\"Show only the requests with this status\">404</a>"), html);
     assertTrue(html.contains("<span class=\"request-key slot-4\"></span><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=5xx\""), html);
     assertTrue(html.contains("<td class=\"number\" data-sort=\"6\">60.0%</td>"), html);
+    assertTrue(html.contains("<div class=\"request-chart request-status-codes\">"), html);
     // Hours, every hour shown, stacked by class of status from 5xx, on a linear or a log scale
     assertTrue(html.contains("unit=\"requests\" labels=\"2026-12-09 00:00,2026-12-09 01:00,2026-12-09 02:00\" series=\"5xx,4xx,3xx,2xx\" stacks=\"0,1,0,3;0,0,0,0;1,2,0,3\" scale=\"linear\" ticks=\"00,01,02\""), html);
     assertTrue(html.contains("<bar-chart class=\"request-hours-log\""), html);
@@ -881,6 +882,29 @@ final class LogsXsltTest {
     // NCSA only: no referrer, no panel
     String none = requests("", content("logs-requests", "ok", REQUESTS.replaceFirst("<referers .*?</referers>", "<referers overflow='false'/>")));
     assertFalse(none.contains("request-referers"), none);
+  }
+
+  @Test
+  void showsTheCodesOfOneClassOfStatus() throws Exception {
+    String statuses = "<statuses><status code='200' class='2xx' count='6'/><status code='404' class='4xx' count='3'/><status code='503' class='5xx' count='1'/></statuses>";
+    // Every status in one class: the codes, the most common first, in shades of the class
+    String codes = requests("", content("logs-requests", "ok", REQUESTS.replace(statuses,
+        "<statuses><status code='401' class='4xx' count='2'/><status code='404' class='4xx' count='5'/><status code='400' class='4xx' count='2'/></statuses>")));
+    assertTrue(codes.contains("<div class=\"request-chart request-status-codes is-single-class class-slot-3\">"), codes);
+    assertTrue(codes.contains("<pie-chart values=\"5,2,2\" labels=\"404,400,401\" aria-hidden=\"true\">"), codes);
+    assertTrue(codes.contains("<span class=\"request-key shade-1\"></span><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=4xx\""), codes);
+    assertTrue(codes.contains("<span class=\"request-key shade-3\"></span>"), codes);
+    // More than six codes: the five most common, then the others together
+    StringBuilder many = new StringBuilder("<statuses>");
+    for (int i = 0; i < 8; i++) many.append("<status code='40").append(i).append("' class='4xx' count='").append(10 - i).append("'/>");
+    many.append("</statuses>");
+    String others = requests("", content("logs-requests", "ok", REQUESTS.replace(statuses, many.toString())));
+    assertTrue(others.contains("<pie-chart values=\"10,9,8,7,6,12\" labels=\"400,401,402,403,404,Other 4xx\" aria-hidden=\"true\">"), others);
+    assertEquals(3, others.split("request-key shade-6").length - 1, others);
+    // A class beyond 5xx keeps the chart of the classes
+    String other = requests("", content("logs-requests", "ok", REQUESTS.replace(statuses, "<statuses><status code='101' class='1xx' count='4'/></statuses>")));
+    assertTrue(other.contains("labels=\"2xx,3xx,4xx,5xx,Other\""), other);
+    assertFalse(other.contains("is-single-class"), other);
   }
 
   @Test

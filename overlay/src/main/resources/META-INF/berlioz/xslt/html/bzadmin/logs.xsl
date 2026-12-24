@@ -1366,7 +1366,9 @@
 
 <!--
   The requests by status: a pie chart of the status classes, each class always in the same colour,
-  with the table of the codes as its key and accessible form
+  with the table of the codes as its key and accessible form. When every status is in one class from
+  2xx to 5xx, such as with the filter 4xx, the chart shows the codes instead, the most common first
+  in shades of the colour of the class: at most six slices, the sixth the other codes together.
 -->
 <xsl:template match="statuses" mode="bzadmin-request-counts">
   <xsl:param name="log" as="element(request-log)"/>
@@ -1374,6 +1376,15 @@
   <xsl:variable name="counts" select="for $c in $classes return sum(status[@class = $c]/@count)"/>
   <xsl:variable name="other" select="sum(status[not(@class = $classes)]/@count)"/>
   <xsl:variable name="methods" select="../methods[* or @overflow = 'true']"/>
+  <xsl:variable name="single" select="if (count(distinct-values(status/@class)) = 1 and status[1]/@class = $classes) then status[1] else ()"/>
+  <xsl:variable name="ranked" as="element(status)*">
+    <xsl:perform-sort select="status[$single]">
+      <xsl:sort select="number(@count)" order="descending"/>
+      <xsl:sort select="string(@code)"/>
+    </xsl:perform-sort>
+  </xsl:variable>
+  <xsl:variable name="shown" select="if (count($ranked) le 6) then $ranked else $ranked[position() le 5]"/>
+  <xsl:variable name="rest" select="sum($ranked[position() gt count($shown)]/@count)"/>
   <section class="panel request-statuses" aria-labelledby="request-statuses-title">
     <div class="request-clients-header">
       <h3 id="request-statuses-title">Status</h3>
@@ -1385,8 +1396,16 @@
         </fieldset>
       </xsl:if>
     </div>
-    <div class="request-chart request-status-codes">
-      <pie-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"/>
+    <div class="request-chart request-status-codes{if ($single) then concat(' is-single-class class-slot-', f:status-slot($single/@code)) else ''}">
+      <xsl:choose>
+        <xsl:when test="$single">
+          <pie-chart values="{string-join((for $s in $shown return string($s/@count), if ($rest gt 0) then string($rest) else ()), ',')}"
+                     labels="{string-join(($shown/string(@code), if ($rest gt 0) then concat('Other ', $single/@class) else ()), ',')}" aria-hidden="true"/>
+        </xsl:when>
+        <xsl:otherwise>
+          <pie-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"/>
+        </xsl:otherwise>
+      </xsl:choose>
       <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by status"><sortable-table>
       <table class="basic-table request-counts-table" aria-label="Requests by status">
         <thead><tr><th class="number">Status</th><th>Class</th><th class="number">Requests</th><th class="number">Share</th></tr></thead>
@@ -1394,9 +1413,12 @@
           <xsl:for-each select="status">
             <xsl:sort select="number(@count)" order="descending"/>
             <xsl:variable name="slot" select="f:status-slot(@code)"/>
+            <xsl:variable name="status" select="."/>
+            <!-- The key of a code in its slice, when the chart shows the codes, else of its class -->
+            <xsl:variable name="key" select="if ($single) then concat('shade-', min((for $i in 1 to count($ranked) return if ($ranked[$i] is $status) then $i else (), 6))) else concat('slot-', $slot)"/>
             <tr>
               <td class="number" data-sort="{@code}"><a href="{f:request-url($log, 'status', @code)}" title="Show only the requests with this status"><xsl:value-of select="@code"/></a></td>
-              <td data-sort="{@class}"><span class="request-key slot-{$slot}"/><a href="{f:request-url($log, 'status', @class)}" title="Show only the requests with this class of status"><xsl:value-of select="if ($slot = 5) then concat(@class, ' (other)') else @class"/></a></td>
+              <td data-sort="{@class}"><span class="request-key {$key}"/><a href="{f:request-url($log, 'status', @class)}" title="Show only the requests with this class of status"><xsl:value-of select="if ($slot = 5) then concat(@class, ' (other)') else @class"/></a></td>
               <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
               <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>
             </tr>
