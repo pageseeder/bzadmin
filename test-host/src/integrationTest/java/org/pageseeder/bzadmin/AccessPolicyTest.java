@@ -773,8 +773,8 @@ final class AccessPolicyTest {
       this.host.get(page);
       String html = this.host.get(page).body();
       assertFalse(html.contains("bzadmin.guard"), page);
-      assertTrue(html.contains("<span class=\"generator-origin\">[berlioz]</span>.ListLibraries"), page);
-      assertTrue(html.contains("<span class=\"generator-origin\">[bzadmin]</span>.GetApplicationSummary"), page);
+      assertTrue(html.contains("<span class=\"generator-origin\">[berlioz]</span>.system.ListLibraries"), page);
+      assertTrue(html.contains("<span class=\"generator-origin\">[bzadmin]</span>.application.GetApplicationSummary"), page);
     }
 
     @Test
