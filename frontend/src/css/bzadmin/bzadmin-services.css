@@ -44,6 +44,7 @@
     }
 
     .generator-package {
+      font-family: var(--font-default);
       font-size: 0.875rem;
       font-weight: normal;
       color: var(--text-muted);
