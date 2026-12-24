@@ -249,12 +249,23 @@
 </xsl:function>
 
 <!--
+  Returns a date and time in full for a tooltip, in the time zone of the server, with its offset from
+  UTC: '23 Oct 2026 at 10:02:03 +11:00'. The offset is the current one, also across a change of
+  daylight saving time.
+  @param datetime The date and time, in any time zone
+-->
+<xsl:function name="f:datetime-title" as="xs:string">
+  <xsl:param name="datetime" as="xs:dateTime"/>
+  <xsl:sequence select="format-dateTime(adjust-dateTime-to-timezone($datetime), '[D1] [MNn,*-3] [Y0001] at [H01]:[m01]:[s01] [Z]')"/>
+</xsl:function>
+
+<!--
   Return a long string representation of a duration
   @param time The time in seconds
 -->
 <xsl:function name="f:datetime-diff">
   <xsl:param name="datetime" as="xs:dateTime"/>
-  <time title="{format-dateTime($datetime, '[D1] [MNn,*-3] [Y0001] at [H01]:[m01]:[s01]')}" datetime="{$datetime}">
+  <time title="{f:datetime-title($datetime)}" datetime="{$datetime}">
     <xsl:variable name="now"      select="current-dateTime()"/>
     <xsl:variable name="past"     select="$datetime lt $now"/>
     <xsl:variable name="diff"     select="if ($past) then $now - $datetime else $datetime - $now"/>
@@ -277,7 +288,7 @@
 -->
 <xsl:function name="f:last-modified">
   <xsl:param name="datetime" as="xs:dateTime"/>
-  <time title="{format-dateTime($datetime, '[D1] [MNn,*-3] [Y0001] at [H01]:[m01]:[s01]')}" datetime="{$datetime}">
+  <time title="{f:datetime-title($datetime)}" datetime="{$datetime}">
     <xsl:variable name="now"      select="current-dateTime()"/>
     <xsl:variable name="past"     select="$datetime lt $now"/>
     <xsl:variable name="diff"     select="if ($past) then $now - $datetime else $datetime - $now"/>

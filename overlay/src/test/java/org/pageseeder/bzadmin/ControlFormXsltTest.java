@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.StringReader;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import javax.xml.transform.stream.StreamSource;
 
@@ -100,7 +103,10 @@ final class ControlFormXsltTest {
   @Test
   void resetETagsSaved() throws Exception {
     String html = renderServices("true", " etags-reset='2026-01-02T03:04:05Z' etags-saved='true'");
-    assertTrue(html.contains("Last reset <time title=\"2 Jan 2026 at 03:04:05\" datetime=\"2026-01-02T03:04:05Z\">"), html);
+    // The tooltip is in the time zone of the server, with its offset
+    String title = OffsetDateTime.parse("2026-01-02T03:04:05Z").withOffsetSameInstant(OffsetDateTime.now().getOffset())
+        .format(DateTimeFormatter.ofPattern("d MMM yyyy 'at' HH:mm:ss xxx", Locale.ENGLISH));
+    assertTrue(html.contains("Last reset <time title=\"" + title + "\" datetime=\"2026-01-02T03:04:05Z\">"), html);
     assertFalse(html.contains("not writable"), html);
   }
 

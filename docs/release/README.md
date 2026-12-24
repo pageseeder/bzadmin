@@ -78,6 +78,9 @@ for backward compatibility: nothing needs to change.
 Shortened generator names keep their subpackages, as in `[app].catalog.ListItems` instead of `[app].ListItems`, so that
 classes with the same name in different packages can be told apart.
 
+The tooltips of relative times, such as `3 mins ago` in the Logs and Files pages, give the date and time in the time zone
+of the server, with its offset. They were in UTC, without saying so.
+
 Options that apply at once, such as Hide idle threads or Full width, are shown as switches instead of checkboxes.
 
 Select boxes are as high as text inputs, in Safari too.
