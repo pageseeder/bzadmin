@@ -2094,7 +2094,11 @@
     </section>
     <section class="panel trend-clients" aria-labelledby="trend-clients-title">
       <div class="request-clients-header">
-        <h3 id="trend-clients-title">Active clients by hour</h3>
+        <h3 id="trend-clients-title">Active clients by hour <button type="button" class="info-button link-button" popovertarget="trend-clients-about" aria-label="About active clients"><svg-icon name="info-circle"/></button></h3>
+        <div id="trend-clients-about" class="info-popover" popover="">
+          <p>The distinct pairs of address and User Agent that made a request in the hour, robots and tools excluded, estimated within about 3%.</p>
+          <p>They are not people: those who share an address and a browser count once, and a device whose address changes counts more than once. The numbers of different hours cannot be added.</p>
+        </div>
       </div>
       <xsl:choose>
         <xsl:when test="$trends/@proxy">
@@ -2112,8 +2116,6 @@
             <xsl:with-param name="step" select="60"/>
           </xsl:call-template>
           <xsl:sequence select="$legend"/>
-          <p class="muted">The distinct pairs of address and User Agent that made a request in the hour, robots and tools excluded, estimated within about 3%.
-            They are not people: those who share an address and a browser count once, and a device whose address changes counts more than once. The numbers of different hours cannot be added.</p>
         </xsl:otherwise>
       </xsl:choose>
     </section>
