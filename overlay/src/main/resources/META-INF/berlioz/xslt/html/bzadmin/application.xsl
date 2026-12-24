@@ -463,17 +463,22 @@
 </xsl:template>
 
 <!--
-  The statistics table in the performance view: the times in microseconds, the counts of each
-  class of statuses and the calls
+  The statistics table in the performance view: the times in microseconds, the share of the time of
+  all the generators, the counts of each class of statuses and the calls. The shares are of every
+  generator, not only the rows, so that a package keeps its share when the table is filtered.
 -->
 <xsl:template match="statistics" mode="bzadmin-application-performance-table">
   <xsl:param name="rows" as="element(statistic)*" select="statistic"/>
+  <xsl:variable name="all-time" select="sum(for $s in statistic return f:generator-time($s))" as="xs:double"/>
   <table class="basic-table statistics-table is-panel" aria-label="Generator performance" data-columns="performance">
     <thead>
       <tr>
         <th></th>
         <th colspan="3">ETag (&#xb5;s)</th>
         <th colspan="3">Process (&#xb5;s)</th>
+        <th class="time-share">Time <button type="button" class="info-button link-button" popovertarget="statistics-info-time" aria-label="About the share of time"><svg-icon name="info-circle"/></button>
+          <span id="statistics-info-time" class="info-popover" popover="">The time of all the calls of a generator, ETag and process, as a share of the time of all the generators, also when the table is filtered by package. A fast generator called often can take more time than the slowest one. XSLT is not included.</span>
+        </th>
         <th colspan="4">Status</th>
         <th></th>
       </tr>
@@ -485,6 +490,7 @@
         <th class="number">Min</th>
         <th class="number">Max</th>
         <th class="number">Avg</th>
+        <th class="time-share number">Share</th>
         <xsl:for-each select="$bzadmin-status-classes">
           <th class="status number"><abbr title="{@label}"><xsl:value-of select="@code"/>xx</abbr></th>
         </xsl:for-each>
@@ -500,6 +506,7 @@
         <td></td>
         <td></td>
         <td></td>
+        <td class="time-share"><xsl:value-of select="f:share-of-time(sum(for $s in $rows return f:generator-time($s)), $all-time)"/></td>
         <xsl:variable name="counts" select="$rows/status/@*"/>
         <xsl:for-each select="$bzadmin-status-classes">
           <xsl:variable name="total" select="f:status-class-count($counts, xs:integer(@code))"/>
@@ -524,6 +531,12 @@
         <td><xsl:if test="number(@max-process) = 0"><xsl:attribute name="class">muted</xsl:attribute></xsl:if><xsl:value-of select="f:count(@max-process)"/></td>
         <td class="avg{if (@avg-process > 100000) then ' mark' else ''}{f:muted-zero(@avg-process)} {$process-trend}">
           <span title="Average over the last 10: {if (@avg-last-process > 0) then f:count(@avg-last-process) else '&#x2013;'}"><xsl:value-of select="f:count(@avg-process)"/><svg-icon name="arrow-{$process-trend}"/></span>
+        </td>
+        <xsl:variable name="time" select="f:generator-time(.)"/>
+        <td class="time-share{if ($time = 0) then ' muted' else ''}" data-sort="{format-number($time, '0')}">
+          <span title="Total: {format-number($time div 1000, '#,##0.0')} ms"><xsl:value-of select="f:share-of-time($time, $all-time)"/></span>
+          <!-- For the eyes only: the percentage says the same -->
+          <xsl:if test="$time gt 0"><svg class="share-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{format-number($time div $all-time * 100, '0.0#')}" height="1"/></svg></xsl:if>
         </td>
         <xsl:variable name="counts" select="status/@*"/>
         <xsl:for-each select="$bzadmin-status-classes">
@@ -630,6 +643,26 @@
   <xsl:variable name="total" select="$statistic/@*[local-name() = concat('total-', $kind)]"/>
   <xsl:sequence select="if ($total) then number($total)
                         else number(($statistic/@*[local-name() = concat('avg-', $kind)], 0)[1]) * number($statistic/@count)"/>
+</xsl:function>
+
+<!--
+  Returns the time of all the calls of a generator in microseconds: ETag and process
+-->
+<xsl:function name="f:generator-time" as="xs:double">
+  <xsl:param name="statistic" as="element(statistic)"/>
+  <xsl:sequence select="f:total-time($statistic, 'etag') + f:total-time($statistic, 'process')"/>
+</xsl:function>
+
+<!--
+  Returns a share of the time of all the generators as a percentage with one decimal: '<0.1%' when
+  it would round to zero, and a dash when no time was measured
+-->
+<xsl:function name="f:share-of-time" as="xs:string">
+  <xsl:param name="time" as="xs:double"/>
+  <xsl:param name="all"  as="xs:double"/>
+  <xsl:sequence select="if ($all = 0) then '&#x2014;'
+                        else if ($time gt 0 and $time div $all lt 0.0005) then '&lt;0.1%'
+                        else format-number($time div $all, '0.0%')"/>
 </xsl:function>
 
 <!--

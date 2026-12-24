@@ -229,6 +229,35 @@ final class DiagnosticsXsltTest {
   }
 
   @Test
+  void showsTheShareOfTimeOfEachGenerator() throws Exception {
+    // A fast generator called often takes more time than the slowest; totals when reported, else averages times calls
+    String times = "<statistics>"
+        + "<statistic generator='org.example.web.Often' count='1000' avg-etag='100' avg-process='650' total-etag='100000' total-process='650000'/>"
+        + "<statistic generator='org.example.app.Slow' count='1' avg-etag='0' avg-process='249900'/>"
+        + "<statistic generator='org.example.app.Tiny' count='1' avg-etag='0' avg-process='100'/>"
+        + "<statistic generator='org.example.app.Zero' count='1' avg-etag='0' avg-process='0'/>"
+        + "</statistics>";
+    String html = statistics(times, "performance");
+    assertTrue(html.contains("<th class=\"time-share number\">Share</th>"), html);
+    assertTrue(html.contains("<td class=\"time-share\" data-sort=\"750000\"><span title=\"Total: 750.0 ms\">75.0%</span>"
+        + "<svg class=\"share-bar\" viewBox=\"0 0 100 1\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect width=\"75.0\" height=\"1\"></rect></svg></td>"), html);
+    assertTrue(html.contains("data-sort=\"249900\"><span title=\"Total: 249.9 ms\">25.0%</span>"), html);
+    assertTrue(html.contains("data-sort=\"100\"><span title=\"Total: 0.1 ms\">&lt;0.1%</span>"), html);
+    assertTrue(html.contains("<td class=\"time-share muted\" data-sort=\"0\"><span title=\"Total: 0.0 ms\">0.0%</span></td>"), html);
+    assertTrue(html.contains("<td class=\"time-share\">100.0%</td>"), html);
+
+    // Still of every generator when filtered; the total is the share of the package
+    String app = statistics(times, "performance", "org.example.app");
+    assertTrue(app.contains("<span title=\"Total: 249.9 ms\">25.0%</span>"), app);
+    assertFalse(app.contains("75.0%"), app);
+    assertTrue(app.contains("<td class=\"time-share\">25.0%</td>"), app);
+
+    // No time measured, or no generator
+    assertTrue(statistics("<statistics/>", "performance").contains("<td class=\"time-share\">—</td>"));
+    assertFalse(statistics(times, "status-codes").contains("time-share"));
+  }
+
+  @Test
   void showsOnlyTheTimeWhenTheStatisticsStartedToday() throws Exception {
     OffsetDateTime since = OffsetDateTime.now().withSecond(0).withNano(0);
     String html = page("bzadmin-application", "statistics", "<statistics since='" + since.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")) + "'/>");

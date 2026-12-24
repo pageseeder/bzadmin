@@ -53,6 +53,23 @@
       background-color: var(--surface-subtle);
     }
 
+    /* The share of the time of all the generators, over its bar */
+    td.time-share {
+      font-variant-numeric: tabular-nums;
+    }
+    .share-bar {
+      /* A fixed width: the room is for the names of the generators */
+      display: block;
+      width: 5rem;
+      height: 0.25rem;
+      margin: var(--space-1) 0 0 auto;
+      border-radius: var(--radius-sm);
+      background: var(--meter-track);
+      rect {
+        fill: var(--accent);
+      }
+    }
+
     /* The sums: the total of each class of status codes and the calls, the calls in bold */
     tbody :is(td.total, td.calls) {
       background-color: var(--table-sum);
