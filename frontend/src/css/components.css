@@ -519,6 +519,9 @@ svg-icon {
   &.ok {
     color: var(--success-text);
   }
+  &.info {
+    color: var(--text-muted);
+  }
   &.error {
     color: var(--error-text);
   }

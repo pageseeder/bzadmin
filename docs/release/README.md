@@ -85,6 +85,10 @@ Options that apply at once, such as Hide idle threads or Full width, are shown a
 
 Select boxes are as high as text inputs, in Safari too.
 
+Icons are consistent across pages: Refresh, which only reads the view again, no longer has the same icon as the buttons
+that reload the configuration, services or redirect rules, and resets of statistics and ETags have their own. Removing
+a cache key that does not exist is no longer shown as a success.
+
 Keyboard and accessibility fixes in admin pages:
 
 - The keyboard focus is no longer lost after reloading the configuration, services or redirect rules, resetting the

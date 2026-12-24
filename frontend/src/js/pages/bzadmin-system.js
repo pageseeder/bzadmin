@@ -20,7 +20,7 @@ function livePoll(container, update) {
   if (!toggle) return null;
   const setState = (on) => {
     container.classList.toggle('on', on);
-    toggle.querySelector('svg-icon')?.setAttribute('name', on ? 'pause-circle' : 'play-circle');
+    toggle.querySelector('svg-icon')?.setAttribute('name', on ? 'stop' : 'play');
     const label = toggle.querySelector('span');
     if (label) label.textContent = on ? 'Stop' : 'Start';
   };

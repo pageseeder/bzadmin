@@ -84,7 +84,7 @@
       <xsl:with-param name="path"     select="'/bzadmin/api/services/reload'"/>
       <xsl:with-param name="scope"    select="'services'"/>
       <xsl:with-param name="label"    select="'Reload services'"/>
-      <xsl:with-param name="icon"     select="'refresh'"/>
+      <xsl:with-param name="icon"     select="'reload'"/>
       <xsl:with-param name="disabled" select="$disabled"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-control-form">
@@ -92,7 +92,7 @@
       <xsl:with-param name="path"     select="'/bzadmin/api/etags/reset'"/>
       <xsl:with-param name="scope"    select="'etags'"/>
       <xsl:with-param name="label"    select="'Reset ETags'"/>
-      <xsl:with-param name="icon"     select="'recycle'"/>
+      <xsl:with-param name="icon"     select="'undo'"/>
       <xsl:with-param name="class"    select="'button alert'"/>
       <xsl:with-param name="disabled" select="$disabled"/>
       <xsl:with-param name="description" as="node()*">Gives every response of the services a new ETag, so that browsers, proxies and CDNs download each of them again instead of revalidating it.

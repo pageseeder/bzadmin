@@ -381,7 +381,7 @@
   <p class="actions">
     <button type="button" data-href="{f:to-path('/bzadmin/application/statistics')}{if ($query != '') then concat('?', $query) else ''}" id="refresh-statistics" class="button hollow"><svg-icon name="refresh"/> Refresh</button>
     <xsl:apply-templates select="statistics/@since" mode="bzadmin-application-since"/>
-    <button type="button" data-href="{f:xml-url('/bzadmin/api/application/statistics/reset')}" id="reset-statistics" class="button alert"><svg-icon name="trash"/> Reset statistics</button>
+    <button type="button" data-href="{f:xml-url('/bzadmin/api/application/statistics/reset')}" id="reset-statistics" class="button alert"><svg-icon name="undo"/> Reset statistics</button>
   </p>
   <xsl:for-each select="statistics">
     <xsl:variable name="rows" select="if ($package = '') then statistic else statistic[f:in-package(@generator, $package)]"/>
@@ -1013,7 +1013,7 @@
     </xsl:when>
     <xsl:when test="@environment = 'development'">
       <div class="warning callout security-environment">
-        <p><svg-icon name="warning"/> Development hint: diagnostic and local settings are shown as expected. Change it if this host is not used for development.</p>
+        <p><svg-icon name="lightbulb"/> Development hint: diagnostic and local settings are shown as expected. Change it if this host is not used for development.</p>
       </div>
     </xsl:when>
     <xsl:when test="not(@environment)">

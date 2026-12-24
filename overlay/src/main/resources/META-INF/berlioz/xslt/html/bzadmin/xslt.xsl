@@ -81,7 +81,7 @@
       <xsl:with-param name="path"     select="'/bzadmin/api/xslt/cache/clear'"/>
       <xsl:with-param name="scope"    select="'xslt'"/>
       <xsl:with-param name="label"    select="'Clear XSLT cache'"/>
-      <xsl:with-param name="icon"     select="'recycle'"/>
+      <xsl:with-param name="icon"     select="'trash'"/>
       <xsl:with-param name="class"    select="if (@xslt-cache = 'manual') then 'button success' else 'button hollow'"/>
       <xsl:with-param name="disabled-description-id" select="if (@xslt-cache = 'no') then 'xslt-key-metrics' else ''"/>
       <xsl:with-param name="disabled" as="node()*">

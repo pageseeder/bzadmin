@@ -146,7 +146,7 @@
           <xsl:with-param name="path"     select="'/bzadmin/api/redirects/reload'"/>
           <xsl:with-param name="scope"    select="'redirects'"/>
           <xsl:with-param name="label"    select="'Reload rules'"/>
-          <xsl:with-param name="icon"     select="'refresh'"/>
+          <xsl:with-param name="icon"     select="'reload'"/>
           <xsl:with-param name="disabled" as="node()*">
             <xsl:sequence select="$disabled"/>
             <xsl:if test="empty($disabled) and not(../content[@name='redirect-filters']/redirect-filters/filter[@status = ('not-loaded', 'failed', 'loaded')])">No filter with a <code>config</code> file to reload</xsl:if>
@@ -160,7 +160,7 @@
           <xsl:with-param name="path"     select="'/bzadmin/api/config/reload'"/>
           <xsl:with-param name="scope"    select="'config'"/>
           <xsl:with-param name="label"    select="'Reload configuration'"/>
-          <xsl:with-param name="icon"     select="'refresh'"/>
+          <xsl:with-param name="icon"     select="'reload'"/>
           <xsl:with-param name="disabled" select="$disabled"/>
           <xsl:with-param name="description" as="node()*">Reloads the global configuration only. Berlioz keeps the last valid configuration if the file fails to load.</xsl:with-param>
         </xsl:call-template>
@@ -171,7 +171,7 @@
       <xsl:with-param name="path"     select="'/bzadmin/api/reload'"/>
       <xsl:with-param name="scope"    select="'config,services,xslt,redirects'"/>
       <xsl:with-param name="label"    select="'Reload all'"/>
-      <xsl:with-param name="icon"     select="'refresh'"/>
+      <xsl:with-param name="icon"     select="'reload'"/>
       <xsl:with-param name="class"    select="'button alert'"/>
       <xsl:with-param name="disabled" select="$disabled"/>
       <xsl:with-param name="description" as="node()*">Reloads the configuration and the services, clears the XSLT cache and reloads the redirect rules, so that they stay consistent.

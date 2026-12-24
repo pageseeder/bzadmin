@@ -88,7 +88,8 @@ if (heading) {
       const body = new URLSearchParams({ ...identity, key, 'key-type': type });
       const xml = await fetchDocument(section.dataset.remove, 'application/xml', { method: 'POST', body });
       const removed = xml.querySelector('remove-cache-entry')?.getAttribute('removed') === 'true';
-      flash(fields, removed ? 'Entry removed' : 'No entry with this key');
+      if (removed) flash(fields, 'Entry removed');
+      else flash(fields, 'No entry with this key', { type: 'info' });
     } catch {
       flash(fields, 'Unable to remove entry', { type: 'error' });
     }

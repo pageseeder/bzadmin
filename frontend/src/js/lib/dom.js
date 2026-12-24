@@ -104,13 +104,13 @@ export function dim(element, dimmed) {
 
 /**
  * Display a message after an element, replacing its previous message. Errors stay until
- * dismissed or cleared; successful status messages fade out after the timeout.
+ * dismissed or cleared; other messages fade out after the timeout.
  *
  * @param {Element} anchor the message is inserted after this element
  * @param {string} text
  * @param {object} [options]
- * @param {'ok'|'error'} [options.type='ok']
- * @param {number} [options.timeout=3000] milliseconds before a success message fades out
+ * @param {'ok'|'info'|'error'} [options.type='ok'] `info` for a neutral outcome, e.g. nothing to do
+ * @param {number} [options.timeout=3000] milliseconds before a message that is not an error fades out
  * @returns {HTMLElement} the message element
  */
 export function flash(anchor, text, { type = 'ok', timeout = 3000 } = {}) {
@@ -120,7 +120,7 @@ export function flash(anchor, text, { type = 'ok', timeout = 3000 } = {}) {
   if (type === 'error') message.setAttribute('role', 'alert');
   else announce(text);
   const icon = document.createElement('svg-icon');
-  icon.setAttribute('name', type);
+  icon.setAttribute('name', type === 'info' ? 'info-circle' : type);
   message.append(icon, ` ${text}`);
   if (type === 'error') {
     const dismiss = document.createElement('button');

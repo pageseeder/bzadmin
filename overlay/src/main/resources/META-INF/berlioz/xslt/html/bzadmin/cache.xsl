@@ -208,7 +208,7 @@
               <td><xsl:value-of select="f:cache-statistics-status(statistics)"/></td>
               <td>
                 <div class="actions">
-                  <a class="button hollow" href="{f:to-path('/bzadmin/cache/info')}{$query}" title="Information and configuration" aria-label="Info about {@name}"><svg-icon name="cog"/> Info</a>
+                  <a class="button hollow" href="{f:to-path('/bzadmin/cache/info')}{$query}" title="Information and configuration" aria-label="Info about {@name}"><svg-icon name="info-circle"/> Info</a>
                   <xsl:if test="contains(@capabilities, 'entries')">
                     <a class="button hollow" href="{f:to-path('/bzadmin/cache/entries')}{$query}" aria-label="Keys of {@name}"><svg-icon name="eye"/> Keys</a>
                   </xsl:if>
@@ -517,7 +517,7 @@
       <a href="{f:to-path('/bzadmin/cache/entries')}{$query}" class="button hollow"><svg-icon name="eye"/> View keys</a>
     </xsl:if>
     <xsl:if test="entries">
-      <a href="{f:to-path('/bzadmin/cache/info')}{$query}" class="button hollow"><svg-icon name="cog"/> View info</a>
+      <a href="{f:to-path('/bzadmin/cache/info')}{$query}" class="button hollow"><svg-icon name="info-circle"/> View info</a>
     </xsl:if>
     <xsl:if test="f:has-capability(cache, 'clear')">
       <button type="button" class="button alert clear-cache" data-scope="{cache/@scope}"><svg-icon name="trash"/> Clear entries</button>
@@ -535,7 +535,7 @@
     <button type="button" class="button toggle-statistics" data-enable="false"><svg-icon name="stop"/> Disable statistics</button>
   </xsl:if>
   <xsl:if test="f:has-capability(.., 'statistics-reset')">
-    <button type="button" class="button hollow reset-statistics"><svg-icon name="refresh"/> Reset statistics</button>
+    <button type="button" class="button hollow reset-statistics"><svg-icon name="undo"/> Reset statistics</button>
   </xsl:if>
 </xsl:template>
 
