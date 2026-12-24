@@ -1,5 +1,6 @@
 import { announce, clearFlash, copy, dim, flash, isPlainClick, on } from '../lib/dom.js';
 import { describeMatches, highlightPattern, isProblem, matches, toFilter, MAX_FILTER } from '../lib/event-filter.js';
+import { eventSlots } from '../lib/event-slots.js';
 import { keepFocus } from '../lib/focus.js';
 
 /** The most occurrences of the filter highlighted, so that a short filter stays fast. */
@@ -245,6 +246,28 @@ if (page) {
   };
 
   /**
+   * Draws the recent events by time and level, from the rows of the table: those that the filters show,
+   * over the time of all of them. Without any event, there is no chart.
+   */
+  const drawEvents = () => {
+    const section = page.querySelector('#events-chart');
+    const tbody = page.querySelector('table.events tbody');
+    if (!section || !tbody) return;
+    const rows = [...tbody.rows];
+    const { now, offset, captured } = section.dataset;
+    const slots = eventSlots(
+      // The time of an event is the sort key of its first cell, its level the class of its row
+      rows.map((row) => ({ time: Number(row.cells[0]?.dataset.sort), level: row.className, shown: !row.hidden })),
+      { now: Number(now), offset: Number(offset) || 0, replaced: Number(captured) > rows.length }
+    );
+    section.hidden = !slots;
+    if (!slots) return;
+    const chart = section.querySelector('bar-chart');
+    for (const name of ['labels', 'series', 'stacks']) chart.setAttribute(name, slots[name]);
+    section.querySelector('#events-chart-note').textContent = slots.note;
+  };
+
+  /**
    * Shows only the recent events that match the filters (the text, and only the warnings and errors
    * when the box is checked), and says how many; the rows keep their place, so the sort and open stack traces are kept.
    */
@@ -263,6 +286,7 @@ if (page) {
       if (match) shown.push(row);
     }
     highlightEvents(shown, filter);
+    drawEvents();
     status.textContent = describeMatches(shown.length, tbody.rows.length, input.value, problemsOnly);
   };
 
@@ -285,6 +309,7 @@ if (page) {
     filterInput.value = (searchParams.get('q') ?? '').slice(0, MAX_FILTER);
     problemsInput.checked = searchParams.get('level') === 'warn';
     if (filterInput.value || problemsInput.checked) filterEvents();
+    else drawEvents();
     let pending;
     const apply = () => {
       clearTimeout(pending);
@@ -318,6 +343,9 @@ if (page) {
       const tbody = doc.querySelector('table.events tbody');
       if (!tbody) throw new Error('No events in the response');
       table.closest('sortable-table').replaceRows(tbody);
+      // When they were read, for the chart
+      const chart = page.querySelector('#events-chart');
+      if (chart) Object.assign(chart.dataset, doc.querySelector('#events-chart')?.dataset);
       // The filters stay in effect until cleared
       filterEvents();
       for (const selector of ['#recent-metrics', '#recent-threshold-note']) {

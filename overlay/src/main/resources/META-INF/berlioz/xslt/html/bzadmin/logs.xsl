@@ -824,8 +824,19 @@
       </form>
     </div>
   </div>
+  <!--
+    The events by time and level: drawn, described and shown by bzadmin-logs.js from the rows of the table,
+    so that it follows the filters; with the time of the server when they were read and its offset from UTC
+  -->
+  <section id="events-chart" class="panel events-chart" hidden="hidden" aria-labelledby="events-chart-title"
+           data-now="{format-number((current-dateTime() - xs:dateTime('1970-01-01T00:00:00Z')) div xs:dayTimeDuration('PT0.001S'), '0')}"
+           data-offset="{timezone-from-dateTime(current-dateTime()) div xs:dayTimeDuration('PT1M')}" data-captured="{@captured}">
+    <h2 id="events-chart-title">Events over time</h2>
+    <bar-chart role="img" aria-label="Recent log events by time and level" aria-describedby="events-chart-note" aria-details="events-table" unit="events"/>
+    <p id="events-chart-note" class="muted"/>
+  </section>
   <div class="table-scroll" tabindex="0" role="group" aria-label="Recent log events"><sortable-table>
-  <table class="basic-table events is-panel" aria-label="Recent log events">
+  <table id="events-table" class="basic-table events is-panel" aria-label="Recent log events">
     <thead>
       <tr>
         <th class="time">Time</th>

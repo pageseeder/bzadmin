@@ -14,7 +14,7 @@
  *
  * With `unit="requests"`, the values are numbers of requests: the tooltips and the largest value
  * are counts, and `counts` is not used. With `unit="clients"`, the values are estimated numbers of
- * clients: "about 312 clients".
+ * clients: "about 312 clients". With `unit="events"`, they are numbers of log events.
  *
  * With `unit="requests"` and `interval` (the minutes of a slot, such as `15`), the values are the
  * requests of each slot, drawn as their rate an hour, so that charts of different intervals share
@@ -306,7 +306,7 @@ class BarChart extends HTMLElement {
           )
         );
       } else if (stacks) {
-        tips.push(describeStack(label, stacks[i], series));
+        tips.push(describeStack(label, stacks[i], series, unit === 'events' ? unit : 'requests'));
       } else {
         tips.push(describeSlot(label, counted[0][i], counts[i] ?? 0, unit, minutes[0]?.[i]));
       }

@@ -54,6 +54,18 @@
   }
 
   /* The essentials under the size by date: one row of labelled values, wrapping on narrow screens */
+  /* The recent events by time, stacked by level from the errors at the bottom, named in the legend */
+  .events-chart {
+    --chart-stack-1: var(--chart-slice-4);
+    --chart-stack-2: var(--chart-slice-3);
+    --chart-stack-3: var(--chart-slice-1);
+    --chart-stack-4: var(--chart-slice-5);
+    --chart-stack-5: color-mix(in srgb, var(--chart-slice-5) 50%, var(--surface));
+    p {
+      margin: var(--space-3) 0 0;
+      font-size: 0.875rem;
+    }
+  }
   .log-days-description {
     display: flex;
     flex-wrap: wrap;
@@ -499,10 +511,12 @@
     grey), validated as a categorical palette in light and dark mode, in the chart and in the tags of
     the rows; the table beside the chart names each class and gives its count, and each tag its
     code, so colour is never the only key. The text on each fill has a contrast of at least 4.5:1.
-    The Trends view uses the same colours.
+    The Trends view uses the same colours, and the levels of the recent events those of the errors,
+    amber for warnings and blue for information.
   */
   #request-log-view,
-  #request-trend-view {
+  #request-trend-view,
+  .events-chart {
     --chart-slice-1: #066aa2;
     --chart-slice-2: #00b894;
     --chart-slice-3: #f2a600;

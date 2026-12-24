@@ -52,10 +52,10 @@ export function withWeekday(label) {
 
 /**
  * @param {string} slot its label
- * @param {number|null} value the size in bytes, the number of requests with `unit` 'requests', or the
- *   estimated number of clients with `unit` 'clients'; `null` without data
+ * @param {number|null} value the size in bytes, the number of requests with `unit` 'requests', of log
+ *   events with `unit` 'events', or the estimated number of clients with `unit` 'clients'; `null` without data
  * @param {number} count the number of files
- * @param {string} [unit] 'size' (default), 'requests' or 'clients'
+ * @param {string} [unit] 'size' (default), 'requests', 'events' or 'clients'
  * @param {number} [minutes] with `unit` 'requests', the minutes that the requests cover, to give
  *   their rate an hour too
  * @returns {string} the tooltip of a slot, with the day of the week: `Tue 2026-12-01: 2 KB, 2 files`,
@@ -67,6 +67,7 @@ export function describeSlot(slot, value, count, unit = 'size', minutes = 0) {
   const label = withWeekday(slot);
   if (unit !== 'size' && value === null) return `${label}: Not in the file`;
   if (unit === 'requests') return `${label}: ${describeValue(value ?? 0, unit, minutes)}`;
+  if (unit === 'events') return `${label}: ${describeEvents(value ?? 0)}`;
   if (unit === 'clients') return `${label}: ${describeClients(value ?? 0)}`;
   if (value === null) return `${label}: No file`;
   return `${label}: ${formatSize(value)}, ${formatCount(count)} ${count === 1 ? 'file' : 'files'}`;
@@ -74,15 +75,21 @@ export function describeSlot(slot, value, count, unit = 'size', minutes = 0) {
 
 /**
  * @param {number} max the largest value
- * @param {string} [unit] 'size' (default), 'requests' or 'clients'
+ * @param {string} [unit] 'size' (default), 'requests', 'events' or 'clients'
  * @param {boolean} [hourly] with `unit` 'requests', whether the values are rates an hour
  * @returns {string} the label of the largest value, above the bars: `1,203 requests`,
  *   `1,200 requests an hour`
  */
 export function describeMax(max, unit = 'size', hourly = false) {
+  if (unit === 'events') return describeEvents(max);
   if (unit === 'clients') return describeClients(max);
   if (unit === 'requests' && hourly) return `${formatRate(max)} ${max === 1 ? 'request' : 'requests'} an hour`;
   return unit === 'requests' ? `${formatCount(max)} ${max === 1 ? 'request' : 'requests'}` : formatSize(max);
+}
+
+/** @returns {string} `1,203 events`, `1 event`, `no events` */
+function describeEvents(n) {
+  return n === 0 ? 'no events' : `${formatCount(n)} ${n === 1 ? 'event' : 'events'}`;
 }
 
 /**
@@ -126,18 +133,19 @@ export function scaled(value, max, scale = 'linear') {
 
 /**
  * @param {string} label
- * @param {number[]} values the requests of each series
+ * @param {number[]} values the requests, or events, of each series
  * @param {string[]} series the names of the series, bottom to top
- * @returns {string} the tooltip of a stacked slot, with the series that have requests from the top:
+ * @param {string} [unit] 'requests' (default) or 'events'
+ * @returns {string} the tooltip of a stacked slot, with the series that have some from the top:
  *   `Wed 2026-12-09 14:00: 1,203 requests (2xx 1,191, 4xx 10, 5xx 2)`
  */
-export function describeStack(label, values, series) {
+export function describeStack(label, values, series, unit = 'requests') {
   const total = values.reduce((sum, v) => sum + v, 0);
   const parts = series
     .map((name, i) => [name, values[i] ?? 0])
     .filter(([, v]) => v > 0)
     .reverse();
-  const text = describeSlot(label, total, 0, 'requests');
+  const text = describeSlot(label, total, 0, unit);
   if (parts.length === 0) return text;
   // A single series is named without its count, the total of the slot
   if (parts.length === 1) return `${text} (${parts[0][0]})`;

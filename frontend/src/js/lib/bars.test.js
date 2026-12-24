@@ -123,3 +123,14 @@ test('gives the rate an hour of requests by interval', () => {
     '14:00–14:15\nWed 23 Dec: 300 requests, 1,200 an hour\nAverage: 12.5 requests, 75 an hour'
   );
 });
+
+test('describes slots of log events', () => {
+  assert.equal(describeSlot('14:00–14:05', 1, 0, 'events'), '14:00–14:05: 1 event');
+  assert.equal(describeMax(1203, 'events'), '1,203 events');
+  assert.equal(describeMax(0, 'events'), 'no events');
+  assert.equal(
+    describeStack('2026-12-09 14:00–14:05', [2, 0, 10], ['Error', 'Warning', 'Info'], 'events'),
+    'Wed 2026-12-09 14:00–14:05: 12 events (Info 10, Error 2)'
+  );
+  assert.equal(describeStack('14:00', [0, 0], ['Error', 'Warning'], 'events'), '14:00: no events');
+});

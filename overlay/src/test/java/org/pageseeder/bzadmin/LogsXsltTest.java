@@ -418,6 +418,11 @@ final class LogsXsltTest {
     assertTrue(html.contains("<option value=\"TRACE\">TRACE</option>"), html);
     assertTrue(html.contains("<option value=\"INFO\">INFO (default)</option>"), "The level constants: " + html);
     assertTrue(html.indexOf("id=\"refresh-events\"") < html.indexOf("recent-events-panel"), "Refresh outside the panel: " + html);
+    // The chart, hidden until the script draws it from the time and level of the rows
+    assertTrue(html.matches("(?s).*<section id=\"events-chart\" class=\"panel events-chart\" hidden aria-labelledby=\"events-chart-title\" data-now=\"\\d{13}\" data-offset=\"-?\\d+\" data-captured=\"300\">.*"), html);
+    assertTrue(html.contains("aria-describedby=\"events-chart-note\" aria-details=\"events-table\" unit=\"events\"></bar-chart>"), html);
+    assertTrue(html.contains("<table id=\"events-table\" class=\"basic-table events is-panel\""), html);
+    assertTrue(html.contains("<td data-sort=\"1792710123456\">"), html);
     assertTrue(html.contains("&lt;script&gt;"), "Escaped");
     assertFalse(html.contains("<script>"), html);
     assertTrue(html.contains("<summary>java.lang.IllegalStateException: failed</summary>"), html);

@@ -294,6 +294,18 @@ A blank parameter is no filter. A status filter is valid with codes of three dig
 
 The Recent view lists events most recent first; generator output stays in capture order. Under the key metrics, on the left, a short sentence says what is captured ("Events logged at INFO or above, kept in memory", `#recent-threshold-note`, replaced on Refresh and when the threshold changes), with an info popover; Refresh is on the right. The feedback on a change of threshold ("Capture threshold updated", or the error) appears after the popover button, so the controls in the panel do not move. The popover explains the capture (the logging framework and its version, the appender of the root logger, memory only, non-additive loggers) and the threshold: it does not change what the application logs, and a logger set to a finer level than the root, such as `DEBUG` under an `INFO` root, still logs those events, so they are captured. The framework and the levels of the loggers are in the Configuration view, which the popover links to. The panel holds the controls: the filters and the capture threshold, whose options are the level constants (`TRACE` to `OFF`). The capacity (`berlioz.admin.logs.recent-capacity`) is explained in a popover of the Captured key metric.
 
+### Events over time
+
+Since 0.14.3.
+
+A `<bar-chart unit="events">` between the controls and the table (`#events-chart`) shows when the events were logged, by level, so that a burst of errors differs from a steady trickle.
+
+- **Source:** `bzadmin-logs.js` draws it from the rows of the table (`event-slots.js`), so it adds no read and `GetRecentEvents` does not change. The section is rendered `hidden` and stays so without script or without events.
+- **Time:** at most 60 slots, of a round length from a second to whole days, from the oldest event kept to when the events were read, by the clock and in the zone of the server (`data-now`, `data-offset`), which the note names. A quiet time since the last event is therefore visible. When earlier events were replaced in the ring (`data-captured`), the note says that the chart starts at the oldest event kept, as there may have been more before.
+- **Levels:** errors at the bottom, then warnings, information, debug and trace, each always in the same colour and named in the legend and tooltips. The legend stops at the finest level shown.
+- **Filters:** the bars count only the events that the filters show. The slots still cover every event, so the time axis does not move while typing.
+- **Description:** the note under the chart gives the length of a slot and the slot with the most events; `aria-details` refers to the table, which has every event.
+
 ### Text filter
 
 Since 0.14.2.
