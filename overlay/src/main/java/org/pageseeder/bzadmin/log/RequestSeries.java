@@ -109,7 +109,8 @@ final class RequestSeries {
    * @return its date and pattern when it is a request log with a valid date in its name, otherwise {@code null}.
    */
   static @Nullable Dated dated(String name) {
-    if (!name.toLowerCase(Locale.ROOT).matches(".*(request|access).*")) return null;
+    String lower = name.toLowerCase(Locale.ROOT);
+    if (!lower.contains("request") && !lower.contains("access")) return null;
     Matcher m = GetRequestLog.DATE_IN_NAME.matcher(name);
     while (m.find()) {
       try {
