@@ -80,10 +80,13 @@ final class BerliozMetadataTest {
   @Test
   void configurationPageShowsPropertiesAndDeploymentTabs() throws Exception {
     // Berlioz only reports initialised servlets: BerliozSource is initialised by its first request
-    host.get("/bzadmin/config.src");
+    Document xml = parse(host.get("/bzadmin/config.src").body());
     String html = host.get("/bzadmin/config.html").body();
     assertTrue(html.contains("<h2>Berlioz options</h2>"), "Options");
-    assertEquals(3, count(html, ">deprecated</span>"), "Options removed in Berlioz 1.0");
+    // Three since Berlioz 0.14.0, and 'berlioz.errors.generator-catch' since 0.14.10
+    int deprecated = Integer.parseInt(xpath(xml, "count(//option[@removal='1.0'])"));
+    assertTrue(deprecated >= 3, "Options removed in Berlioz 1.0: " + deprecated);
+    assertEquals(deprecated, count(html, ">deprecated</span>"), "Options removed in Berlioz 1.0");
     assertTrue(Pattern.compile("<th scope=\"row\" data-sort=\"berlioz\\.profile\">berlioz\\.profile <button[^>]*popovertarget=\"config-info-berlioz-profile\".*?</th>.*?>default</span>", Pattern.DOTALL).matcher(html).find(), "Unconfigured option");
     assertTrue(html.contains("<h2>Other properties</h2>") && html.contains("fixture.colour"), "Other properties");
     assertFalse(html.contains("<h2>Servlets</h2>"), "Deployment in its own tab");

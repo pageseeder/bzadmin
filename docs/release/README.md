@@ -86,12 +86,15 @@ On Jetty 12, a POST refused by the admin filter (401, 403 or 404) could get a ne
 when its body arrived after the headers: Jetty 12 answers without reading the body, then resets the connection when
 the body arrives. The filter now reads and discards the body of a refused request, up to 64 KiB, before answering.
 
-The test host runs Berlioz 0.14.9, the latest; the overlay still requires 0.14.7. Hosts that upgrade Berlioz to
-0.14.9 get two fixes of its error pages. On Tomcat, values posted to an admin operation without credentials are no
+The test host runs Berlioz 0.14.10, the latest; the overlay still requires 0.14.7. Hosts that upgrade Berlioz to
+0.14.9 or later get two fixes of its error pages. On Tomcat, values posted to an admin operation without credentials are no
 longer sent back in the XML header of the container's 401 error page (the [known limitation of
 0.14.2](0.14.2.md#known-limitations)). On Jetty 12, a POST sent with `Expect: 100-continue` and refused by the
 container or a servlet gets the status of the error, instead of 500 with a stack trace in the log. See [fixed in
 Berlioz 0.14.9](../design/berlioz-proposals.md#fixed-in-berlioz-0149).
+
+With Berlioz 0.14.10, the Configuration page explains `berlioz.errors.inline` and marks `berlioz.errors.generator-catch`,
+its former name, as deprecated (removed in Berlioz 1.0).
 
 An admin operation declared as a container error page does not run, even for an administrator. The [known
 limitations of 0.14.1](0.14.1.md#known-limitations), which 0.14.2 refers to, still said that it could: with the

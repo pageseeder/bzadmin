@@ -18,7 +18,7 @@
 
 <!--
   What the Berlioz options do, from the documentation of `org.pageseeder.berlioz.BerliozOption`
-  in Berlioz 0.14.6, as HTML phrasing content shown in a popover by the 'config-info' template.
+  in Berlioz 0.14.10, as HTML phrasing content shown in a popover by the 'config-info' template.
   An option without an explanation here shows the plain text description that Berlioz gives
   ('berlioz-options', since 0.14.5).
 -->
@@ -26,8 +26,9 @@
   <explanation name="berlioz.control.key">Shared secret authorising control parameters (e.g. <code>berlioz-reload</code>) with an <code>Authorization: Berlioz &lt;key&gt;</code> header</explanation>
   <explanation name="berlioz.control.network">Network position from which control parameters are authorised without a key: <code>off</code>, <code>loopback</code> or <code>lan</code> (development only)</explanation>
   <explanation name="berlioz.errors.detail">Detail in legacy framework error responses: <code>minimal</code>, <code>standard</code> (exception class and message) or <code>full</code> (stack trace, headers and parameters)</explanation>
-  <explanation name="berlioz.errors.generator-catch"><code>true</code> to catch errors thrown by generators; <code>false</code> to throw them to the service</explanation>
+  <explanation name="berlioz.errors.generator-catch">Former name of <code>berlioz.errors.inline</code>, used when that option is not set</explanation>
   <explanation name="berlioz.errors.handle"><code>true</code> to display errors with Berlioz fail-safe templates; <code>false</code> to use the error handler of the web application (<code>sendError</code>)</explanation>
+  <explanation name="berlioz.errors.inline"><code>true</code> to keep errors thrown by generators in the service output; <code>false</code> to handle them as an error response</explanation>
   <explanation name="berlioz.errors.problem"><code>true</code> for RFC 9457 Problem Details in framework error responses instead of the legacy <code>&lt;error&gt;</code> format</explanation>
   <explanation name="berlioz.errors.stylesheet">Stylesheet in <code>WEB-INF</code> for framework error responses, before the built-in fail-safe template</explanation>
   <explanation name="berlioz.http.cache-control">Default <code>Cache-Control</code> header of cacheable responses when the service does not define one</explanation>

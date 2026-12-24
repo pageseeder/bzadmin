@@ -7,7 +7,7 @@ reconstructing them in an overlay. Each lists what the overlay would then remove
 its current code until a replacement is released, adopted and tested
 ([architecture](../architecture.md)).
 
-Berlioz 0.14.7 is the reference and the minimum since bzadmin 0.14.2 (0.14.6 since 0.14.1), and 0.14.9 the latest, which the test host runs; fixes are marked with the release that includes them.
+Berlioz 0.14.7 is the reference and the minimum since bzadmin 0.14.2 (0.14.6 since 0.14.1), and 0.14.10 the latest, which the test host runs; fixes are marked with the release that includes them.
 Items are grouped by kind, most valuable first.
 
 ## Principle
@@ -30,7 +30,7 @@ Defects to fix in the next Berlioz release are listed here, each with a report d
 
 ### Fixed in Berlioz 0.14.9
 
-Released on 2026-12-21. The overlay still requires 0.14.7; the test host runs 0.14.9, the latest, so hosts get
+Released on 2026-12-21. The overlay still requires 0.14.7; the test host runs 0.14.9 or later, so hosts get
 these fixes when they upgrade Berlioz. Both come from one change: while an error is rendered
 (`javax.servlet.error.status_code` set), Berlioz exposes only the parameters of the query string, parsed from the
 query string itself, and no longer reads the parameters of the request that failed.
