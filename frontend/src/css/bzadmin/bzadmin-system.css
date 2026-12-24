@@ -296,7 +296,7 @@
   --chart-slice-3: var(--text-muted);
   --chart-slice-4: var(--border-strong);
 
-  pie-chart {
+  donut-chart {
     display: block;
     width: 7rem;
     height: 7rem;

@@ -7,14 +7,14 @@ import './lib/table-scroll.js';
 // Components
 import BarChart from './components/bar-chart';
 import LineChart from './components/line-chart';
-import PieChart from './components/pie-chart';
+import DonutChart from './components/donut-chart';
 import SortableTable from './components/sortable-table';
 import SvgIcon from './components/svg-icon';
 import XmlSource from './components/xml-source';
 
 customElements.define('bar-chart', BarChart);
 customElements.define('line-chart', LineChart);
-customElements.define('pie-chart', PieChart);
+customElements.define('donut-chart', DonutChart);
 customElements.define('sortable-table', SortableTable);
 customElements.define('svg-icon', SvgIcon);
 customElements.define('xml-source', XmlSource);

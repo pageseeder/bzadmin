@@ -1,16 +1,16 @@
 /**
- * Renders a small SVG pie chart from comma-separated values.
+ * Renders a small SVG donut chart from comma-separated values.
  *
- * <pie-chart values="12.5,40,47.5" labels="Used,Free,Unallocated"></pie-chart>
+ * <donut-chart values="12.5,40,47.5" labels="Used,Free,Unallocated" center="100" center-label="GB"></donut-chart>
  *
  * Slices start at 12 o'clock and go clockwise. They are filled with `--chart-slice-N` (N from 1)
  * and outlined with `--chart-border`. Each slice has a tooltip with its label, value and
  * percentage. Pointing at a slice fades the others. A faint gradient, lighter at the top, lies over
  * the slices (`.chart-sheen` in the CSS), without taking the pointer.
  *
- * With `hole` (the radius of the hole, as a share of the radius, such as `0.6`), the chart is a
- * donut, and `center` (such as a total, `1,234`) and `center-label` (`requests`) are written in
- * the hole, for the eyes only: the element's label, or the page, gives the same.
+ * The hole has a radius of 0.6 of the chart's, or `hole` (from `0`, a pie without a hole, to `0.85`).
+ * `center` (such as a total, `1,234`) and `center-label` (`requests`) are written in the hole, for
+ * the eyes only: the element's label, or the page, gives the same.
  */
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -18,7 +18,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 // Slightly smaller than the viewBox so that the border is not clipped
 const RADIUS = 0.95;
 
-// The largest hole, so that a ring stays visible
+// The radius of the hole, as a share of the radius, unless given; the largest, so that a ring stays visible
+const HOLE = 0.6;
 const MAX_HOLE = 0.85;
 
 // The size of the text in the hole, in units of the radius, and the share of its width it may fill
@@ -56,7 +57,7 @@ function element(name, attributes = {}) {
   return node;
 }
 
-class PieChart extends HTMLElement {
+class DonutChart extends HTMLElement {
   static observedAttributes = ['values', 'labels', 'hole', 'center', 'center-label'];
 
   #id = (nextChartId += 1);
@@ -72,7 +73,8 @@ class PieChart extends HTMLElement {
   #render() {
     const values = toList(this.getAttribute('values')).map((v) => Math.max(Number(v) || 0, 0));
     const labels = toList(this.getAttribute('labels'));
-    const hole = Math.min(Math.max(Number(this.getAttribute('hole')) || 0, 0), MAX_HOLE);
+    const given = this.hasAttribute('hole') ? Number(this.getAttribute('hole')) : HOLE;
+    const hole = Math.min(Math.max(Number.isFinite(given) ? given : HOLE, 0), MAX_HOLE);
     const inner = hole * RADIUS;
     const total = values.reduce((sum, v) => sum + v, 0);
     const svg = element('svg', { viewBox: '-1 -1 2 2', role: 'img' });
@@ -91,7 +93,7 @@ class PieChart extends HTMLElement {
         d = slicePath(angle, end, inner);
         angle = end;
       }
-      const slice = element('path', { class: 'pie-chart-slice', d, 'fill-rule': 'evenodd' });
+      const slice = element('path', { class: 'donut-chart-slice', d, 'fill-rule': 'evenodd' });
       slice.setAttribute('vector-effect', 'non-scaling-stroke');
       slice.style.fill = `var(--chart-slice-${index + 1})`;
       slice.style.stroke = 'var(--chart-border)';
@@ -102,7 +104,7 @@ class PieChart extends HTMLElement {
     });
     if (total > 0) {
       // The light from above, over every slice: one gradient for the whole disc or ring
-      const id = `pie-chart-${this.#id}-sheen`;
+      const id = `donut-chart-${this.#id}-sheen`;
       const gradient = element('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 });
       gradient.append(
         element('stop', { class: 'chart-sheen-top', offset: 0 }),
@@ -122,7 +124,7 @@ class PieChart extends HTMLElement {
       // Smaller for long values, to stay inside the hole (digits are about 0.6 em wide)
       const size = Math.min(CENTER_SIZE, (2 * inner * CENTER_FILL) / (center.length * 0.6));
       const value = element('text', {
-        class: 'pie-chart-center',
+        class: 'donut-chart-center',
         x: 0,
         y: label ? 0.02 : size * 0.35,
         'font-size': size.toFixed(3),
@@ -132,7 +134,7 @@ class PieChart extends HTMLElement {
       svg.append(value);
       if (label) {
         const caption = element('text', {
-          class: 'pie-chart-center-label',
+          class: 'donut-chart-center-label',
           x: 0,
           y: 0.02 + LABEL_SIZE * 1.2,
           'font-size': LABEL_SIZE,
@@ -147,4 +149,4 @@ class PieChart extends HTMLElement {
   }
 }
 
-export default PieChart;
+export default DonutChart;

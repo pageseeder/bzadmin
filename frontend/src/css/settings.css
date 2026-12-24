@@ -138,7 +138,7 @@
   --code-value: #2e6b00;
   --code-entity: #7a3497;
 
-  /* Charts (<pie-chart>, <line-chart> and <bar-chart>) */
+  /* Charts (<donut-chart>, <line-chart> and <bar-chart>) */
   --chart-border: #066aa2;
   --chart-slice-1: #066aa2;
   --chart-slice-2: #0198dc;

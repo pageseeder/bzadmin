@@ -822,7 +822,7 @@ final class DiagnosticsXsltTest {
     assertFalse(html.contains("id=\"refresh-threads\""), html);
     // By origin, then the listed threads by state to the right
     assertTrue(html.indexOf("<h3>By origin") < html.indexOf("<div class=\"thread-states\"><h3>By state"), html);
-    assertTrue(html.contains("</h3><pie-chart values=\"2,1,0,1\" labels=\"Runnable,Blocked,Waiting,Timed waiting\"></pie-chart>"), html);
+    assertTrue(html.contains("</h3><donut-chart values=\"2,1,0,1\" labels=\"Runnable,Blocked,Waiting,Timed waiting\" center=\"4\" center-label=\"threads\"></donut-chart>"), html);
     // By component, the largest first, and by role
     assertTrue(html.contains("<tr><th scope=\"row\">Jetty</th><td class=\"number\">3</td><td><span class=\"tag thread-role idle\">1 idle</span> "
         + "<span class=\"tag thread-role request\">1 request</span> <span class=\"tag thread-role selector\">1 selector</span></td></tr>"

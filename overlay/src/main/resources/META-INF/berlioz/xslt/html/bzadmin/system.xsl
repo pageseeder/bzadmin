@@ -809,8 +809,8 @@
 </xsl:template>
 
 <!--
-  The listed threads by origin, and by state to the right, as a pie chart with its legend; with the
-  warnings of the list.
+  The listed threads by origin, and by state to the right, as a donut chart with their number in its
+  hole and its legend; with the warnings of the list.
 -->
 <xsl:template match="threads" mode="system-thread-overview">
   <xsl:variable name="threads" select="thread"/>
@@ -850,7 +850,8 @@
     </div>
     <div class="thread-states">
       <h3>By state<xsl:call-template name="system-info"><xsl:with-param name="name" select="'thread-states'"/><xsl:with-param name="label" select="'Thread states'"/></xsl:call-template></h3>
-      <pie-chart values="{string-join(for $count in $states return string($count), ',')}" labels="Runnable,Blocked,Waiting,Timed waiting"/>
+      <donut-chart values="{string-join(for $count in $states return string($count), ',')}" labels="Runnable,Blocked,Waiting,Timed waiting"
+                   center="{f:count(count($threads))}" center-label="{if (count($threads) = 1) then 'thread' else 'threads'}"/>
       <ul>
         <li><span class="state-key runnable"/><xsl:value-of select="f:count($states[1])"/> runnable</li>
         <li><span class="state-key blocked"/><xsl:value-of select="f:count($states[2])"/> blocked</li>

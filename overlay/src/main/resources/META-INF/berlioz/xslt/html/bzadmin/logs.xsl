@@ -1387,7 +1387,6 @@
   <xsl:variable name="rest" select="sum($ranked[position() gt count($shown)]/@count)"/>
   <!-- The donut has the requests in its hole -->
   <xsl:variable name="donut" as="attribute()*">
-    <xsl:attribute name="hole" select="'0.6'"/>
     <xsl:attribute name="center" select="f:count($log/@matched)"/>
     <xsl:attribute name="center-label" select="if ($log/@matched = '1') then 'request' else 'requests'"/>
   </xsl:variable>
@@ -1405,11 +1404,11 @@
     <div class="request-chart request-status-codes{if ($single) then concat(' is-single-class class-slot-', f:status-slot($single/@code)) else ''}">
       <xsl:choose>
         <xsl:when test="$single">
-          <pie-chart values="{string-join((for $s in $shown return string($s/@count), if ($rest gt 0) then string($rest) else ()), ',')}"
-                     labels="{string-join(($shown/string(@code), if ($rest gt 0) then concat('Other ', $single/@class) else ()), ',')}" aria-hidden="true"><xsl:sequence select="$donut"/></pie-chart>
+          <donut-chart values="{string-join((for $s in $shown return string($s/@count), if ($rest gt 0) then string($rest) else ()), ',')}"
+                     labels="{string-join(($shown/string(@code), if ($rest gt 0) then concat('Other ', $single/@class) else ()), ',')}" aria-hidden="true"><xsl:sequence select="$donut"/></donut-chart>
         </xsl:when>
         <xsl:otherwise>
-          <pie-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"><xsl:sequence select="$donut"/></pie-chart>
+          <donut-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"><xsl:sequence select="$donut"/></donut-chart>
         </xsl:otherwise>
       </xsl:choose>
       <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by status"><sortable-table>

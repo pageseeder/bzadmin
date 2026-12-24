@@ -564,7 +564,7 @@
         flex: 1 1 16rem;
       }
     }
-    pie-chart {
+    donut-chart {
       width: 7rem;
       height: 7rem;
     }
@@ -592,7 +592,7 @@
       &.class-slot-4 {
         --status-base: var(--chart-slice-4);
       }
-      pie-chart {
+      donut-chart {
         --chart-slice-1: var(--status-shade-1);
         --chart-slice-2: var(--status-shade-2);
         --chart-slice-3: var(--status-shade-3);

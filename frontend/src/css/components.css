@@ -640,7 +640,7 @@ xml-source {
 }
 
 /* SVG charts */
-pie-chart,
+donut-chart,
 line-chart {
   display: inline-block;
   vertical-align: middle;
@@ -651,27 +651,27 @@ line-chart {
   }
 }
 
-pie-chart {
+donut-chart {
   width: 2rem;
   height: 2rem;
-  .pie-chart-slice {
+  .donut-chart-slice {
     transition: opacity var(--duration-fast);
   }
   /* The slice pointed at stands out */
-  svg:has(.pie-chart-slice:hover) .pie-chart-slice:not(:hover) {
+  svg:has(.donut-chart-slice:hover) .donut-chart-slice:not(:hover) {
     opacity: var(--chart-faded-opacity);
   }
-  .pie-chart-center {
+  .donut-chart-center {
     fill: var(--text);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .pie-chart-center-label {
+  .donut-chart-center-label {
     fill: var(--text-muted);
   }
 }
 
-/* The light from above over the bars of <bar-chart> and the slices of <pie-chart> */
+/* The light from above over the bars of <bar-chart> and the slices of <donut-chart> */
 .chart-sheen {
   pointer-events: none;
   @media (forced-colors: active) {

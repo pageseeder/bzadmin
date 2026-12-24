@@ -279,7 +279,7 @@ final class AdminOperationsTest {
     assertEquals(400, badMethod.statusCode());
     assertEquals("method", xpath(parse(badMethod.body()), "//no-log[@reason='invalid-filter']/@parameter"));
     String html = host.get("/bzadmin/logs/requests.html?id=" + id).body();
-    assertTrue(html.contains("<pie-chart values=\"1,0,2,1,0\""), html);
+    assertTrue(html.contains("<donut-chart values=\"1,0,2,1,0\""), html);
     assertTrue(html.contains("Analyse<span class=\"visually-hidden\"> requests</span>"), html);
 
     HttpResponse<String> invalid = host.get("/bzadmin/logs/requests.src?id=" + id + "&ip=localhost");
