@@ -202,6 +202,26 @@ final class MetadataXsltTest {
     assertTrue(html.contains("<dt>Groups</dt><dd class=\"key-metric-value\">3</dd><dd class=\"key-metric-detail\">bzadmin, fixture, default</dd>"), html);
     String lookup = render(fixture("services.xml").replace("<http-parameters/>", "<http-parameters><parameter name=\"view\">lookup</parameter></http-parameters>"));
     assertFalse(lookup.contains("key-metrics"), "Not in the Lookup view");
+    assertFalse(html.contains("<dt>Legacy</dt>"), "No ContentGenerator");
+    assertFalse(html.contains(">legacy</span>"), "No ContentGenerator");
+  }
+
+  @Test
+  void flagsContentGeneratorsAsLegacy() throws Exception {
+    String services = fixture("services.xml").replace(
+        "class=\"org.pageseeder.bzadmin.xslt.GetXsltDocumentation\" name=\"xslt-doc\" target=\"main\" type=\"xml\"",
+        "class=\"com.example.shop.LegacySearch\" name=\"xslt-doc\" target=\"main\" type=\"content\"");
+    String tag = "content <span class=\"tag\" title=\"Implements ContentGenerator, kept for backward compatibility.";
+    String html = render(services);
+    assertTrue(html.contains("<dt>Legacy</dt><dd class=\"key-metric-value\">1</dd><dd class=\"key-metric-detail\">of 40 classes implement ContentGenerator</dd>"), html);
+    assertTrue(html.contains(tag), "Generator tables: " + html);
+    assertFalse(html.contains("tag warning\" title=\"Implements ContentGenerator"), "Not a warning: " + html);
+    String app = render(services.replace("</root>", "<content name=\"application-package\" target=\"main\" status=\"ok\"><application-package root=\"com.example.shop\"/></content></root>"));
+    assertTrue(app.contains("<dd class=\"key-metric-detail\">of 40 classes implement ContentGenerator, 1 in [app]</dd>"), app);
+    String other = render(services.replace("</root>", "<content name=\"application-package\" target=\"main\" status=\"ok\"><application-package root=\"com.example.other\"/></content></root>"));
+    assertTrue(other.contains("<dd class=\"key-metric-detail\">of 40 classes implement ContentGenerator, 0 in [app]</dd>"), other);
+    String grouped = render(services.replace("<http-parameters/>", "<http-parameters><parameter name=\"view\">generator</parameter></http-parameters>"));
+    assertTrue(grouped.contains("<td>" + tag), "Generators view: " + grouped);
   }
 
   @Test

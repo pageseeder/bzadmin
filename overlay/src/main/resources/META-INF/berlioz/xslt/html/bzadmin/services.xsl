@@ -133,13 +133,16 @@
 </xsl:template>
 
 <!--
-  The services by method, the generator classes they use, the cacheable services (all their
-  generators have an ETag) and the groups
+  The services by method, the generator classes they use, those that implement the legacy
+  ContentGenerator (only when there are any), the cacheable services (all their generators have an
+  ETag) and the groups
 -->
 <xsl:template match="live-services" mode="bzadmin-services-key-metrics">
   <xsl:variable name="methods" select="distinct-values(service/upper-case(@method))"/>
   <xsl:variable name="groups" select="distinct-values(service/@group)"/>
   <xsl:variable name="cacheable" select="service[@cacheable = 'true']"/>
+  <xsl:variable name="classes" select="distinct-values(service/generator/@class)"/>
+  <xsl:variable name="legacy" select="distinct-values(service/generator[@type = 'content']/@class)"/>
   <dl class="key-metrics">
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Services'"/>
@@ -148,9 +151,17 @@
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Generators'"/>
-      <xsl:with-param name="value" select="f:count(count(distinct-values(service/generator/@class)))"/>
+      <xsl:with-param name="value" select="f:count(count($classes))"/>
       <xsl:with-param name="detail" select="concat('classes, used ', f:count(count(service/generator)), ' times')"/>
     </xsl:call-template>
+    <xsl:if test="exists($legacy)">
+      <xsl:call-template name="bzadmin-key-metric">
+        <xsl:with-param name="label" select="'Legacy'"/>
+        <xsl:with-param name="value" select="f:count(count($legacy))"/>
+        <xsl:with-param name="detail" select="concat('of ', f:count(count($classes)), ' classes implement ContentGenerator',
+          if ($bzadmin-app-package != '') then concat(', ', f:count(count($legacy[f:known-package(.) = $bzadmin-app-package])), ' in [app]') else '')"/>
+      </xsl:call-template>
+    </xsl:if>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Cacheable'"/>
       <xsl:with-param name="value" select="f:count(count($cacheable))"/>
@@ -460,7 +471,7 @@
         </xsl:for-each>
         </td>
         <td><xsl:value-of select="upper-case(@method)"/></td>
-        <td><xsl:value-of select="distinct-values(generator[f:generator-class(@class) = current-grouping-key()]/@type)"/></td>
+        <td><xsl:apply-templates select="(generator[f:generator-class(@class) = current-grouping-key()]/@type)[1]" mode="bzadmin-generator-type"/></td>
         <td><button type="button" class="button hollow" commandfor="{f:dialog-id(.)}" command="show-modal" aria-label="Show service {@id} [{upper-case(@method)}]"><svg-icon name="eye"/> Show</button></td>
       </tr>
       </xsl:for-each>
@@ -469,6 +480,16 @@
     </sortable-table></div>
   </xsl:for-each-group>
   </div>
+</xsl:template>
+
+<!--
+  The interface a generator implements, as reported by Berlioz ('generator', 'xml', 'json', 'xml-json',
+  'raw', 'content' or 'custom'). 'content' (ContentGenerator) is tagged 'legacy', not 'deprecated':
+  Berlioz keeps it for backward compatibility and does not plan its removal.
+-->
+<xsl:template match="@type" mode="bzadmin-generator-type">
+  <xsl:value-of select="."/>
+  <xsl:if test=". = 'content'"><xsl:text> </xsl:text><span class="tag" title="Implements ContentGenerator, kept for backward compatibility. New generators implement Generator, XmlGenerator, JsonGenerator or RawGenerator.">legacy</span></xsl:if>
 </xsl:template>
 
 <!--
@@ -546,7 +567,7 @@
         <td data-sort="{f:generator-class(@class)}"><xsl:sequence select="f:generator-name(@class, concat('generator-', $scope, '-', generate-id(.)))"/></td>
         <td><xsl:value-of select="@name"/></td>
         <td><xsl:value-of select="@target"/></td>
-        <td><xsl:value-of select="@type"/></td>
+        <td><xsl:apply-templates select="@type" mode="bzadmin-generator-type"/></td>
         <td><xsl:value-of select="@cacheable"/></td>
         <td><xsl:value-of select="@affect-status"/></td>
         <td><xsl:value-of select="f:outputs(@supported)"/></td>
