@@ -1109,9 +1109,9 @@ final class LogsXsltTest {
     assertTrue(html.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-08\"><span class=\"trend-day-week\">Tue</span>"), html);
     assertTrue(html.contains("<input type=\"checkbox\" name=\"day\" value=\"2026-12-07\" disabled><span class=\"trend-day-week\">Mon</span> <span class=\"trend-day-date\">7 Dec</span><span class=\"visually-hidden\"> (no file)</span>"), "A day without a file: " + html);
     assertTrue(html.contains("<span class=\"tag\">Beta</span></h2>"), html);
-    assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">5</dd><dd class=\"key-metric-detail\">Of 6 lines read</dd>"), html);
+    assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">5</dd><dd class=\"key-metric-detail\">20.0% from robots and tools</dd>"), html);
     assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Server errors</dt><dd class=\"key-metric-value\">20.0%</dd>"), html);
-    assertTrue(html.contains("<dt>Active clients</dt><dd class=\"key-metric-value\">About 2</dd><dd class=\"key-metric-detail\">In the hour from 11:00</dd>"), html);
+    assertTrue(html.contains("<dt>Busiest hour</dt><dd class=\"key-metric-value\">11:00</dd><dd class=\"key-metric-detail\">3 requests and about 2 clients</dd>"), html);
     String metrics = html.substring(html.indexOf("id=\"trend-metrics\""), html.indexOf("</dl>", html.indexOf("id=\"trend-metrics\"")));
     assertEquals(4, metrics.split("<dt>", -1).length - 1, "Four key metrics: " + metrics);
     assertTrue(html.contains("<dt>Quietest hour</dt><dd class=\"key-metric-value\">12:00</dd><dd class=\"key-metric-detail\">0 requests in the hour</dd>"), "An hour without requests is shown: " + html);
@@ -1189,7 +1189,7 @@ final class LogsXsltTest {
     String html = trend(TREND.replace("step='300'>", "step='300' proxy='10.0.0.2'>"));
     assertTrue(html.contains("Most requests come from <code>10.0.0.2</code>, an internal address: the clients cannot be told apart."), html);
     assertFalse(html.contains("unit=\"clients\""), html);
-    assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Active clients</dt><dd class=\"key-metric-value muted\" title=\"Not available\">"), html);
+    assertTrue(html.contains("<dt>Busiest hour</dt><dd class=\"key-metric-value\">11:00</dd><dd class=\"key-metric-detail\">3 requests</dd>"), "No clients behind a proxy: " + html);
   }
 
   @Test
@@ -1217,8 +1217,9 @@ final class LogsXsltTest {
     String html = days(before + TREND, "2026-12-08", "2026-12-09");
     assertTrue(html.contains("<h2>Trends: 2 days <span class=\"tag\">Beta</span></h2>"), html);
     assertTrue(html.contains("<p class=\"muted\">2 days, from Tue 8 Dec to Wed 9 Dec · Australia/Sydney (UTC+11:00)</p>"), html);
-    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">6</dd><dd class=\"key-metric-detail\">On average, 11 in 2 days</dd>"), html);
-    assertTrue(html.contains("<dd class=\"key-metric-detail\">In the hour from 11:00 on Tue 8 Dec</dd>"), html);
+    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">6</dd><dd class=\"key-metric-detail\">Average of 2 days, none complete; 9.1% from robots and tools</dd>"), html);
+    assertTrue(html.contains("<dt>Busiest hour</dt><dd class=\"key-metric-value\">11:00</dd><dd class=\"key-metric-detail\">4.5 requests and about 3 clients on average; up to 6, on Tue 8 Dec</dd>"), html);
+    assertTrue(html.contains("<dt>Quietest hour</dt><dd class=\"key-metric-value\">12:00</dd><dd class=\"key-metric-detail\">0 requests in the hour on average</dd>"), html);
     assertTrue(html.contains("<bar-chart class=\"trend-chart trend-requests-total\" type=\"line\" role=\"img\" aria-label=\"Requests every 5 minutes, 2 days and their average\" aria-details=\"trend-hours-table\" unit=\"requests\""
         + " labels=\"00:00,00:05,"), html);
     assertTrue(html.contains(" series=\"Tue 8 Dec,Wed 9 Dec,Average\" emphasis=\"Average\""), html);
@@ -1232,13 +1233,48 @@ final class LogsXsltTest {
   }
 
   @Test
+  void averagesTheRequestsOfTheDaysCoveredWhole() throws Exception {
+    // The 8th covered from midnight to midnight with 20 requests; the 9th only around noon
+    String whole = "<request-trend id='0123456789abcde8' name='2026_12_08.request.log' size='10' read='10' complete='true' lines='20' recognized='20' no-time='0' outside='0'"
+        + " first='2026-12-08T00:00:00Z' last='2026-12-08T23:59:00Z' zone='UTC' step='300'><buckets>"
+        + bucket("2026-12-08T00:00:00Z", 10) + bucket("2026-12-08T23:55:00Z", 10) + "</buckets><clients precision='10'/></request-trend>";
+    String part = "<request-trend id='0123456789abcde9' name='2026_12_09.request.log' size='10' read='10' complete='true' lines='4' recognized='4' no-time='0' outside='0'"
+        + " first='2026-12-09T12:00:00Z' last='2026-12-09T12:00:00Z' zone='UTC' step='300'><buckets>"
+        + bucket("2026-12-09T12:00:00Z", 4) + "</buckets><clients precision='10'/></request-trend>";
+    String html = days(whole + part, "2026-12-08", "2026-12-09");
+    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">20</dd><dd class=\"key-metric-detail\">Average of 1 complete day of 2; 0.0% from robots and tools</dd>"), html);
+    assertTrue(html.contains("<dt>Busiest hour</dt><dd class=\"key-metric-value\">00:00</dd><dd class=\"key-metric-detail\">10 requests on average; up to 10, on Tue 8 Dec</dd>"), "No clients without an estimate: " + html);
+  }
+
+  @Test
+  void computesEachDayFromItsOwnFile() throws Exception {
+    // Three days covered whole, in UTC, with 10, 40 and 70 requests: half at midnight, half at 23:55
+    StringBuilder summaries = new StringBuilder();
+    int[] counts = {10, 40, 70};
+    for (int i = 0; i < 3; i++) {
+      String date = "2026-12-0" + (7 + i);
+      summaries.append("<request-trend id='0123456789abcde").append(7 + i).append("' name='").append(date.replace('-', '_')).append(".request.log' size='10' read='10' complete='true'")
+          .append(" lines='").append(counts[i]).append("' recognized='").append(counts[i]).append("' no-time='0' outside='0' first='").append(date).append("T00:00:00Z' last='").append(date)
+          .append("T23:59:00Z' zone='UTC' step='300'><buckets>").append(bucket(date + "T00:00:00Z", counts[i] / 2)).append(bucket(date + "T23:55:00Z", counts[i] / 2))
+          .append("</buckets><clients precision='10'/></request-trend>");
+    }
+    String html = days(summaries.toString(), "2026-12-07", "2026-12-08", "2026-12-09");
+    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">40</dd><dd class=\"key-metric-detail\">Average of 3 days; 0.0% from robots and tools</dd>"), html);
+    assertTrue(html.contains("<dt>Busiest hour</dt><dd class=\"key-metric-value\">00:00</dd><dd class=\"key-metric-detail\">20 requests on average; up to 35, on Wed 9 Dec</dd>"), html);
+    // Each day its own line, and their average
+    assertTrue(html.contains(" series=\"Mon 7 Dec,Tue 8 Dec,Wed 9 Dec,Average\""), html);
+    assertTrue(html.contains(" stacks=\"5,20,35,20;0,0,0,0;"), html);
+    assertTrue(html.contains(";5,20,35,20\""), html);
+  }
+
+  @Test
   void comparesDaysWhenTheFirstHasNoRequests() throws Exception {
     // The day before, an empty file: no slots of its own
     String empty = "<request-trend id='0123456789abcde8' name='2026_12_08.request.log' size='0' read='0' complete='true' lines='0' recognized='0' no-time='0' outside='0'"
         + " zone='Australia/Sydney' step='300'><buckets/><clients/></request-trend>";
     String html = days(empty + TREND, "2026-12-08", "2026-12-09");
     assertTrue(html.contains("<h2>Trends: 2 days <span class=\"tag\">Beta</span></h2>"), html);
-    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">3</dd><dd class=\"key-metric-detail\">On average, 5 in 2 days</dd>"), html);
+    assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">3</dd><dd class=\"key-metric-detail\">Average of 2 days, none complete; 20.0% from robots and tools</dd>"), html);
     assertTrue(html.contains(" labels=\"00:00,00:05,"), "The times of the day with requests: " + html);
     assertTrue(html.contains("<td data-sort=\"11:00\">11:00</td>"), "The average of the days that cover the hour: " + html);
   }

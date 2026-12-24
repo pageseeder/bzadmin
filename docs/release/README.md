@@ -32,7 +32,7 @@ that they never block the Files view. See [request logs](../guides/configuration
 
 Beta: a Trends view on the Logs page (`/bzadmin/logs/trends`) shows days of a daily request log, from midnight: a button for
 each of the last 14 days selects them. Its requests every 5 minutes, in all or of one class of status, and its active
-clients by hour are lines, of each day and their average when several are selected, with the quietest hour. `/bzadmin/logs/trends/file?id=…`
+clients by hour are lines, of each day and their average when several are selected, with the busiest and quietest hours. `/bzadmin/logs/trends/file?id=…`
 (XML or JSON) gives the summary it is made from: its requests
 in 5-minute buckets, by class of status, with bytes and robots, and an estimate of the active clients of each hour (distinct
 address and User Agent, robots excluded), as sketches that can be combined across hours and files. It reads up to 1 GiB

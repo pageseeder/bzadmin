@@ -2160,9 +2160,10 @@
 </xsl:template>
 
 <!--
-  The four key metrics: requests, server errors, the most active clients in an hour and the quietest
-  hour that the file covers whole; for several days, the requests of a day and the quietest hour on
-  average.
+  The four key metrics: requests, with the share of robots and tools, server errors, and the busiest and
+  quietest hours, the busiest with its active clients. For several days, the requests of a day are the
+  average of the days that the files cover whole, or of all days when none is; the busiest and quietest
+  hours are those of the average day, the busiest with the most requests in that hour on any day.
 -->
 <xsl:template name="bzadmin-trend-metrics">
   <xsl:param name="days" as="document-node()"/>
@@ -2172,15 +2173,26 @@
   <xsl:variable name="hours" select="$days/day/slot"/>
   <xsl:variable name="total" select="sum($hours/@count/xs:integer(.))"/>
   <xsl:variable name="errors" select="sum($hours/@count-5xx/xs:integer(.))"/>
-  <xsl:variable name="whole" select="(if ($several) then $average else $hours)[@whole]"/>
+  <xsl:variable name="robots" select="sum($hours/@robots/xs:integer(.))"/>
+  <xsl:variable name="complete" select="$days/day[slot][empty(slot[not(@whole)])]"/>
+  <xsl:variable name="counted" select="if (exists($complete)) then $complete else $days/day"/>
+  <xsl:variable name="day-hours" select="(if ($several) then $average else $hours)[not(@uncovered)]"/>
+  <xsl:variable name="whole" select="$day-hours[@whole]"/>
   <xsl:variable name="quietest" select="$whole[number(@count) = min($whole/@count/number(.))][1]"/>
-  <xsl:variable name="active" select="$hours[@clients][number(@clients) = max($hours/@clients/number(.))][1]"/>
-  <xsl:variable name="proxy" select="exists($trends/@proxy)"/>
+  <xsl:variable name="busiest" select="$day-hours[number(@count) = max($day-hours/@count/number(.))][1]"/>
+  <xsl:variable name="highest" select="$hours[not(@uncovered)][number(@count) = max($hours[not(@uncovered)]/@count/number(.))][1]"/>
+  <xsl:variable name="clients" select="if ($trends/@proxy or not(number($busiest/@clients) ge 0.5)) then '' else concat(' and about ', f:count(round(number($busiest/@clients))), if (round(number($busiest/@clients)) = 1) then ' client' else ' clients')"/>
+  <xsl:variable name="robot-share" select="if ($total gt 0) then concat(f:to-percent($robots div $total), ' from robots and tools') else ()"/>
   <dl class="key-metrics" id="trend-metrics">
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="if ($several) then 'Requests a day' else 'Requests'"/>
-      <xsl:with-param name="value" select="f:count(if ($several) then round($total div count($trends)) else $total)"/>
-      <xsl:with-param name="detail" select="if ($several) then concat('On average, ', f:count($total), ' in ', count($trends), ' days') else concat('Of ', f:count($trends/@lines), if ($trends/@lines = '1') then ' line read' else ' lines read')"/>
+      <xsl:with-param name="value" select="f:count(if ($several) then round(sum($counted/slot/@count/xs:integer(.)) div count($counted)) else $total)"/>
+      <xsl:with-param name="detail" select="if ($several) then string-join((
+                                             if (empty($complete)) then concat('Average of ', count($counted), ' days, none complete')
+                                             else if (count($complete) = count($trends)) then concat('Average of ', count($complete), ' days')
+                                             else concat('Average of ', count($complete), ' complete ', if (count($complete) = 1) then 'day' else 'days', ' of ', count($trends)),
+                                             $robot-share), '; ')
+                                           else $robot-share"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Server errors'"/>
@@ -2189,10 +2201,12 @@
       <xsl:with-param name="warning" select="$errors gt 0"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
-      <xsl:with-param name="label" select="'Active clients'"/>
-      <xsl:with-param name="value" select="if ($proxy or empty($active)) then () else if ($active/@clients = '0') then '0' else concat('About ', f:count($active/@clients))"/>
-      <xsl:with-param name="detail" select="if ($proxy) then 'Not known behind a proxy' else if (exists($active) and $active/@clients != '0') then concat('In the hour from ', $active/@time, if ($several) then concat(' on ', f:trend-day-name($active/@day)) else '') else ()"/>
-      <xsl:with-param name="warning" select="$proxy"/>
+      <xsl:with-param name="label" select="'Busiest hour'"/>
+      <xsl:with-param name="value" select="if (exists($busiest)) then string($busiest/@time) else ()"/>
+      <xsl:with-param name="detail" select="if (empty($busiest)) then ()
+                                           else if ($several) then concat(f:trend-number($busiest/@count), if ($busiest/@count = '1') then ' request' else ' requests', $clients, ' on average; up to ',
+                                                                          f:count($highest/@count), ', on ', f:trend-day-name($highest/@day))
+                                           else concat(f:count($busiest/@count), if ($busiest/@count = '1') then ' request' else ' requests', $clients)"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Quietest hour'"/>

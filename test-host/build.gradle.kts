@@ -1,3 +1,5 @@
+import java.time.Duration
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -150,54 +152,101 @@ val devLogSamples = tasks.register("devLogSamples") {
   }
 }
 
-// Request logs as Jetty names them (yyyy_mm_dd.request.log), next to the log files of the dev server, so
-// that the Requests view of the Logs page has requests to count: extended NCSA (Jetty's default) with a
-// few NCSA lines, IPv4 and IPv6 clients, a few lines that are not requests, and one day as a gzip archive
+// Dated request logs of the last 14 days, so that the Requests view of the Logs page has requests to count
+// and the Trends view days to compare: extended NCSA (Jetty's default) with a few NCSA lines, IPv4 and IPv6
+// clients, a few lines that are not requests, and one day as a gzip archive. Each file is a whole day of
+// the server's time zone, from midnight to midnight, its times in that zone, as Jetty writes them when its
+// request log has the server's zone: so every day has its 24 hours (23 or 25 when clocks change), and on
+// a server in UTC the files are those of GMT days. The traffic follows the shape of a real application whose
+// users are in Sydney, by hour in UTC: busiest in their office hours, a floor of robots at night, weekends
+// a little quieter. Some days have an event: a short outage, a surge of crawlers, a burst of 503. Each day
+// is made from its date, so it stays the same from one run to the next, and an existing file is kept.
 val devRequestLogSamples = tasks.register("devRequestLogSamples") {
   description = "Adds dated request logs to the log directory of the dev server"
   val dir = devLogsDir
   doLast {
-    val today = LocalDate.now()
+    val zone = ZoneId.systemDefault()
+    val utc = ZoneId.of("UTC")
+    val today = LocalDate.now(zone)
     val time = DateTimeFormatter.ofPattern("dd/MMM/yyyy:HH:mm:ss Z", Locale.ENGLISH)
-    val paths = listOf("/", "/home.html", "/style/home.css", "/bzadmin/logs.html", "/bzadmin/logs/requests.html?id=1",
-      "/missing.html", "/wp-login.php", "/api/search?q=jetty", "/favicon.ico")
-    val agents = listOf("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_2) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+    val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.ENGLISH)
+    // The share of the requests of a day in each hour, from 00:00 UTC, as relative weights
+    val weekdayHours = intArrayOf(212, 264, 230, 247, 246, 276, 244, 203, 200, 257, 182, 129, 144, 111, 109, 120, 135, 97, 113, 136, 178, 180, 247, 326)
+    val weekendHours = intArrayOf(174, 131, 186, 180, 182, 208, 204, 166, 204, 124, 123, 144, 185, 138, 132, 91, 87, 112, 135, 215, 173, 133, 210, 286)
+    // The percentage of requests from robots and tools in each hour, from 00:00 UTC: most of them at night in Sydney
+    val robotShare = intArrayOf(28, 24, 26, 28, 25, 24, 25, 30, 32, 28, 38, 45, 39, 51, 56, 55, 51, 61, 53, 40, 34, 33, 25, 22)
+    // About a fifth of requests are 404, an eighth redirects or not modified
+    val paths = listOf("/", "/", "/home.html", "/home.html", "/home.html", "/style/home.css", "/style/home.css", "/bzadmin/logs.html",
+      "/bzadmin/logs/requests.html?id=1", "/api/search?q=jetty", "/api/search?q=berlioz", "/favicon.ico", "/missing.html", "/wp-login.php", "/.env")
+    val browsers = listOf("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_2) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "curl/8.7.1", "-")
-    val clients = listOf("203.0.113.7", "203.0.113.42", "198.51.100.23", "192.0.2.1", "2001:db8::1", "2001:db8:1::5", "127.0.0.1")
-    // Days ago, number of requests, and whether the file is a gzip archive
-    for ((days, count, gz) in listOf(Triple(1, 2000, false), Triple(2, 800, false), Triple(3, 5000, true))) {
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0")
+    val robots = listOf("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", "curl/8.7.1", "python-requests/2.32.3", "Wget/1.24.5")
+    // Clients in the documentation ranges: many people from a few hundred addresses, robots from a few
+    val people = List(240) { i -> when (i % 4) { 0 -> "2001:db8:${i / 4}::${i % 7 + 1}"; 1 -> "198.51.100.${i / 4 + 1}"; else -> "203.0.113.${i / 2 % 250 + 1}" } }
+    val crawlers = listOf("192.0.2.10", "192.0.2.11", "192.0.2.12", "2001:db8:ffff::10")
+    for (days in 1..14) {
       val date = today.minusDays(days.toLong())
+      val gz = days == 3
       val name = date.format(DateTimeFormatter.ofPattern("yyyy_MM_dd")) + ".request.log"
       val file = dir.resolve(if (gz) "$name.gz" else name)
-      if (file.exists()) continue
+      if (file.exists() || (!gz && dir.resolve("$name.gz").exists())) continue
       dir.mkdirs()
-      val random = Random(100L + days)
-      var at = date.atStartOfDay(ZoneId.of("UTC"))
+      val random = Random(date.toEpochDay())
+      val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
+      val shape = if (weekend) weekendHours else weekdayHours
+      // About 4,600 requests on a weekday and 3,900 at weekends, give or take 15%; almost twice as many on the day of the surge
+      val surge = days == 8
+      val total = (if (weekend) 3900 else 4600) * (85 + random.nextInt(31)) / 100 * (if (surge) 19 else 10) / 10
+      // The server is down for 40 minutes from 14:10 on the day of the outage; 503 for 20 minutes from 12:00 on the day of the burst
+      val start = date.atStartOfDay(zone)
+      val hours = Duration.between(start, date.plusDays(1).atStartOfDay(zone)).toHours().toInt()
       val stream = if (gz) GZIPOutputStream(file.outputStream()) else file.outputStream()
+      var last = start
+      var line = 0
       stream.bufferedWriter().use { out ->
-        out.write("${date} 00:00:00.001:INFO:oejs.Server:main: Started Server@1f2a3b4c{STARTING}\n")
-        repeat(count) { i ->
-          // Busier during the day
-          val hour = at.hour
-          at = at.plusSeconds(1L + random.nextInt(if (hour in 8..18) 30 else 120))
-          val path = paths[random.nextInt(paths.size)]
-          val status = when {
-            path == "/missing.html" || path == "/wp-login.php" -> 404
-            random.nextInt(200) == 0 -> 503
-            path.endsWith(".css") && random.nextBoolean() -> 304
-            path == "/" -> 302
-            else -> 200
+        out.write("${start.plusNanos(1_000_000).format(stamp)}:INFO:oejs.Server:main: Started Server@1f2a3b4c{STARTING}\n")
+        for (h in 0 until hours) {
+          val from = start.plusHours(h.toLong())
+          val local = from.hour
+          val hour = from.withZoneSameInstant(utc).hour
+          val outage = if (days == 5 && local == 14) 600 until 3000 else IntRange.EMPTY
+          if (!outage.isEmpty()) out.write("${from.plusSeconds(600).format(stamp)}:INFO:oejs.Server:main: Stopped Server@1f2a3b4c{STOPPING}\n")
+          // The requests of the hour, with some noise, at random seconds in order: one in the first and last minutes of the day
+          val count = (total.toLong() * shape[hour] / shape.sum() * (80 + random.nextInt(41)) / 100).toInt()
+          val seconds = (IntArray(count) { random.nextInt(3600) }.filter { it !in outage }
+              + listOfNotNull(if (h == 0) random.nextInt(60) else null, if (h == hours - 1) 3540 + random.nextInt(60) else null)).sorted()
+          var restarted = outage.isEmpty()
+          for (second in seconds) {
+            if (!restarted && second >= outage.last) {
+              out.write("${from.plusSeconds(outage.last.toLong()).format(stamp)}:INFO:oejs.Server:main: Started Server@1f2a3b4c{STARTING}\n")
+              restarted = true
+            }
+            val at = from.plusSeconds(second.toLong())
+            val robot = random.nextInt(100) < (if (surge && hour in 10..20) 75 else robotShare[hour])
+            val path = paths[random.nextInt(paths.size)]
+            val status = when {
+              days == 11 && local == 12 && second < 1200 && random.nextInt(10) < 3 -> 503
+              path == "/missing.html" || path == "/wp-login.php" || path == "/.env" -> 404
+              random.nextInt(10_000) == 0 -> 503
+              path.endsWith(".css") && random.nextBoolean() -> 304
+              path == "/" -> 302
+              else -> 200
+            }
+            val client = if (robot) crawlers[random.nextInt(crawlers.size)] else people[(random.nextDouble() * random.nextDouble() * people.size).toInt()]
+            val agent = if (robot) robots[random.nextInt(robots.size)] else browsers[client.hashCode().mod(browsers.size)]
+            val request = "\"${if (path.startsWith("/api") && random.nextBoolean()) "POST" else "GET"} $path HTTP/1.1\" $status ${if (status == 304) "-" else (200 + random.nextInt(20_000)).toString()}"
+            // A few lines in the NCSA format, without referrer and User Agent
+            if (line++ % 50 == 0) out.write("$client - - [${at.format(time)}] $request\n")
+            else out.write("$client - - [${at.format(time)}] $request \"-\" \"$agent\"\n")
+            last = at
           }
-          val client = clients[random.nextInt(clients.size)]
-          val request = "\"${if (path.startsWith("/api") && random.nextBoolean()) "POST" else "GET"} $path HTTP/1.1\" $status ${if (status == 304) "-" else (200 + random.nextInt(20_000)).toString()}"
-          // A few lines in the NCSA format, without referrer and User Agent
-          if (i % 50 == 0) out.write("$client - - [${at.format(time)}] $request\n")
-          else out.write("$client - - [${at.format(time)}] $request \"-\" \"${agents[random.nextInt(agents.size)]}\"\n")
         }
-        out.write("${date} 23:59:59.999:INFO:oejs.Server:main: Stopped Server@1f2a3b4c{STOPPING}\n")
+        out.write("${date.plusDays(1).atStartOfDay(zone).minusNanos(1_000_000).format(stamp)}:INFO:oejs.Server:main: Stopped Server@1f2a3b4c{STOPPING}\n")
       }
-      file.setLastModified(at.toInstant().toEpochMilli())
+      file.setLastModified(last.toInstant().toEpochMilli())
     }
   }
 }
