@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeSet;
 
 import org.pageseeder.berlioz.Beta;
@@ -86,12 +87,34 @@ public final class GetRequestTrends implements Generator {
     out.field("log", series.key());
     out.field("start", start.toString());
     out.field("end", end.toString());
+    writeSeries(all, series, out);
+    writeDays(start, end, days, selected, out);
+
+    // Read every summary before writing any, so that a busy server writes none
+    List<RequestTrend> trends = load(selected, days);
+    if (trends == null) {
+      out.startObject("no-log");
+      out.field("reason", "busy");
+      out.endObject();
+      out.endObject();
+      return Response.status(ContentStatus.SERVICE_UNAVAILABLE);
+    }
+    for (RequestTrend trend : trends) GetRequestTrend.write(trend, out);
+    out.endObject();
+    return Response.ok();
+  }
+
+  private static void writeSeries(List<RequestSeries> all, RequestSeries series, OutputWriter out) {
     for (RequestSeries s : all) {
       out.startObject("series");
       out.field("key", s.key());
       if (s == series) out.field("selected", true);
       out.endObject();
     }
+  }
+
+  private static void writeDays(LocalDate start, LocalDate end, Map<LocalDate, LogFile> days,
+      Set<LocalDate> selected, OutputWriter out) {
     for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
       out.startObject("day");
       out.field("date", date.toString());
@@ -103,20 +126,21 @@ public final class GetRequestTrends implements Generator {
       }
       out.endObject();
     }
+  }
 
-    // Read every summary before writing any, so that a busy server writes none
+  /**
+   * @param selected The dates selected, each with a file.
+   * @param days     The files of the days of the period.
+   * @return the summaries of the days selected, in order of date, leaving out a file deleted since
+   *     it was listed; or {@code null} when too many log files are being read.
+   */
+  private static @Nullable List<RequestTrend> load(Set<LocalDate> selected, Map<LocalDate, LogFile> days) {
     ZoneId zone = ZoneId.systemDefault();
     List<RequestTrend> trends = new ArrayList<>();
     for (LocalDate date : selected) {
       try {
         RequestTrend trend = GetRequestTrend.load(days.get(date), zone);
-        if (trend == null) {
-          out.startObject("no-log");
-          out.field("reason", "busy");
-          out.endObject();
-          out.endObject();
-          return Response.status(ContentStatus.SERVICE_UNAVAILABLE);
-        }
+        if (trend == null) return null;
         trends.add(trend);
       } catch (NoSuchFileException ex) {
         // Deleted since it was listed: left out
@@ -124,9 +148,7 @@ public final class GetRequestTrends implements Generator {
         throw new UncheckedIOException(ex);
       }
     }
-    for (RequestTrend trend : trends) GetRequestTrend.write(trend, out);
-    out.endObject();
-    return Response.ok();
+    return trends;
   }
 
   /**
