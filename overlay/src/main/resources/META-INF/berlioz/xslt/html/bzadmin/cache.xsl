@@ -470,6 +470,7 @@
   <xsl:if test="exists($counters)">
     <section class="cache-rates panel" hidden="hidden" data-source="{f:xml-url('/bzadmin/api/cache/info')}{f:cache-query($info/@provider, $info/@manager, ../@name)}">
       <h3>Recent activity</h3>
+      <div class="cache-rates-live">
       <div class="table-scroll" tabindex="0" role="group" aria-label="Recent cache activity"><table class="basic-table summary-table properties-table" aria-label="Recent cache activity">
         <tbody>
           <xsl:if test="$counters = 'hits' and $counters = 'misses'">
@@ -481,6 +482,23 @@
           </xsl:for-each>
         </tbody>
       </table></div>
+      <!-- The hit ratio of each interval between two reads: 120 of them fill the 10 minutes that reading lasts -->
+      <xsl:if test="$counters = 'hits' and $counters = 'misses'">
+        <div class="cache-ratio">
+          <p class="cache-ratio-title">Hit ratio between reads (%)</p>
+          <line-chart capacity="120" series="1" role="img" aria-label="Hit ratio history" aria-details="cache-ratio-values" aria-describedby="cache-ratio-history" history-target="cache-ratio-history"/>
+          <div class="table-scroll" tabindex="0" role="group" aria-label="Hit ratio values"><table class="basic-table" id="cache-ratio-values" aria-label="Hit ratio between reads: last, minimum and maximum">
+            <thead>
+              <tr><td></td><th scope="col" class="number">Last</th><th scope="col" class="number">Min</th><th scope="col" class="number">Max</th></tr>
+            </thead>
+            <tbody>
+              <tr data-series="0"><th scope="row">Hit ratio</th><td class="cache-ratio-last number">—</td><td class="number" data-history="min">—</td><td class="number" data-history="max">—</td></tr>
+            </tbody>
+          </table></div>
+          <p class="muted"><small><span id="cache-ratio-history">0 samples</span>. A gap is a time without requests, or when the statistics were reset or not read.</small></p>
+        </div>
+      </xsl:if>
+      </div>
       <p>
         <button type="button" class="button hollow toggle-rates"><svg-icon name="play"/> Start</button>
         <xsl:text> </xsl:text>

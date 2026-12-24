@@ -40,6 +40,40 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* The rates, with the chart of the hit ratio to the right */
+  .cache-rates-live {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-5) var(--space-7);
+    > .table-scroll {
+      flex: 1 1 18rem;
+    }
+  }
+  .cache-ratio {
+    flex: 2 1 24rem;
+    min-width: 0;
+    p {
+      margin-bottom: var(--space-3);
+    }
+    line-chart {
+      display: block;
+      height: auto;
+      opacity: var(--paused-chart-opacity);
+      > svg {
+        height: 160px;
+        margin-block: var(--space-3);
+        background: repeating-linear-gradient(to top, var(--border-subtle) 0 1px, transparent 1px 25%);
+      }
+    }
+    td {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  .cache-rates.on line-chart {
+    opacity: 1;
+  }
+
   .cache-back {
     margin-top: var(--space-7);
   }

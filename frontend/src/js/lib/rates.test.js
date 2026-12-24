@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { counterWindow, formatRate } from './rates.js';
+import { counterWindow, formatRate, hitRatio } from './rates.js';
 
 test('needs two samples', () => {
   const window = counterWindow();
@@ -34,6 +34,28 @@ test('starts again when the counters are reset', () => {
   assert.equal(window.rates(), null);
   window.add(15000, { hits: 8, puts: 61 });
   assert.deepEqual(window.rates(), { seconds: 5, deltas: { hits: 5, puts: 1 } });
+});
+
+test('gives the last interval apart from the window', () => {
+  const window = counterWindow();
+  assert.equal(window.latest(), null);
+  window.add(0, { hits: 0 });
+  assert.equal(window.latest(), null);
+  window.add(5000, { hits: 100 });
+  window.add(10000, { hits: 103 });
+  assert.deepEqual(window.latest(), { seconds: 5, deltas: { hits: 3 } });
+  assert.deepEqual(window.rates(), { seconds: 10, deltas: { hits: 103 } });
+  // No interval spans a reset
+  window.add(15000, { hits: 1 });
+  assert.equal(window.latest(), null);
+});
+
+test('has no hit ratio without requests or without both counters', () => {
+  assert.equal(hitRatio({ hits: 3, misses: 1 }), 0.75);
+  assert.equal(hitRatio({ hits: 0, misses: 2 }), 0);
+  assert.equal(hitRatio({ hits: 0, misses: 0 }), null);
+  assert.equal(hitRatio({ hits: 3 }), null);
+  assert.equal(hitRatio({}), null);
 });
 
 test('formats rates per second or per minute', () => {

@@ -138,6 +138,10 @@ final class CacheAdminTest {
     assertTrue(html.contains("<li><span class=\"tag warning\">Unbounded</span>"), html);
     // The recent activity, in its own panel, reads the XML of the same cache, from the handler (no envelope)
     assertTrue(ehcache.contains("<section class=\"cache-rates panel\" hidden data-source=\"/bzadmin/api/cache/info.xml?" + FIXTURE.replace("&", "&amp;") + "\""), ehcache);
+    // With a chart of the hit ratio, described by its table and its number of samples
+    assertTrue(ehcache.contains("<line-chart capacity=\"120\" series=\"1\" role=\"img\" aria-label=\"Hit ratio history\" aria-details=\"cache-ratio-values\" aria-describedby=\"cache-ratio-history\""), ehcache);
+    assertTrue(ehcache.contains("id=\"cache-ratio-values\""), ehcache);
+    assertTrue(ehcache.contains("id=\"cache-ratio-history\""), ehcache);
     HttpResponse<String> source = host.get("/bzadmin/api/cache/info.xml?" + FIXTURE);
     assertEquals(200, source.statusCode());
     assertEquals("no-store", source.headers().firstValue("Cache-Control").orElse(""));

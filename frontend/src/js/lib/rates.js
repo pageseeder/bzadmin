@@ -10,6 +10,14 @@ import { formatCount } from './format.js';
  */
 export function counterWindow(span = 60000) {
   let samples = [];
+  const between = (first, last) => {
+    if (!first || first === last) return null;
+    const deltas = {};
+    for (const name of Object.keys(last.counters)) {
+      if (name in first.counters) deltas[name] = last.counters[name] - first.counters[name];
+    }
+    return { seconds: (last.time - first.time) / 1000, deltas };
+  };
   return {
     /**
      * @param {number} time in ms
@@ -31,16 +39,24 @@ export function counterWindow(span = 60000) {
      *   available in the first and last samples increased, or `null` before two samples
      */
     rates() {
-      if (samples.length < 2) return null;
-      const first = samples[0];
-      const last = samples.at(-1);
-      const deltas = {};
-      for (const name of Object.keys(last.counters)) {
-        if (name in first.counters) deltas[name] = last.counters[name] - first.counters[name];
-      }
-      return { seconds: (last.time - first.time) / 1000, deltas };
+      return between(samples[0], samples.at(-1));
+    },
+
+    /** @returns the same as `rates()`, between the last two samples only */
+    latest() {
+      return between(samples.at(-2), samples.at(-1));
     }
   };
+}
+
+/**
+ * @param {Record<string, number>} deltas how much the counters increased
+ * @returns {number | null} the hits over the requests, from 0 to 1, or `null` without any request or
+ *   when the hits or the misses are not counted
+ */
+export function hitRatio({ hits, misses }) {
+  const requests = hits + misses;
+  return requests > 0 ? hits / requests : null;
 }
 
 /**

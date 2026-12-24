@@ -270,6 +270,9 @@ Caffeine (`keyType`, `valueType`) by their simple name with the full name as its
   `GetCacheInfo` from a handler service (`/bzadmin/api/cache/info.xml`: no envelope, no XSLT) every 5 seconds while it is visible (`poller`) and shows requests, hit ratio, puts,
   evictions, expirations and removals per second (or per minute) over the last minute (`counterWindow` in
   `rates.js`). A counter that decreases (statistics reset) starts the window again.
+  A cache that counts hits and misses also has a `<line-chart>` of the hit ratio of each interval between two reads,
+  not of the last minute, so that a sudden change shows. An interval without requests, after a reset or while the
+  page was hidden is a gap, never zero. It uses the same reads, and keeps nothing on the server.
 - Statistics never read entries: counts are the provider's own counters; byte sizes only when the provider tracks
   them (no `calculateInMemorySize`-style measurement).
 
