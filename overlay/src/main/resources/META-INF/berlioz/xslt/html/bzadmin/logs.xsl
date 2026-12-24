@@ -1681,6 +1681,10 @@
               <xsl:if test="$kind = 'addresses' and matches($value, '^[0-9a-fA-F:.\[\]]+$')">
                 <xsl:text> </xsl:text><button type="button" class="link-button request-copy" title="Copy the address"><svg-icon name="copy"/><span class="visually-hidden">Copy <xsl:value-of select="$value"/></span></button>
               </xsl:if>
+              <!-- To test the path: the script copies its URL on this host; not a path cut at its limit -->
+              <xsl:if test="$kind = 'paths' and starts-with($value, '/') and not(ends-with($value, '…'))">
+                <xsl:text> </xsl:text><button type="button" class="link-button request-copy" data-copy="url" title="Copy the URL"><svg-icon name="copy"/><span class="visually-hidden">Copy the URL of <xsl:value-of select="$value"/></span></button>
+              </xsl:if>
             </td>
             <td class="number" data-sort="{@count}"><xsl:value-of select="f:count(@count)"/></td>
             <td class="number" data-sort="{@count}"><xsl:value-of select="f:request-share(@count, $log)"/></td>

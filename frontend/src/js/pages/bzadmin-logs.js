@@ -31,8 +31,12 @@ if (page) {
   page.dataset.rawlogWide = loadLogWide();
   showLogOptions();
 
-  // Requests view: copy a client address, to look it up elsewhere
-  on(page, 'click', '.request-copy', (event, button) => copy(button, button.closest('td').querySelector('a')));
+  // Requests view: copy a client address, to look it up elsewhere, or the URL of a path on this host, to test it.
+  // The origin is prepended, not resolved: a path such as '//host/x' stays on this host
+  on(page, 'click', '.request-copy', (event, button) => {
+    const value = button.closest('td').querySelector('a');
+    copy(button, value, button.dataset.copy === 'url' ? location.origin + value.textContent : undefined);
+  });
 
   // When choosing the text size of the raw log
   on(page, 'change', '#rawlog-size', (event, select) => {

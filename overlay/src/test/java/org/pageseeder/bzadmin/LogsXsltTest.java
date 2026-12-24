@@ -801,7 +801,7 @@ final class LogsXsltTest {
     assertFalse(html.contains("forwarded headers"), "No proxy, no note: " + html);
     // Each address can be copied; not a name
     assertTrue(html.contains("<button type=\"button\" class=\"link-button request-copy\" title=\"Copy the address\"><svg-icon name=\"copy\"></svg-icon><span class=\"visually-hidden\">Copy 203.0.113.7</span></button>"), html);
-    assertEquals(1, html.split("request-copy", -1).length - 1, "Not proxy.example.org: " + html);
+    assertEquals(1, html.split("title=\"Copy the address\"", -1).length - 1, "Not proxy.example.org: " + html);
     assertFalse(html.contains("request-internal"), "Public addresses: " + html);
     String proxied = requests("", content("logs-requests", "ok", REQUESTS.replace("<addresses overflow='false'>", "<addresses overflow='false' proxy='127.0.0.1'>")));
     assertTrue(proxied.contains("<p class=\"muted\">Most requests come from <code>127.0.0.1</code>, an internal address."), proxied);
@@ -844,6 +844,9 @@ final class LogsXsltTest {
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;path=%2Fwp-admin%2Finstall.php\" title=\"Show only these requests\">/wp-admin/install.php</a>"), html);
     // A path cut at its limit is matched by its start
     assertTrue(html.contains("path=%2Fx%2A\" title=\"Show only these requests\">/x…</a>"), html);
+    // Each whole path can be copied as a URL on this host; not one cut at its limit
+    assertTrue(html.contains("/wp-admin/install.php</a> <button type=\"button\" class=\"link-button request-copy\" data-copy=\"url\" title=\"Copy the URL\"><svg-icon name=\"copy\"></svg-icon><span class=\"visually-hidden\">Copy the URL of /wp-admin/install.php</span></button>"), html);
+    assertEquals(2, html.split("data-copy=\"url\"", -1).length - 1, "Not /x…: " + html);
     // A directory is matched by the paths in it, but no filter selects the paths at the root only
     assertTrue(html.contains("path=%2Fwp-admin%2F%2A\" title=\"Show only these requests\">/wp-admin/</a>"), html);
     assertTrue(html.contains("<td class=\"request-value\">/</td>"), html);

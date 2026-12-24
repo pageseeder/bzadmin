@@ -148,13 +148,18 @@ export function flash(anchor, text, { type = 'ok', timeout = 3000 } = {}) {
  *
  * @param {HTMLElement} button
  * @param {HTMLElement} source a field or an element with text
+ * @param {string} [text] the text to copy instead, made from the source: shown, not selected, when the clipboard refuses
  */
-export async function copy(button, source) {
+export async function copy(button, source, text) {
   const field = source instanceof HTMLInputElement;
   try {
-    await navigator.clipboard.writeText(field ? source.value : source.textContent);
+    await navigator.clipboard.writeText(text ?? (field ? source.value : source.textContent));
     flash(button, 'Copied');
   } catch {
+    if (text !== undefined) {
+      flash(button, `Unable to copy ${text}`, { type: 'error' });
+      return;
+    }
     // Select it instead, to copy by hand
     if (field) {
       source.select();
