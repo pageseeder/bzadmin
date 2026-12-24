@@ -168,26 +168,9 @@ public final class GetRequestLog implements Generator {
     ZoneId zone = ZoneId.systemDefault();
     RequestFilter filter;
     try {
-      filter = RequestFilter.builder()
-          .status(req.getParameter(STATUS))
-          .ip(req.getParameter("ip"))
-          .agent(req.getParameter(AGENT))
-          .agentGroup(req.getParameter("agent-group"))
-          .path(req.getParameter("path"))
-          .method(req.getParameter(METHOD))
-          .hour(req.getParameter("hour"))
-          .zone(zone)
-          .referer(req.getParameter(REFERER))
-          .refererHost(req.getParameter("referer-host"))
-          .build();
+      filter = filter(req, zone);
     } catch (RequestFilter.Invalid ex) {
-      out.startObject("no-log");
-      if (id != null) out.field("id", id);
-      if (name != null) out.field("name", name);
-      out.field("reason", "invalid-filter");
-      out.field("parameter", ex.parameter());
-      out.endObject();
-      return Response.status(ContentStatus.BAD_REQUEST);
+      return invalidFilter(id, name, ex, out);
     }
     int rows = req.parameter("rows").asInt().clamp(1, MAX_ROWS).defaultValue(DEFAULT_ROWS);
     LogFiles logs = LogFiles.fromSettings();
@@ -213,6 +196,32 @@ public final class GetRequestLog implements Generator {
     IpAddress self = forwarding != null ? self(forwarding.address(), forwarding.applied(), stats) : null;
     write(file, scan, limit, filter, stats, self, out);
     return Response.ok();
+  }
+
+  private static RequestFilter filter(Request req, ZoneId zone) {
+    return RequestFilter.builder()
+        .status(req.getParameter(STATUS))
+        .ip(req.getParameter("ip"))
+        .agent(req.getParameter(AGENT))
+        .agentGroup(req.getParameter("agent-group"))
+        .path(req.getParameter("path"))
+        .method(req.getParameter(METHOD))
+        .hour(req.getParameter("hour"))
+        .zone(zone)
+        .referer(req.getParameter(REFERER))
+        .refererHost(req.getParameter("referer-host"))
+        .build();
+  }
+
+  private static Response invalidFilter(@Nullable String id, @Nullable String name, RequestFilter.Invalid ex,
+      OutputWriter out) {
+    out.startObject("no-log");
+    if (id != null) out.field("id", id);
+    if (name != null) out.field("name", name);
+    out.field("reason", "invalid-filter");
+    out.field("parameter", ex.parameter());
+    out.endObject();
+    return Response.status(ContentStatus.BAD_REQUEST);
   }
 
   private static void write(LogFile file, RequestScan scan, long limit, RequestFilter filter, RequestStats stats,
