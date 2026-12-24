@@ -13,6 +13,11 @@ the usable space no longer carries a percentage.
 The System page’s CPU and memory charts now draw smooth lines with a gradient underneath.
 A red dot marks each available current value. Missing readings leave gaps.
 
+The pie charts of thread states, on the System page, and of request status, in the Requests view, are now donuts, with
+the total in the middle. Pointing at a slice, or at a bar of the bar charts, fades the others. When all the requests are
+in one class of status, such as with the filter `4xx`, the status chart shows its codes instead: the most common in
+shades of the colour of the class, and the rest together.
+
 The Recent view of the Logs page has an option to show only warnings and errors. It combines with the
 text filter, stays in effect after Refresh and is kept in the address (`?level=warn`).
 
@@ -42,6 +47,7 @@ the output may change in 0.14.4. See [request trends](../design/log-trends.md#fi
 In Addresses and Ranges of the Requests view, loopback, private, link-local and shared (carrier-grade NAT, Tailscale)
 addresses are muted and tagged with their scope. Your own address is tagged "you" when the log is of today and the
 address can be relied on behind a proxy. Each address has a button to copy it, for example to look it up elsewhere.
+In Paths, each path shown whole has a button to copy its URL on the current host.
 
 Referrer hosts of the Requests view count empty referrers (`""`) separately from those that are not URLs. In the XML
 and JSON, they are in the new `empty` count and no longer in `not-url`.
@@ -55,6 +61,13 @@ each file appender. See [security checks](../guides/security.md#logging).
 Its Test from outside section also has commands to check that plain HTTP redirects to HTTPS and that the proxy refuses
 admin pages, a testssl.sh command for the TLS configuration of a site on a private network, and a link to Internet.nl
 for the domain (DNSSEC, CAA, IPv6 and email). See [test from outside](../guides/security.md#test-from-outside).
+
+The Services page tags generators that implement `ContentGenerator` as `legacy`, and counts their classes in a key
+metric, with how many are in the host's package when `berlioz.admin.app-package` is set. Berlioz keeps the interface
+for backward compatibility: nothing needs to change.
+
+Shortened generator names keep their subpackages, as in `[app].catalog.ListItems` instead of `[app].ListItems`, so that
+classes with the same name in different packages can be told apart.
 
 Options that apply at once, such as Hide idle threads or Full width, are shown as switches instead of checkboxes.
 
@@ -94,7 +107,8 @@ container or a servlet gets the status of the error, instead of 500 with a stack
 Berlioz 0.14.9](../design/berlioz-proposals.md#fixed-in-berlioz-0149).
 
 With Berlioz 0.14.10, the Configuration page explains `berlioz.errors.inline` and marks `berlioz.errors.generator-catch`,
-its former name, as deprecated (removed in Berlioz 1.0).
+its former name, as deprecated (removed in Berlioz 1.0). When only the former name is configured, its value is shown as
+the default of the new one, with where it comes from.
 
 An admin operation declared as a container error page does not run, even for an administrator. The [known
 limitations of 0.14.1](0.14.1.md#known-limitations), which 0.14.2 refers to, still said that it could: with the
