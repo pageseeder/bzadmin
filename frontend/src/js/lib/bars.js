@@ -56,14 +56,17 @@ export function withWeekday(label) {
  *   estimated number of clients with `unit` 'clients'; `null` without data
  * @param {number} count the number of files
  * @param {string} [unit] 'size' (default), 'requests' or 'clients'
+ * @param {number} [minutes] with `unit` 'requests', the minutes that the requests cover, to give
+ *   their rate an hour too
  * @returns {string} the tooltip of a slot, with the day of the week: `Tue 2026-12-01: 2 KB, 2 files`,
- *   `Wed 2026-12-02: No file`, `Wed 2026-12-09 14:00: 1,203 requests` or
+ *   `Wed 2026-12-02: No file`, `Wed 2026-12-09 14:00: 1,203 requests`,
+ *   `Wed 2026-12-09 14:00–14:05: 100 requests, 1,200 an hour` or
  *   `Wed 2026-12-09 14:00: about 312 clients`
  */
-export function describeSlot(slot, value, count, unit = 'size') {
+export function describeSlot(slot, value, count, unit = 'size', minutes = 0) {
   const label = withWeekday(slot);
   if (unit !== 'size' && value === null) return `${label}: Not in the file`;
-  if (unit === 'requests') return `${label}: ${formatCount(value ?? 0)} ${value === 1 ? 'request' : 'requests'}`;
+  if (unit === 'requests') return `${label}: ${describeValue(value ?? 0, unit, minutes)}`;
   if (unit === 'clients') return `${label}: ${describeClients(value ?? 0)}`;
   if (value === null) return `${label}: No file`;
   return `${label}: ${formatSize(value)}, ${formatCount(count)} ${count === 1 ? 'file' : 'files'}`;
@@ -72,10 +75,13 @@ export function describeSlot(slot, value, count, unit = 'size') {
 /**
  * @param {number} max the largest value
  * @param {string} [unit] 'size' (default), 'requests' or 'clients'
- * @returns {string} the label of the largest value, above the bars
+ * @param {boolean} [hourly] with `unit` 'requests', whether the values are rates an hour
+ * @returns {string} the label of the largest value, above the bars: `1,203 requests`,
+ *   `1,200 requests an hour`
  */
-export function describeMax(max, unit = 'size') {
+export function describeMax(max, unit = 'size', hourly = false) {
   if (unit === 'clients') return describeClients(max);
+  if (unit === 'requests' && hourly) return `${formatRate(max)} ${max === 1 ? 'request' : 'requests'} an hour`;
   return unit === 'requests' ? `${formatCount(max)} ${max === 1 ? 'request' : 'requests'}` : formatSize(max);
 }
 
@@ -163,21 +169,44 @@ export function lineValues(value, slots, series) {
  * @param {(number|null)[]} values the value of each series in the slot, `null` without data
  * @param {string[]} series the names of the series
  * @param {string} [unit] 'requests' (default) or 'clients'
+ * @param {number[]} [minutes] with `unit` 'requests', the minutes that the value of each series
+ *   covers, to give their rate an hour too
  * @returns {string} the tooltip of a slot of several lines, one line of text per series with data:
- *   `14:00\nWed 23 Dec: 1,203 requests\nAverage: 1,104.5 requests`
+ *   `14:00\nWed 23 Dec: 1,203 requests\nAverage: 1,104.5 requests`, or
+ *   `14:00–14:15\nWed 23 Dec: 300 requests, 1,200 an hour`
  */
-export function describeLines(label, values, series, unit = 'requests') {
+export function describeLines(label, values, series, unit = 'requests', minutes = []) {
   const parts = series
-    .map((name, i) => [name, values[i] ?? null])
+    .map((name, i) => [name, values[i] ?? null, minutes[i] ?? 0])
     .filter(([, v]) => v !== null)
-    .map(([name, v]) => `${name}: ${describeValue(v, unit)}`);
+    .map(([name, v, m]) => `${name}: ${describeValue(v, unit, m)}`);
   if (parts.length === 0) return `${withWeekday(label)}: Not in the file`;
   return [withWeekday(label), ...parts].join('\n');
 }
 
-/** @returns {string} `1,203 requests`, `2.5 requests`, `about 312 clients` */
-function describeValue(v, unit) {
+/**
+ * @returns {string} `1,203 requests`, `2.5 requests`, `about 312 clients`; with the minutes that
+ *   requests cover, their rate too: `100 requests, 1,200 an hour`
+ */
+function describeValue(v, unit, minutes = 0) {
   const decimals = Number.isInteger(v) ? 0 : 1;
   if (unit === 'clients') return v === 0 ? 'no clients' : `about ${formatCount(v, decimals)} clients`;
-  return `${formatCount(v, decimals)} ${v === 1 ? 'request' : 'requests'}`;
+  const text = `${formatCount(v, decimals)} ${v === 1 ? 'request' : 'requests'}`;
+  return minutes > 0 && minutes !== 60 ? `${text}, ${formatRate(perHour(v, minutes))} an hour` : text;
+}
+
+/**
+ * @param {number|null} value a number of requests, `null` without data
+ * @param {number} minutes the minutes that they cover, more than 0
+ * @returns {number|null} their rate an hour, `null` without data
+ */
+export function perHour(value, minutes) {
+  return value === null ? null : (value * 60) / minutes;
+}
+
+/** @returns {string} a rate, whole from 10 up and to one decimal at most below: `1,200`, `2.5` */
+function formatRate(rate) {
+  if (rate >= 10 || Number.isInteger(rate)) return formatCount(Math.round(rate));
+  const tenths = Math.round(rate * 10) / 10;
+  return formatCount(tenths, Number.isInteger(tenths) ? 0 : 1);
 }

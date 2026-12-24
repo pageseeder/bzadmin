@@ -6,6 +6,7 @@ import { keepFocus } from '../lib/focus.js';
 const MAX_HIGHLIGHTS = 2000;
 import { fetchDocument, post, reloadFragment, swapFragment } from '../lib/http.js';
 import { loadLogSize, loadLogWide, saveLogSize, saveLogWide, toLogSize } from '../lib/log-display.js';
+import { regroup, toInterval } from '../lib/trend-interval.js';
 
 /** The maximum number of lines of a raw log kept in the page when new lines are added. */
 const MAX_LINES = 5000;
@@ -431,5 +432,53 @@ if (trendForm) {
   trendForm.addEventListener('change', () => {
     dim(document.querySelector('#request-trend'), true);
     trendForm.requestSubmit();
+  });
+}
+
+// Trends: the requests by the interval chosen, regrouped in the page from the slots of 5 minutes, remembered in this browser
+const trendRequests = document.querySelector('.trend-requests');
+if (trendRequests) {
+  const INTERVAL_KEY = 'bzadmin.trend-interval';
+  const charts = [...trendRequests.querySelectorAll('bar-chart')];
+  // The attributes of each chart as the page gives them, by 5 minutes
+  const original = new Map(
+    charts.map((chart) => [
+      chart,
+      Object.fromEntries(
+        ['labels', 'ticks', 'values', 'stacks', 'series'].map((name) => [name, chart.getAttribute(name)])
+      )
+    ])
+  );
+  const showInterval = (interval) => {
+    charts.forEach((chart) => {
+      const attributes = regroup(original.get(chart), 5, interval);
+      Object.entries(attributes).forEach(([name, value]) => chart.setAttribute(name, value));
+      chart.setAttribute(
+        'aria-label',
+        chart.getAttribute('aria-label').replace(/by \d+ minutes/, `by ${interval} minutes`)
+      );
+    });
+    trendRequests.querySelector('#trend-requests-interval').textContent = String(interval);
+  };
+  let stored = null;
+  try {
+    stored = globalThis.localStorage.getItem(INTERVAL_KEY);
+  } catch {
+    // Storage blocked: by 5 minutes
+  }
+  const interval = toInterval(stored);
+  const switcher = trendRequests.querySelector('.trend-interval-switch');
+  switcher.querySelector(`input[value="${interval}"]`).checked = true;
+  switcher.hidden = false;
+  showInterval(interval);
+  switcher.addEventListener('change', (event) => {
+    const chosen = toInterval(event.target.value);
+    showInterval(chosen);
+    try {
+      if (chosen === 5) globalThis.localStorage.removeItem(INTERVAL_KEY);
+      else globalThis.localStorage.setItem(INTERVAL_KEY, String(chosen));
+    } catch {
+      // Storage blocked or full: the choice lasts until the page is left
+    }
   });
 }

@@ -6,6 +6,7 @@ import {
   describeLines,
   describeStack,
   lineValues,
+  perHour,
   scaled,
   slotLinks,
   slotValues,
@@ -103,4 +104,22 @@ test('describes the lines of a slot, those with data', () => {
   assert.equal(describeLines('2026-12-23 14:00', [1], ['Wed 23 Dec']), 'Wed 2026-12-23 14:00\nWed 23 Dec: 1 request');
   assert.equal(describeLines('14:00', [12, 0], ['A', 'B'], 'clients'), '14:00\nA: about 12 clients\nB: no clients');
   assert.equal(describeLines('14:00', [null], ['A']), '14:00: Not in the file');
+});
+
+test('gives the rate an hour of requests by interval', () => {
+  assert.equal(perHour(100, 5), 1200);
+  assert.equal(perHour(null, 5), null);
+  assert.equal(
+    describeSlot('2026-12-09 14:00–14:05', 100, 0, 'requests', 5),
+    'Wed 2026-12-09 14:00–14:05: 100 requests, 1,200 an hour'
+  );
+  assert.equal(describeSlot('14:00–14:30', 1, 0, 'requests', 30), '14:00–14:30: 1 request, 2 an hour');
+  assert.equal(describeSlot('14:00–14:30', 0.1, 0, 'requests', 30), '14:00–14:30: 0.1 requests, 0.2 an hour');
+  assert.equal(describeSlot('14:00', 7, 0, 'requests', 60), '14:00: 7 requests');
+  assert.equal(describeMax(1200, 'requests', true), '1,200 requests an hour');
+  assert.equal(describeMax(2.46, 'requests', true), '2.5 requests an hour');
+  assert.equal(
+    describeLines('14:00–14:15', [300, 12.5], ['Wed 23 Dec', 'Average'], 'requests', [15, 10]),
+    '14:00–14:15\nWed 23 Dec: 300 requests, 1,200 an hour\nAverage: 12.5 requests, 75 an hour'
+  );
 });

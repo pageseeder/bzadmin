@@ -16,6 +16,12 @@
  * are counts, and `counts` is not used. With `unit="clients"`, the values are estimated numbers of
  * clients: "about 312 clients".
  *
+ * With `unit="requests"` and `interval` (the minutes of a slot, such as `15`), the values are the
+ * requests of each slot, drawn as their rate an hour, so that charts of different intervals share
+ * a scale: the largest value is "1,200 requests an hour", and a tooltip gives both, "300 requests,
+ * 1,200 an hour". `minutes`, in the shape of `values` (or of `stacks` for lines), gives the minutes
+ * that a value covers when less than the interval, such as at the ends of a file. Not for stacked bars.
+ *
  * With `ticks`, one short label per slot (such as the hour, `00,01,…`), each is shown under its bar
  * in place of the first and last labels.
  *
@@ -52,6 +58,7 @@ import {
   describeLines,
   describeMax,
   lineValues,
+  perHour,
   describeSlot,
   describeStack,
   scaled,
@@ -143,7 +150,9 @@ class BarChart extends HTMLElement {
     'links',
     'link-action',
     'type',
-    'emphasis'
+    'emphasis',
+    'interval',
+    'minutes'
   ];
 
   connectedCallback() {
@@ -213,19 +222,28 @@ class BarChart extends HTMLElement {
     this.#active = -1;
   }
 
+  #pending = false;
+
+  // Changes made together, such as new labels and values, are drawn once, before the next paint
   attributeChangedCallback() {
-    if (this.isConnected) this.#render();
+    if (!this.isConnected || this.#pending) return;
+    this.#pending = true;
+    // Unless drawn meanwhile, as on upgrade, whose attributes come before connectedCallback
+    queueMicrotask(() => {
+      if (this.#pending && this.isConnected) this.#render();
+    });
   }
 
   #id = (nextChartId += 1);
 
   #render() {
+    this.#pending = false;
     const labels = toList(this.getAttribute('labels'));
     const line = this.getAttribute('type') === 'line';
     // Lines are not filled: as many as given
     const series = toList(this.getAttribute('series')).slice(0, line ? undefined : MAX_SERIES);
     const stacks = series.length > 0 ? stackValues(this.getAttribute('stacks'), labels.length, series.length) : null;
-    const values = stacks
+    let values = stacks
       ? stacks.map((stack) => stack.reduce((sum, v) => sum + v, 0))
       : slotValues(labels, toList(this.getAttribute('values')));
     const scale = this.getAttribute('scale') === 'log' ? 'log' : 'linear';
@@ -235,11 +253,21 @@ class BarChart extends HTMLElement {
     const ticks = toList(this.getAttribute('ticks'));
     const links = slotLinks(this.getAttribute('links'), labels.length);
     // A line for each series, null in a slot without data; or one line of the values
-    const lines = line
-      ? stacks
-        ? lineValues(this.getAttribute('stacks'), labels.length, series.length)
-        : [values]
-      : [];
+    let lines = line ? (stacks ? lineValues(this.getAttribute('stacks'), labels.length, series.length) : [values]) : [];
+    // Requests by interval: the counts kept for the tooltips, their rates an hour drawn
+    const interval = Number(this.getAttribute('interval'));
+    const hourly = unit === 'requests' && interval > 0 && (line || !stacks);
+    const counted = line ? lines : [values];
+    let minutes = [];
+    if (hourly) {
+      const given = stacks
+        ? lineValues(this.getAttribute('minutes'), labels.length, series.length)
+        : [slotValues(labels, toList(this.getAttribute('minutes')))];
+      minutes = counted.map((_, j) => labels.map((_, i) => given[j]?.[i] || interval));
+      const rates = counted.map((l, j) => l.map((v, i) => perHour(v, minutes[j][i])));
+      if (line) lines = rates;
+      else values = rates[0];
+    }
     const emphasis = stacks ? series.indexOf(this.getAttribute('emphasis')) : 0;
     const max = line
       ? Math.max(0, ...lines.flat().filter((v) => v !== null))
@@ -265,13 +293,16 @@ class BarChart extends HTMLElement {
         tips.push(
           describeLines(
             label,
-            lines.map((l) => l[i]),
+            counted.map((l) => l[i]),
             series,
-            unit
+            unit,
+            minutes.map((m) => m[i])
           )
         );
+      } else if (stacks) {
+        tips.push(describeStack(label, stacks[i], series));
       } else {
-        tips.push(stacks ? describeStack(label, stacks[i], series) : describeSlot(label, value, counts[i] ?? 0, unit));
+        tips.push(describeSlot(label, counted[0][i], counts[i] ?? 0, unit, minutes[0]?.[i]));
       }
       // The whole height of the slot shows the tooltip, however short the bar
       group.append(element('rect', { class: 'bar-chart-hit', x: i * slot, y: 0, width: slot, height: HEIGHT }));
@@ -349,7 +380,8 @@ class BarChart extends HTMLElement {
 
     const top = document.createElement('div');
     top.className = 'bar-chart-max';
-    top.textContent = scale === 'log' ? `${describeMax(max, unit)}, log scale` : describeMax(max, unit);
+    const largest = describeMax(max, unit, hourly);
+    top.textContent = scale === 'log' ? `${largest}, log scale` : largest;
     const parts = [top, svg];
     if (ticks.length > 0) {
       // A label under each bar, in slots as wide as those of the bars

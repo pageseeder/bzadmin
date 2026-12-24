@@ -1124,17 +1124,22 @@ final class LogsXsltTest {
   @Test
   void chartsTheRequestsOfTheDayEveryFiveMinutesFromMidnight() throws Exception {
     String html = trend(TREND);
-    assertTrue(html.contains("<h3 id=\"trend-requests-title\">Requests every 5 minutes</h3>"), html);
+    assertTrue(html.contains("<h3 id=\"trend-requests-title\">Requests per hour, by <span id=\"trend-requests-interval\">5</span> minutes</h3>"), html);
     assertTrue(html.contains("<input type=\"radio\" name=\"trend-requests-measure\" id=\"show-trend-total\" value=\"total\" checked> Total"), html);
     assertTrue(html.contains("<input type=\"radio\" name=\"trend-requests-measure\" id=\"show-trend-4xx\" value=\"4xx\"> 4xx"), html);
-    assertTrue(html.contains("<bar-chart class=\"trend-chart trend-requests-total\" type=\"line\" role=\"img\" aria-label=\"Requests every 5 minutes\" aria-details=\"trend-hours-table\" unit=\"requests\""
+    // The intervals, shown by the script, which adds up the slots of 5 minutes in the page
+    assertTrue(html.contains("<fieldset class=\"request-clients-switch trend-interval-switch\" hidden>"), html);
+    assertTrue(html.contains("<input type=\"radio\" name=\"trend-requests-interval\" value=\"5\" checked> 5 min"), html);
+    assertTrue(html.contains("<input type=\"radio\" name=\"trend-requests-interval\" value=\"30\"> 30 min"), html);
+    assertTrue(html.contains("<bar-chart class=\"trend-chart trend-requests-total\" type=\"line\" role=\"img\" aria-label=\"Requests per hour, by 5 minutes\" aria-details=\"trend-hours-table\" unit=\"requests\""
         + " labels=\"2026-12-09 00:00,2026-12-09 00:05,"), html);
     assertEquals(288, count(html, "class=\"trend-chart trend-requests-total\"", "labels=\"", "2026-12-09"), "The whole day: " + html);
     // Before 11:00 and after 13:00, the file says nothing: gaps, not zeros
     assertTrue(html.contains(" values=\"" + ",".repeat(132) + "2,1,0,0,"), html);
     assertTrue(html.contains(",0,0,2" + ",".repeat(131) + "\" ticks=\"00,"), html);
+    assertTrue(html.contains(",,,\" interval=\"5\"></bar-chart>"), "Drawn as rates an hour: " + html);
     // A chart for each status class, on its own scale
-    assertTrue(html.contains("aria-label=\"Requests with status 4xx every 5 minutes\" aria-details=\"trend-hours-table\" unit=\"requests\""), html);
+    assertTrue(html.contains("aria-label=\"Requests with status 4xx per hour, by 5 minutes\" aria-details=\"trend-hours-table\" unit=\"requests\""), html);
     String errors = html.substring(html.indexOf("class=\"trend-chart trend-requests-4xx\""));
     assertTrue(errors.contains(" values=\"" + ",".repeat(132) + "0,1,0,"), errors);
     assertFalse(html.contains("emphasis="), "One day, no average: " + html);
@@ -1220,7 +1225,7 @@ final class LogsXsltTest {
     assertTrue(html.contains("<dt>Requests a day</dt><dd class=\"key-metric-value\">6</dd><dd class=\"key-metric-detail\">Average of 2 days, none complete; 9.1% from robots and tools</dd>"), html);
     assertTrue(html.contains("<dt>Busiest hour</dt><dd class=\"key-metric-value\">11:00</dd><dd class=\"key-metric-detail\">4.5 requests and about 3 clients on average; up to 6, on Tue 8 Dec</dd>"), html);
     assertTrue(html.contains("<dt>Quietest hour</dt><dd class=\"key-metric-value\">12:00</dd><dd class=\"key-metric-detail\">0 requests in the hour on average</dd>"), html);
-    assertTrue(html.contains("<bar-chart class=\"trend-chart trend-requests-total\" type=\"line\" role=\"img\" aria-label=\"Requests every 5 minutes, 2 days and their average\" aria-details=\"trend-hours-table\" unit=\"requests\""
+    assertTrue(html.contains("<bar-chart class=\"trend-chart trend-requests-total\" type=\"line\" role=\"img\" aria-label=\"Requests per hour, by 5 minutes, 2 days and their average\" aria-details=\"trend-hours-table\" unit=\"requests\""
         + " labels=\"00:00,00:05,"), html);
     assertTrue(html.contains(" series=\"Tue 8 Dec,Wed 9 Dec,Average\" emphasis=\"Average\""), html);
     // 11:00: 6 and 2, an average of 4; 11:05: the day before ends, so the average is that of the day after

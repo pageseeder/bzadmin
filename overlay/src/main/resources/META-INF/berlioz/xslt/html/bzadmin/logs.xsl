@@ -2068,26 +2068,38 @@
     </xsl:variable>
     <section class="panel trend-requests" aria-labelledby="trend-requests-title">
       <div class="request-clients-header">
-        <h3 id="trend-requests-title">Requests every 5 minutes</h3>
-        <fieldset class="request-clients-switch">
-          <legend class="visually-hidden">Show the requests</legend>
-          <xsl:for-each select="'total', '2xx', '3xx', '4xx', '5xx'">
-            <label><input type="radio" name="trend-requests-measure" id="show-trend-{.}" value="{.}">
-              <xsl:if test=". = 'total'"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
-            </input><xsl:text> </xsl:text><xsl:value-of select="if (. = 'total') then 'Total' else ."/></label>
-          </xsl:for-each>
-        </fieldset>
+        <h3 id="trend-requests-title">Requests per hour, by <span id="trend-requests-interval">5</span> minutes</h3>
+        <div class="trend-switches">
+          <fieldset class="request-clients-switch">
+            <legend class="visually-hidden">Show the requests</legend>
+            <xsl:for-each select="'total', '2xx', '3xx', '4xx', '5xx'">
+              <label><input type="radio" name="trend-requests-measure" id="show-trend-{.}" value="{.}">
+                <xsl:if test=". = 'total'"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
+              </input><xsl:text> </xsl:text><xsl:value-of select="if (. = 'total') then 'Total' else ."/></label>
+            </xsl:for-each>
+          </fieldset>
+          <!-- Shown by the script, which adds up the slots of 5 minutes in the page -->
+          <fieldset class="request-clients-switch trend-interval-switch" hidden="hidden">
+            <legend class="visually-hidden">Interval</legend>
+            <xsl:for-each select="5, 10, 15, 20, 30">
+              <label><input type="radio" name="trend-requests-interval" value="{.}">
+                <xsl:if test=". = 5"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
+              </input><xsl:text> </xsl:text><xsl:value-of select="."/> min</label>
+            </xsl:for-each>
+          </fieldset>
+        </div>
       </div>
       <xsl:sequence select="$period"/>
       <xsl:for-each select="'total', '2xx', '3xx', '4xx', '5xx'">
         <xsl:call-template name="bzadmin-trend-chart">
           <xsl:with-param name="class" select="concat('trend-chart trend-requests-', .)"/>
-          <xsl:with-param name="label" select="if (. = 'total') then 'Requests every 5 minutes' else concat('Requests with status ', ., ' every 5 minutes')"/>
+          <xsl:with-param name="label" select="if (. = 'total') then 'Requests per hour, by 5 minutes' else concat('Requests with status ', ., ' per hour, by 5 minutes')"/>
           <xsl:with-param name="field" select="if (. = 'total') then 'count' else concat('count-', .)"/>
           <xsl:with-param name="unit" select="'requests'"/>
           <xsl:with-param name="days" select="$days5"/>
           <xsl:with-param name="average" select="$average5"/>
           <xsl:with-param name="step" select="5"/>
+          <xsl:with-param name="interval" select="5"/>
         </xsl:call-template>
       </xsl:for-each>
       <xsl:sequence select="$legend"/>
@@ -2144,6 +2156,8 @@
   <xsl:param name="days" as="document-node()"/>
   <xsl:param name="average" as="element(slot)*"/>
   <xsl:param name="step" as="xs:integer"/>
+  <!-- The minutes of a slot of requests, drawn as their rate an hour -->
+  <xsl:param name="interval" as="xs:integer?"/>
   <xsl:variable name="slots" select="($days/day[slot])[1]/slot"/>
   <xsl:choose>
     <xsl:when test="count($days/day) gt 1">
@@ -2151,12 +2165,16 @@
       <bar-chart class="{$class}" type="line" role="img" aria-label="{$label}, {count($days/day)} days and their average" aria-details="trend-hours-table" unit="{$unit}"
                  labels="{string-join($slots/@time, ',')}" series="{string-join($names, ',')}" emphasis="Average"
                  stacks="{string-join(for $a in $average return string-join((for $d in $days/day return f:trend-value(key('trend-slot', $a/@key, $d), $field), f:trend-value($a, $field)), ','), ';')}"
-                 ticks="{f:trend-ticks($slots, $step)}"/>
+                 ticks="{f:trend-ticks($slots, $step)}">
+        <xsl:if test="exists($interval)"><xsl:attribute name="interval" select="$interval"/></xsl:if>
+      </bar-chart>
     </xsl:when>
     <xsl:otherwise>
       <bar-chart class="{$class}" type="line" role="img" aria-label="{$label}" aria-details="trend-hours-table" unit="{$unit}"
                  labels="{string-join($slots/@label, ',')}" values="{string-join(for $s in $slots return f:trend-value($s, $field), ',')}"
-                 ticks="{f:trend-ticks($slots, $step)}"/>
+                 ticks="{f:trend-ticks($slots, $step)}">
+        <xsl:if test="exists($interval)"><xsl:attribute name="interval" select="$interval"/></xsl:if>
+      </bar-chart>
     </xsl:otherwise>
   </xsl:choose>
 </xsl:template>
