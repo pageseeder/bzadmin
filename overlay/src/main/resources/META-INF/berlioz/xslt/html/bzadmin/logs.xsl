@@ -1285,12 +1285,13 @@
   <xsl:sequence select="if ($name = 'extended-ncsa') then 'Extended NCSA' else if ($name = 'ncsa') then 'NCSA' else $name"/>
 </xsl:function>
 
-<!-- The requests that match, the lines not recognized, the most common format of the others, the period and what was read -->
+<!-- The requests that match, the most common format with the lines in no format or in another, the period and what was read -->
 <xsl:template match="request-log" mode="bzadmin-request-metrics">
   <xsl:variable name="first" select="string(@first)"/>
   <xsl:variable name="last" select="string(@last)"/>
   <xsl:variable name="format" select="formats/format[1]"/>
   <xsl:variable name="other-formats" select="sum(formats/format[position() gt 1]/@count)"/>
+  <xsl:variable name="unrecognized" select="number((@unrecognized, 0)[1])"/>
   <dl class="key-metrics" id="request-metrics">
     <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Requests'"/>
@@ -1298,15 +1299,11 @@
       <xsl:with-param name="detail" select="if (filter/@*) then concat('Match, of ', f:count(@recognized), ' read') else concat('Of ', f:count(@lines), if (@lines = '1') then ' line read' else ' lines read')"/>
     </xsl:call-template>
     <xsl:call-template name="bzadmin-key-metric">
-      <xsl:with-param name="label" select="'Unrecognized lines'"/>
-      <xsl:with-param name="value" select="f:count(@unrecognized)"/>
-      <xsl:with-param name="detail" select="'In neither request format'"/>
-      <xsl:with-param name="warning" select="number(@unrecognized) gt 0"/>
-    </xsl:call-template>
-    <xsl:call-template name="bzadmin-key-metric">
       <xsl:with-param name="label" select="'Format'"/>
       <xsl:with-param name="value" select="$format/f:request-format-label(@name)"/>
-      <xsl:with-param name="detail" select="if ($other-formats gt 0) then concat(f:count($other-formats), if ($other-formats = 1) then ' line' else ' lines', ' in another format')
+      <xsl:with-param name="detail" select="if ($unrecognized gt 0 and $other-formats gt 0) then concat(f:count($unrecognized), ' unrecognized, ', f:count($other-formats), ' in another format')
+                                           else if ($unrecognized gt 0) then concat(f:count($unrecognized), if ($unrecognized = 1) then ' unrecognized line' else ' unrecognized lines')
+                                           else if ($other-formats gt 0) then concat(f:count($other-formats), if ($other-formats = 1) then ' line' else ' lines', ' in another format')
                                            else if ($format/@name = 'extended-ncsa') then 'With referrer and User Agent'
                                            else if ($format/@name = 'ncsa') then 'Without referrer or User Agent' else ()"/>
     </xsl:call-template>

@@ -759,9 +759,10 @@ final class LogsXsltTest {
     String html = requestLog();
     assertTrue(html.contains("<option value=\"0123456789abcdef\" selected>2026_12_09.request.log"), "The file analysed is selected: " + html);
     assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">10</dd><dd class=\"key-metric-detail\">Of 12 lines read</dd>"), html);
-    assertTrue(html.contains("<div class=\"key-metric warning\"><dt>Unrecognized lines</dt><dd class=\"key-metric-value\">2</dd>"), "Any line not recognized calls for attention: " + html);
+    assertTrue(html.contains("<div class=\"key-metric\"><dt>Format</dt><dd class=\"key-metric-value\">Extended NCSA</dd><dd class=\"key-metric-detail\">2 unrecognized lines</dd>"), "The format gives the lines not recognized, without a warning: " + html);
+    assertFalse(html.contains("<dt>Unrecognized lines</dt>"), "At most four key metrics: " + html);
     String clean = requests("", content("logs-requests", "ok", REQUESTS.replace("unrecognized='2'", "unrecognized='0'")));
-    assertTrue(clean.contains("<div class=\"key-metric\"><dt>Unrecognized lines</dt><dd class=\"key-metric-value muted\">0</dd>"), clean);
+    assertTrue(clean.contains("<div class=\"key-metric\"><dt>Format</dt>"), clean);
     assertTrue(html.contains("<dt>Period</dt><dd class=\"key-metric-value\">00:00 – 23:59</dd><dd class=\"key-metric-detail\">2026-12-09</dd>"), html);
     assertTrue(html.contains("<dt>Read</dt><dd class=\"key-metric-value\">73.4 MB</dd><dd class=\"key-metric-detail\">The whole file</dd>"), html);
     assertTrue(html.contains("<span data-n=\"1\">2026-12-09 00:00:01.003:INFO:oejs.Server:main: Started</span>"), html);
@@ -884,16 +885,24 @@ final class LogsXsltTest {
 
   @Test
   void showsTheFormatOfARequestLog() throws Exception {
-    String extended = requestLog();
+    // Every line recognized: the format says what the log has
+    String recognized = REQUESTS.replace("unrecognized='2'", "unrecognized='0'");
+    String extended = requests("", content("logs-requests", "ok", recognized));
     assertTrue(extended.contains("<dt>Format</dt><dd class=\"key-metric-value\">Extended NCSA</dd><dd class=\"key-metric-detail\">With referrer and User Agent</dd>"), extended);
     String format = "<format name='extended-ncsa' count='10'/>";
-    String ncsa = requests("", content("logs-requests", "ok", REQUESTS.replace(format, "<format name='ncsa' count='10'/>")));
+    String ncsa = requests("", content("logs-requests", "ok", recognized.replace(format, "<format name='ncsa' count='10'/>")));
     assertTrue(ncsa.contains("<dt>Format</dt><dd class=\"key-metric-value\">NCSA</dd><dd class=\"key-metric-detail\">Without referrer or User Agent</dd>"), ncsa);
     // The most common format, and the lines in the others
-    String others = requests("", content("logs-requests", "ok", REQUESTS.replace(format, "<format name='extended-ncsa' count='7'/><format name='ncsa' count='3'/>")));
-    assertTrue(others.contains("<dt>Format</dt><dd class=\"key-metric-value\">Extended NCSA</dd><dd class=\"key-metric-detail\">3 lines in another format</dd>"), others);
-    String one = requests("", content("logs-requests", "ok", REQUESTS.replace(format, "<format name='ncsa' count='9'/><format name='extended-ncsa' count='1'/>")));
+    String mixed = "<format name='extended-ncsa' count='7'/><format name='ncsa' count='3'/>";
+    String others = requests("", content("logs-requests", "ok", recognized.replace(format, mixed)));
+    assertTrue(others.contains("<div class=\"key-metric\"><dt>Format</dt><dd class=\"key-metric-value\">Extended NCSA</dd><dd class=\"key-metric-detail\">3 lines in another format</dd>"), others);
+    String one = requests("", content("logs-requests", "ok", recognized.replace(format, "<format name='ncsa' count='9'/><format name='extended-ncsa' count='1'/>")));
     assertTrue(one.contains("<dt>Format</dt><dd class=\"key-metric-value\">NCSA</dd><dd class=\"key-metric-detail\">1 line in another format</dd>"), one);
+    // Lines in no format, and in another
+    String both = requests("", content("logs-requests", "ok", REQUESTS.replace(format, mixed)));
+    assertTrue(both.contains("<div class=\"key-metric\"><dt>Format</dt><dd class=\"key-metric-value\">Extended NCSA</dd><dd class=\"key-metric-detail\">2 unrecognized, 3 in another format</dd>"), both);
+    String single = requests("", content("logs-requests", "ok", REQUESTS.replace("unrecognized='2'", "unrecognized='1'")));
+    assertTrue(single.contains("<dd class=\"key-metric-detail\">1 unrecognized line</dd>"), single);
   }
 
   @Test
