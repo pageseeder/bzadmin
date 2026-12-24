@@ -48,6 +48,9 @@
  * the others in `--chart-line-other`. An empty value is a slot without data: a gap in its line.
  * The slot pointed at has a guide from the axis. There is no legend: the page gives one.
  *
+ * Each bar, or stack, has a faint gradient over it, lighter at the top (`.chart-sheen` in the CSS),
+ * that does not take the pointer. Pointing at a slot fades the bars of the others.
+ *
  * Colours come from classes (`--chart-bar`, `--chart-bar-marked` in the CSS), not `style`, to fit
  * the CSP. The element itself carries `role="img"`, its label and a description of the same data
  * (`aria-describedby` or `aria-details`).
@@ -283,6 +286,9 @@ class BarChart extends HTMLElement {
     if (links.some(Boolean)) svg.classList.add('bar-chart-linked');
     svg.append(element('line', { class: 'bar-chart-grid', x1: 0, x2: WIDTH, y1: 0.5, y2: 0.5 }));
     const tips = [];
+    // The gradient over the bars, one for the chart, from the top of each bar to its foot
+    const sheen = `bar-chart-${this.#id}-sheen`;
+    let sheens = 0;
     const slot = labels.length > 0 ? WIDTH / labels.length : WIDTH;
     const width = Math.max(Math.min(slot - GAP, MAX_BAR), 1);
     labels.forEach((label, i) => {
@@ -333,15 +339,31 @@ class BarChart extends HTMLElement {
           group.append(element('path', { class: cls, d }));
           base = height;
         });
+        group.append(element('path', { class: 'chart-sheen', d: bar(x, width, base), fill: `url(#${sheen})` }));
+        sheens += 1;
       } else {
         // At least a sliver, so that a small day is not mistaken for a day without a file
         const height = max > 0 ? Math.max(scaled(value, max, scale) * (HEIGHT - 1), MIN_HEIGHT) : MIN_HEIGHT;
         const cls = marked.has(label) ? 'bar-chart-bar bar-chart-marked' : 'bar-chart-bar';
         group.append(element('path', { class: cls, d: bar(x, width, height) }));
+        group.append(element('path', { class: 'chart-sheen', d: bar(x, width, height), fill: `url(#${sheen})` }));
+        sheens += 1;
       }
       svg.append(group);
     });
     svg.append(element('line', { class: 'bar-chart-axis', x1: 0, x2: WIDTH, y1: HEIGHT - 0.5, y2: HEIGHT - 0.5 }));
+    if (sheens > 0) {
+      // After the slots, whose index is that of their element (after the grid)
+      const gradient = element('linearGradient', { id: sheen, x1: 0, x2: 0, y1: 0, y2: 1 });
+      gradient.append(
+        element('stop', { class: 'chart-sheen-top', offset: 0 }),
+        element('stop', { class: 'chart-sheen-middle', offset: 0.55 }),
+        element('stop', { class: 'chart-sheen-bottom', offset: 1 })
+      );
+      const defs = element('defs');
+      defs.append(gradient);
+      svg.append(defs);
+    }
     if (line) {
       // In units of slots across and of 0 (top) to 100 (axis) down, as chartPath draws them
       const plot = element('svg', {

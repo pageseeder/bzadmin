@@ -654,6 +654,38 @@ line-chart {
 pie-chart {
   width: 2rem;
   height: 2rem;
+  .pie-chart-slice {
+    transition: opacity var(--duration-fast);
+  }
+  /* The slice pointed at stands out */
+  svg:has(.pie-chart-slice:hover) .pie-chart-slice:not(:hover) {
+    opacity: var(--chart-faded-opacity);
+  }
+  .pie-chart-center {
+    fill: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pie-chart-center-label {
+    fill: var(--text-muted);
+  }
+}
+
+/* The light from above over the bars of <bar-chart> and the slices of <pie-chart> */
+.chart-sheen {
+  pointer-events: none;
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+.chart-sheen-top {
+  stop-color: var(--chart-sheen-top);
+}
+.chart-sheen-middle {
+  stop-color: rgb(255 255 255 / 0%);
+}
+.chart-sheen-bottom {
+  stop-color: var(--chart-sheen-bottom);
 }
 
 line-chart {
@@ -816,6 +848,19 @@ bar-chart {
   .bar-chart-slot:hover .bar-chart-hit,
   .bar-chart-slot.is-active .bar-chart-hit {
     fill: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  /* The bars of the other slots fade while one is pointed at */
+  .bar-chart-bar,
+  .bar-chart-stack,
+  .chart-sheen {
+    transition: opacity var(--duration-fast);
+  }
+  svg:has(.bar-chart-slot:is(:hover, .is-active)) .bar-chart-slot:not(:hover, .is-active) {
+    .bar-chart-bar,
+    .bar-chart-stack,
+    .chart-sheen {
+      opacity: var(--chart-faded-opacity);
+    }
   }
   /* Above the drawing, over the slot pointed at (left and top set by the script), inside the chart at the edges */
   .bar-chart-tip {

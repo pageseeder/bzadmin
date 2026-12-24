@@ -58,5 +58,7 @@
     --chart-series-2-line: #8bd9ff;
     --chart-series-2-fill: var(--chart-series-2-line);
     --chart-bar: #0198dc;
+    --chart-sheen-top: rgb(255 255 255 / 14%);
+    --chart-sheen-bottom: rgb(0 0 0 / 12%);
   }
 }

@@ -152,6 +152,11 @@
   --chart-series-3-fill: rgb(232 89 12 / 35%);
   --chart-bar: #066aa2;
   --chart-bar-marked: #e8590c;
+  /* The light from above over bars and slices: white at the top, a touch of shade at the foot */
+  --chart-sheen-top: rgb(255 255 255 / 22%);
+  --chart-sheen-bottom: rgb(0 0 0 / 6%);
+  /* The other slices or bars while one is pointed at */
+  --chart-faded-opacity: 0.45;
 }
 
 /* State changes remain immediate when motion is reduced. */

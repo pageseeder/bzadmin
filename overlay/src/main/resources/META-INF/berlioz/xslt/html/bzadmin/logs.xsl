@@ -1365,7 +1365,7 @@
 </xsl:template>
 
 <!--
-  The requests by status: a pie chart of the status classes, each class always in the same colour,
+  The requests by status: a donut of the status classes, with the requests in its hole, each class always in the same colour,
   with the table of the codes as its key and accessible form. When every status is in one class from
   2xx to 5xx, such as with the filter 4xx, the chart shows the codes instead, the most common first
   in shades of the colour of the class: at most six slices, the sixth the other codes together.
@@ -1385,6 +1385,12 @@
   </xsl:variable>
   <xsl:variable name="shown" select="if (count($ranked) le 6) then $ranked else $ranked[position() le 5]"/>
   <xsl:variable name="rest" select="sum($ranked[position() gt count($shown)]/@count)"/>
+  <!-- The donut has the requests in its hole -->
+  <xsl:variable name="donut" as="attribute()*">
+    <xsl:attribute name="hole" select="'0.6'"/>
+    <xsl:attribute name="center" select="f:count($log/@matched)"/>
+    <xsl:attribute name="center-label" select="if ($log/@matched = '1') then 'request' else 'requests'"/>
+  </xsl:variable>
   <section class="panel request-statuses" aria-labelledby="request-statuses-title">
     <div class="request-clients-header">
       <h3 id="request-statuses-title">Status</h3>
@@ -1400,10 +1406,10 @@
       <xsl:choose>
         <xsl:when test="$single">
           <pie-chart values="{string-join((for $s in $shown return string($s/@count), if ($rest gt 0) then string($rest) else ()), ',')}"
-                     labels="{string-join(($shown/string(@code), if ($rest gt 0) then concat('Other ', $single/@class) else ()), ',')}" aria-hidden="true"/>
+                     labels="{string-join(($shown/string(@code), if ($rest gt 0) then concat('Other ', $single/@class) else ()), ',')}" aria-hidden="true"><xsl:sequence select="$donut"/></pie-chart>
         </xsl:when>
         <xsl:otherwise>
-          <pie-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"/>
+          <pie-chart values="{string-join((for $c in $counts return string($c), string($other)), ',')}" labels="2xx,3xx,4xx,5xx,Other" aria-hidden="true"><xsl:sequence select="$donut"/></pie-chart>
         </xsl:otherwise>
       </xsl:choose>
       <div class="table-scroll" tabindex="0" role="group" aria-label="Requests by status"><sortable-table>

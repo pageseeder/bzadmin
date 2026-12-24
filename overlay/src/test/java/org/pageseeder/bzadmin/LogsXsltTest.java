@@ -772,7 +772,7 @@ final class LogsXsltTest {
   void showsTheStatusesAndHoursOfARequestLog() throws Exception {
     String html = requestLog();
     // Status: one colour per class, other classes together
-    assertTrue(html.contains("<pie-chart values=\"6,0,3,1,0\" labels=\"2xx,3xx,4xx,5xx,Other\" aria-hidden=\"true\">"), html);
+    assertTrue(html.contains("<pie-chart values=\"6,0,3,1,0\" labels=\"2xx,3xx,4xx,5xx,Other\" aria-hidden=\"true\" hole=\"0.6\" center=\"10\" center-label=\"requests\">"), html);
     assertTrue(html.contains("<a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=404\" title=\"Show only the requests with this status\">404</a>"), html);
     assertTrue(html.contains("<span class=\"request-key slot-4\"></span><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=5xx\""), html);
     assertTrue(html.contains("<td class=\"number\" data-sort=\"6\">60.0%</td>"), html);
@@ -891,7 +891,7 @@ final class LogsXsltTest {
     String codes = requests("", content("logs-requests", "ok", REQUESTS.replace(statuses,
         "<statuses><status code='401' class='4xx' count='2'/><status code='404' class='4xx' count='5'/><status code='400' class='4xx' count='2'/></statuses>")));
     assertTrue(codes.contains("<div class=\"request-chart request-status-codes is-single-class class-slot-3\">"), codes);
-    assertTrue(codes.contains("<pie-chart values=\"5,2,2\" labels=\"404,400,401\" aria-hidden=\"true\">"), codes);
+    assertTrue(codes.contains("<pie-chart values=\"5,2,2\" labels=\"404,400,401\" aria-hidden=\"true\" hole=\"0.6\" center=\"10\" center-label=\"requests\">"), codes);
     assertTrue(codes.contains("<span class=\"request-key shade-1\"></span><a href=\"/ctx/bzadmin/logs/requests.html?id=0123456789abcdef&amp;status=4xx\""), codes);
     assertTrue(codes.contains("<span class=\"request-key shade-3\"></span>"), codes);
     // More than six codes: the five most common, then the others together
@@ -899,7 +899,7 @@ final class LogsXsltTest {
     for (int i = 0; i < 8; i++) many.append("<status code='40").append(i).append("' class='4xx' count='").append(10 - i).append("'/>");
     many.append("</statuses>");
     String others = requests("", content("logs-requests", "ok", REQUESTS.replace(statuses, many.toString())));
-    assertTrue(others.contains("<pie-chart values=\"10,9,8,7,6,12\" labels=\"400,401,402,403,404,Other 4xx\" aria-hidden=\"true\">"), others);
+    assertTrue(others.contains("<pie-chart values=\"10,9,8,7,6,12\" labels=\"400,401,402,403,404,Other 4xx\" aria-hidden=\"true\" hole=\"0.6\" center=\"10\" center-label=\"requests\">"), others);
     assertEquals(3, others.split("request-key shade-6").length - 1, others);
     // A class beyond 5xx keeps the chart of the classes
     String other = requests("", content("logs-requests", "ok", REQUESTS.replace(statuses, "<statuses><status code='101' class='1xx' count='4'/></statuses>")));
