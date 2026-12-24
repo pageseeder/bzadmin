@@ -95,6 +95,26 @@ final class MetadataXsltTest {
     assertFalse(valueCell(html, "berlioz.errors.detail").contains("same as default"), "Strings are compared exactly");
   }
 
+  /**
+   * Berlioz 0.14.10: 'berlioz.errors.inline' defaults to 'berlioz.errors.generator-catch', its
+   * former name, when that is configured ('false' in the fixture).
+   */
+  @Test
+  void inheritsTheDefaultOfARenamedOption() throws Exception {
+    String sameAsDefault = " <span class=\"tag\">same as default</span> <span class=\"tag-note\">The property can be removed.</span>";
+    String xml = fixture("config.xml").replace("<berlioz-options>",
+        "<berlioz-options><option property=\"berlioz.errors.inline\" type=\"boolean\" default=\"true\" description=\"Inline errors\"/>");
+    String html = render(xml);
+    assertTrue(valueCell(html, "berlioz.errors.inline").matches("<td[^>]*><span class=\"tag\"[^>]*>default</span> <code class=\"muted\">false</code>"
+        + " <span class=\"tag-note\">From <code>berlioz.errors.generator-catch</code>.</span>"), html);
+
+    String inline = render(xml.replace("<property name=\"fixture.colour\" value=\"blue\"/>", "<property name=\"berlioz.errors.inline\" value=\"False\"/>"));
+    assertTrue(valueCell(inline, "berlioz.errors.inline").endsWith("<code>False</code>" + sameAsDefault), "Same as the former name");
+
+    String unset = render(xml.replace("<property name=\"berlioz.errors.generator-catch\" value=\"false\"/>", ""));
+    assertTrue(valueCell(unset, "berlioz.errors.inline").matches("<td[^>]*><span class=\"tag\"[^>]*>default</span> <code class=\"muted\">true</code>"), "Default of Berlioz");
+  }
+
   @Test
   void explainsBerliozOptionsInPopovers() throws Exception {
     String html = render(fixture("config.xml"));

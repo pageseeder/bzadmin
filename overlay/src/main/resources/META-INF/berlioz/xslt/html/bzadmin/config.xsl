@@ -48,20 +48,58 @@
 </xsl:variable>
 
 <!--
+  Options renamed by Berlioz: the former name is used when the option is not set (since 0.14.10)
+-->
+<xsl:variable name="config-former-names" as="element(option)*">
+  <option property="berlioz.errors.inline" former="berlioz.errors.generator-catch"/>
+</xsl:variable>
+
+<!--
+  The property that sets the default of an option: its former name, when configured with a value
+  that can be read; otherwise empty, and the option has the default of Berlioz.
+
+  @param option     The Berlioz option
+  @param properties The configured properties
+-->
+<xsl:function name="f:config-default-property" as="element(property)?">
+  <xsl:param name="option" as="element(option)"/>
+  <xsl:param name="properties" as="element(property)*"/>
+  <xsl:sequence select="$properties[@name = $config-former-names[@property = $option/@property]/@former][not(@value = '[REDACTED]')][1]"/>
+</xsl:function>
+
+<!--
+  The default of an option: the value of its former name when configured, as Berlioz parses it
+  for a boolean (`Boolean.parseBoolean`), otherwise the default of Berlioz.
+
+  @param option     The Berlioz option
+  @param properties The configured properties
+-->
+<xsl:function name="f:config-default" as="xs:string">
+  <xsl:param name="option" as="element(option)"/>
+  <xsl:param name="properties" as="element(property)*"/>
+  <xsl:variable name="former" select="f:config-default-property($option, $properties)"/>
+  <xsl:sequence select="if (not($former)) then string($option/@default)
+    else if ($option/@type = 'boolean') then string(lower-case($former/@value) = 'true')
+    else string($former/@value)"/>
+</xsl:function>
+
+<!--
   Whether a configured option value is the default of the option, so that the property can be
   removed without changing what Berlioz uses. Booleans compare as Berlioz parses them
   (`Boolean.parseBoolean`), when the value is `true` or `false` in any case; other values must be
   identical. Redacted values cannot be compared.
 
-  @param option The Berlioz option
-  @param value  The configured value
+  @param option     The Berlioz option
+  @param value      The configured value
+  @param default    The default of the option (see 'f:config-default')
 -->
 <xsl:function name="f:config-is-default" as="xs:boolean">
   <xsl:param name="option" as="element(option)"/>
   <xsl:param name="value" as="xs:string"/>
+  <xsl:param name="default" as="xs:string"/>
   <xsl:sequence select="if ($value = '[REDACTED]') then false()
-    else if ($option/@type = 'boolean') then lower-case($value) = ('true', 'false') and lower-case($value) = string($option/@default)
-    else $value = string($option/@default)"/>
+    else if ($option/@type = 'boolean') then lower-case($value) = ('true', 'false') and lower-case($value) = $default
+    else $value = $default"/>
 </xsl:function>
 
 <!-- The views of the configuration, selected by the 'view' parameter -->
@@ -194,6 +232,7 @@
       <xsl:for-each select="$options">
         <xsl:sort select="@property"/>
         <xsl:variable name="configured" select="$properties[@name = current()/@property]"/>
+        <xsl:variable name="default" select="f:config-default(., $properties)"/>
         <tr>
           <th scope="row" data-sort="{@property}">
             <xsl:value-of select="@property"/>
@@ -204,12 +243,14 @@
             <xsl:choose>
               <xsl:when test="$configured">
                 <code><xsl:sequence select="f:redacted($configured/@value)"/></code>
-                <xsl:if test="f:config-is-default(., $configured/@value)"><xsl:text> </xsl:text><span class="tag">same as default</span><xsl:text> </xsl:text><span class="tag-note">The property can be removed.</span></xsl:if>
+                <xsl:if test="f:config-is-default(., $configured/@value, $default)"><xsl:text> </xsl:text><span class="tag">same as default</span><xsl:text> </xsl:text><span class="tag-note">The property can be removed.</span></xsl:if>
               </xsl:when>
               <xsl:otherwise>
                 <span class="tag">default</span>
                 <xsl:text> </xsl:text>
-                <code class="muted"><xsl:value-of select="if (@default = '') then '(empty)' else @default"/></code>
+                <code class="muted"><xsl:value-of select="if ($default = '') then '(empty)' else $default"/></code>
+                <xsl:variable name="former" select="f:config-default-property(., $properties)"/>
+                <xsl:if test="$former"><xsl:text> </xsl:text><span class="tag-note">From <code><xsl:value-of select="$former/@name"/></code>.</span></xsl:if>
               </xsl:otherwise>
             </xsl:choose>
           </td>
