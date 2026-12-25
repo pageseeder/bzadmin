@@ -68,7 +68,7 @@ Releases are distributed on Maven Central under Apache License 2.0, starting wit
 
 ## Build
 
-- **Gradle** 8.14.8 (wrapper), run on Java 17 or later, which the berlioz-dev plugin of `test-host` requires. The
+- **Gradle** 8.14.9 (wrapper), run on Java 17 or later, which the berlioz-dev plugin of `test-host` requires. The
   versions plugin (0.67.0) calls `defaultDependencies` on the configurations of sources and Javadoc, a Gradle 9
   deprecation it has to fix.
 - **Java toolchain:** a JDK 11 must be installed (Gradle detects it; no automatic provisioning). The overlay
