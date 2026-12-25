@@ -75,16 +75,16 @@ test('selects the warnings and errors', () => {
 });
 
 test('describes the warnings and errors', () => {
-  assert.equal(describeMatches(2, 5, '', true), '2 of 5 events match');
-  assert.equal(describeMatches(1, 5, 'order', true), '1 of 5 events match');
-  assert.equal(describeMatches(0, 5, '', true), 'No warnings or errors');
-  assert.equal(describeMatches(0, 5, ' order 42 ', true), 'No warnings or errors match “order 42”');
+  assert.equal(describeMatches(2, 5, '', true), '2 of 5');
+  assert.equal(describeMatches(1, 5, 'order', true), '1 of 5');
+  assert.equal(describeMatches(0, 5, '', true), 'No matches');
+  assert.equal(describeMatches(0, 5, ' order 42 ', true), 'No matches');
 });
 
 test('describes the matches', () => {
   assert.equal(describeMatches(3, 3, ''), '');
   assert.equal(describeMatches(3, 3, '  '), '');
-  assert.equal(describeMatches(2, 5, 'order'), '2 of 5 events match');
-  assert.equal(describeMatches(1, 1, 'order'), '1 of 1 event matches');
-  assert.equal(describeMatches(0, 5, ' order 42 '), 'No events match “order 42”');
+  assert.equal(describeMatches(2, 5, 'order'), '2 of 5');
+  assert.equal(describeMatches(1, 1, 'order'), '1 of 1');
+  assert.equal(describeMatches(0, 5, ' order 42 '), 'No matches');
 });

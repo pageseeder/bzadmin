@@ -63,6 +63,9 @@ export function highlightPattern(filter) {
 }
 
 /**
+ * Kept short: the status shares a row with the filters and the capture threshold, in a space reserved
+ * for it (`.events-filter-status`), so that it never moves the controls.
+ *
  * @param {number} shown the number of events that match
  * @param {number} total the number of events in the table
  * @param {string} filter the text of the filter, as typed
@@ -70,8 +73,6 @@ export function highlightPattern(filter) {
  * @returns {string} the status of the filters, empty without filter
  */
 export function describeMatches(shown, total, filter, problemsOnly = false) {
-  const text = filter.trim();
-  if (!text && !problemsOnly) return '';
-  if (shown === 0) return `No ${problemsOnly ? 'warnings or errors' : 'events'}${text ? ` match “${text}”` : ''}`;
-  return `${shown} of ${total} ${total === 1 ? 'event matches' : 'events match'}`;
+  if (!filter.trim() && !problemsOnly) return '';
+  return shown === 0 ? 'No matches' : `${shown} of ${total}`;
 }

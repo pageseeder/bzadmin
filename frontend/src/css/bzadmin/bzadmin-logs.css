@@ -33,7 +33,11 @@
   .events-filter-problems {
     white-space: nowrap;
   }
+  /* Room for the longest status ("4096 of 4096") even when empty, so that it does not move the threshold */
   .events-filter-status {
+    min-width: 6.5rem;
+    min-height: 1lh;
+    white-space: nowrap;
     color: var(--text-muted);
   }
   /* What is captured and the feedback on the threshold under the key metrics, Refresh on the right */
