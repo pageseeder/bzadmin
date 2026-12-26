@@ -106,7 +106,7 @@
   margin: 0;
   border: 0 none;
 
-  tbody td {
+  tbody :is(td, th[scope='row']) {
     background: var(--surface-raised);
   }
 
@@ -1017,6 +1017,10 @@ bar-chart {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-panel);
   margin-block: var(--space-8);
+}
+/* It follows a heading closely: only the margin of the heading is between them */
+:is(h2, h3, h4, h5, h6) + .table-scroll:has(.basic-table.is-panel) {
+  margin-top: 0;
 }
 
 /* Expanded wording remains available to assistive technology without naming text roles. */

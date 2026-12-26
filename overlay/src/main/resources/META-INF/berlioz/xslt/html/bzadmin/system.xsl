@@ -1059,7 +1059,7 @@
 <xsl:template match="content[@name='sysproperties']" mode="bzadmin-system">
   <section>
   <h2>System properties</h2>
-  <div class="table-scroll" tabindex="0" role="group" aria-label="System properties"><table class="basic-table properties-table system-properties" aria-label="System properties">
+  <div class="table-scroll" tabindex="0" role="group" aria-label="System properties"><table class="basic-table properties-table system-properties is-panel" aria-label="System properties">
     <thead>
       <tr><th scope="col">Property</th><th scope="col">Value</th></tr>
     </thead>
