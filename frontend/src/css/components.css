@@ -103,9 +103,7 @@
 }
 
 .basic-table.is-panel {
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
-  margin: var(--space-7) 0;
+  margin: 0;
   border: 0 none;
 
   tbody td {
@@ -1013,6 +1011,12 @@ bar-chart {
   max-width: 100%;
   overflow-x: auto;
   margin-block: var(--space-3);
+}
+/* The shadow of a panel table is on its container, which would clip it on the table */
+.table-scroll:has(.basic-table.is-panel) {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  margin-block: var(--space-8);
 }
 
 /* Expanded wording remains available to assistive technology without naming text roles. */
