@@ -29,6 +29,17 @@ Each candidate has its own bundle names, so browsers do not keep the previous JS
 Access configuration and Java integration APIs are unchanged from `0.14.0-beta.2`. The stable release
 has new versioned bundle filenames. Public coordinates remain unavailable until public publication is announced.
 
+## Upgrade within the 0.14 line
+
+1. Read the requirements and upgrade section of the [release notes](../release/README.md) of each version after
+   yours. 0.14.1 requires Berlioz 0.14.6; 0.14.2 and 0.14.3 require 0.14.7.
+2. Change the version of `org.pageseeder.berlioz:pso-bzadmin`, and make sure that only one overlay JAR is deployed.
+3. Redeploy and repeat the [installation checks](../getting-started.md#verify-installation).
+
+For 0.14.3, check the [upgrade notes](../release/0.14.3.md#requirements-and-upgrade) if you move the host to Jetty 12,
+analyse large archives of request logs, read the XML or JSON of `/bzadmin/logs/requests`, or keep copies of the
+admin stylesheets in the host.
+
 ## Move from internal to public coordinates
 
 After public publication, replace `net.pageseeder.berlioz:bzadmin:0.14.0` with

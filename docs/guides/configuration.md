@@ -8,7 +8,7 @@ In the Files view, the selector lists files without a date in their name first, 
 
 ## Request logs
 
-The Requests view of the Logs page reads a listed log file as a request log, in the extended NCSA format that Jetty writes by default (`CustomRequestLog`) or the NCSA format, which are also the `combined` and `common` formats of Tomcat and Apache. It counts the requests by status, client range and address, User Agent and hour, and shows the most recent of them, 1,000 by default and up to 10,000. Filters by status (`404`, `4xx,500`), client address or range (`203.0.113.0/24`, `2001:db8::/48`), User Agent text and path (`/wp-admin/*`, or `*.php` for a file extension) apply to the counts and the requests; a value in the counts is a link that adds it as a filter.
+The Requests view of the Logs page reads a listed log file as a request log, in the extended NCSA format that Jetty writes by default (`CustomRequestLog`) or the NCSA format, which are also the `combined` and `common` formats of Tomcat and Apache. It counts the requests by status, client range and address, User Agent and hour, and shows the most recent of them, 1,000 by default and up to 10,000. Filters by status (`404`, `4xx,500`), client address or range (`203.0.113.0/24`, `2001:db8::/48`), User Agent text, path (`/wp-admin/*`, or `*.php` for a file extension) and referrer apply to the counts and the requests; a value in the counts is a link that adds it as a filter.
 
 Jetty writes its request logs in their own directory, named `yyyy_mm_dd.request.log`, which logback does not know about. To list them, set `berlioz.admin.logs` to that directory, with the directories of the application's own logs, since the property replaces their discovery: for example `logs,jetty-logs`, relative to the data folder, or absolute paths. In the Files view, a file with `request` or `access` in its name has an "Analyse requests" link.
 
@@ -23,6 +23,8 @@ An analysis reads the last 128 MiB of a text file, or an archive from its start 
 ```
 
 Raise it only as far as your files need: it does not take more memory, but an analysis takes longer and reads more from the disk, and a proxy in front of the application may time out before a slow server answers. At most two analyses run at the same time.
+
+The Trends view, in beta since 0.14.3, shows the requests and active clients of one or more of the last 14 days of a daily request log, with their average. It needs one file a day, with the date in its name, as Jetty writes them. It reads up to 1 GiB of each file, whatever `berlioz.admin.logs.analysis-limit`, and keeps the summaries in memory (8 MiB at most) so that a file is read again only when it changes. See [request trends](../design/log-trends.md#beta-view-of-days).
 
 Behind a proxy, the client address is the proxy's unless the container applies the forwarded headers before it logs the request: Jetty's `ForwardedRequestCustomizer` (the `http-forwarded` module), or Tomcat's `RemoteIpValve` with `requestAttributesEnabled="true"` on the `AccessLogValve`; the page says so when most requests come from one internal address. Client addresses, users, query strings, referrers and User Agents are shown in full to administrators, as the file is in the Files view. See [request logs](../design/logs.md#request-logs).
 
