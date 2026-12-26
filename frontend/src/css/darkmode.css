@@ -54,6 +54,10 @@
 
     --chart-border: #0198dc;
     --chart-slice-3: hsl(201, 60%, 18%);
+    --chart-status-2xx: #338ced;
+    --chart-status-3xx: #00a888;
+    --chart-status-4xx: #d28e05;
+    --chart-status-5xx: #e5484d;
     --chart-current: #ff5063;
     --chart-series-2-line: #8bd9ff;
     --chart-series-2-fill: var(--chart-series-2-line);

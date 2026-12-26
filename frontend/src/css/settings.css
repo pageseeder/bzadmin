@@ -143,6 +143,11 @@
   --chart-slice-1: #066aa2;
   --chart-slice-2: #0198dc;
   --chart-slice-3: #f0f9ff;
+  /* The classes of HTTP statuses, in the log views and the generator statistics */
+  --chart-status-2xx: #066aa2;
+  --chart-status-3xx: #00b894;
+  --chart-status-4xx: #f2a600;
+  --chart-status-5xx: #ec4647;
   --chart-current: var(--rainbow-red);
   --chart-series-1-line: #0198dc;
   --chart-series-1-fill: #0198dc;

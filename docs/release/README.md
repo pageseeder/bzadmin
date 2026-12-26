@@ -20,6 +20,7 @@ shades of the colour of the class, and the rest together.
 
 The Performance view of the Application page shows the share of time that each generator takes, over all its calls, with
 a bar. Sort by it to find what costs the most: often a fast generator called many times rather than the slowest one.
+A coloured bar shows the classes of statuses of each generator, instead of four columns of counts.
 
 The page of a cache that counts hits and misses has a live chart of its hit ratio in Recent activity, for up to
 10 minutes: it shows a drop after the cache is cleared, or the ratio rising as it fills. A time without requests is a gap.

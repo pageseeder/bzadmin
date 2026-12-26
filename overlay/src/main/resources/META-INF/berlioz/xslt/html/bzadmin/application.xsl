@@ -320,6 +320,41 @@
 </xsl:function>
 
 <!--
+  Returns a bar of the classes of statuses, 2xx to 5xx, each as wide as its share, but at least 3% so
+  that a few errors among many calls can be seen (the view box is as wide as the sum of the widths).
+  The counts are the text alternative and the tooltip. Empty without any status.
+-->
+<xsl:function name="f:status-bar" as="element(span)?">
+  <xsl:param name="counts" as="attribute()*"/>
+  <xsl:variable name="classes" select="$bzadmin-status-classes[f:status-class-count($counts, xs:integer(@code)) gt 0]"/>
+  <xsl:variable name="values" select="for $c in $classes return f:status-class-count($counts, xs:integer($c/@code))" as="xs:double*"/>
+  <xsl:variable name="widths" select="for $v in $values return max((round($v div sum($values) * 1000) div 10, 3))" as="xs:double*"/>
+  <xsl:if test="exists($classes)">
+    <xsl:variable name="label" select="string-join(for $i in 1 to count($classes) return concat($classes[$i]/@code, 'xx: ', f:count($values[$i])), ', ')"/>
+    <span class="status-bar" role="img" aria-label="{$label}" title="{$label}">
+      <svg viewBox="0 0 {format-number(sum($widths), '0.0')} 1" preserveAspectRatio="none" aria-hidden="true">
+        <xsl:for-each select="$classes">
+          <xsl:variable name="i" select="position()"/>
+          <rect class="status-{@code}xx" x="{format-number(sum($widths[position() lt $i]), '0.0')}" width="{format-number($widths[$i], '0.0')}" height="1"/>
+        </xsl:for-each>
+      </svg>
+    </span>
+  </xsl:if>
+</xsl:function>
+
+<!--
+  Returns the sort key of a bar of statuses: the share of server errors, then of client errors, each
+  in millionths and rounded up so that any error counts. Empty without any status.
+-->
+<xsl:function name="f:status-sort-key" as="xs:string">
+  <xsl:param name="counts" as="attribute()*"/>
+  <xsl:variable name="all" select="sum(for $c in $bzadmin-status-classes return f:status-class-count($counts, xs:integer($c/@code)))" as="xs:double"/>
+  <xsl:sequence select="if ($all = 0) then ''
+                        else format-number(ceiling(f:status-class-count($counts, 5) div $all * 1000000) * 10000000
+                                           + ceiling(f:status-class-count($counts, 4) div $all * 1000000), '0')"/>
+</xsl:function>
+
+<!--
   Returns the package of the rows of the generator statistics selected by the 'package' parameter,
   empty for all the rows
 -->
@@ -464,7 +499,7 @@
 
 <!--
   The statistics table in the performance view: the times in microseconds, the share of the time of
-  all the generators, the counts of each class of statuses and the calls. The shares are of every
+  all the generators, a bar of the classes of statuses and the calls. The shares are of every
   generator, not only the rows, so that a package keeps its share when the table is filtered.
 -->
 <xsl:template match="statistics" mode="bzadmin-application-performance-table">
@@ -479,7 +514,11 @@
         <th class="time-share">Time <button type="button" class="info-button link-button" popovertarget="statistics-info-time" aria-label="About the share of time"><svg-icon name="info-circle"/></button>
           <span id="statistics-info-time" class="info-popover" popover="">The time of all the calls of a generator, ETag and process, as a share of the time of all the generators, also when the table is filtered by package. A fast generator called often can take more time than the slowest one. XSLT is not included.</span>
         </th>
-        <th colspan="4">Status</th>
+        <th class="status-share">Status <button type="button" class="info-button link-button" popovertarget="statistics-info-status" aria-label="About the status bars"><svg-icon name="info-circle"/></button>
+          <span id="statistics-info-status" class="info-popover" popover="">The statuses returned by a generator, as shares of its calls:
+            <xsl:for-each select="$bzadmin-status-classes"><span class="status-legend"><span class="status-key status-{@code}xx"></span><xsl:value-of select="concat(@code, 'xx ', @label)"/></span></xsl:for-each>
+            A class with very few calls is drawn wider, so that it can be seen. Point at a bar for the counts; the Status codes view lists every code. Sorted by share of server errors, then of client errors.</span>
+        </th>
         <th></th>
       </tr>
       <tr>
@@ -491,9 +530,7 @@
         <th class="number">Max</th>
         <th class="number">Avg</th>
         <th class="time-share number">Share</th>
-        <xsl:for-each select="$bzadmin-status-classes">
-          <th class="status number"><abbr title="{@label}"><xsl:value-of select="@code"/>xx</abbr></th>
-        </xsl:for-each>
+        <th class="status-share">By class</th>
         <th class="calls number">Calls</th>
       </tr>
     </thead>
@@ -507,11 +544,7 @@
         <td></td>
         <td></td>
         <td class="time-share"><xsl:value-of select="f:share-of-time(sum(for $s in $rows return f:generator-time($s)), $all-time)"/></td>
-        <xsl:variable name="counts" select="$rows/status/@*"/>
-        <xsl:for-each select="$bzadmin-status-classes">
-          <xsl:variable name="total" select="f:status-class-count($counts, xs:integer(@code))"/>
-          <td class="status{if ($total = 0) then ' muted' else if (@code = 5) then ' server_error' else ''}"><xsl:value-of select="f:count($total)"/></td>
-        </xsl:for-each>
+        <td class="status-share"><xsl:sequence select="f:status-bar($rows/status/@*)"/></td>
         <td class="calls"><xsl:value-of select="f:count(sum($rows/@count))"/></td>
       </tr>
     </tfoot>
@@ -539,10 +572,7 @@
           <xsl:if test="$time gt 0"><svg class="share-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{format-number($time div $all-time * 100, '0.0#')}" height="1"/></svg></xsl:if>
         </td>
         <xsl:variable name="counts" select="status/@*"/>
-        <xsl:for-each select="$bzadmin-status-classes">
-          <xsl:variable name="count" select="f:status-class-count($counts, xs:integer(@code))"/>
-          <td class="status{if (@code = 5 and $count > 0) then ' mark' else ''}"><xsl:value-of select="f:status-count($count)"/></td>
-        </xsl:for-each>
+        <td class="status-share{if (f:status-class-count($counts, 5) gt 0) then ' mark' else ''}" data-sort="{f:status-sort-key($counts)}"><xsl:sequence select="f:status-bar($counts)"/></td>
         <td class="calls{f:muted-zero(@count)}"><xsl:value-of select="f:count(@count)"/></td>
       </tr>
       </xsl:for-each>

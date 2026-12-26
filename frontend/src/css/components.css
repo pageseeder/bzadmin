@@ -118,6 +118,9 @@
     color: var(--text-on-color);
     border: 0 none;
   }
+  thead .info-button {
+    color: inherit;
+  }
 }
 
 .properties-table td {

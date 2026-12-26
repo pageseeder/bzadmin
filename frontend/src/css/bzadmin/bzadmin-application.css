@@ -70,6 +70,61 @@
       }
     }
 
+    /*
+      The classes of statuses, in the colours of the log views, under the same light from above as
+      the charts; in forced colours too, as the bar has no other key than its text alternative
+    */
+    .status-share {
+      text-align: left;
+    }
+    .status-bar {
+      display: block;
+      position: relative;
+      width: 7rem;
+      height: 0.75rem;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      forced-color-adjust: none;
+      svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(var(--chart-sheen-top), rgb(255 255 255 / 0%) 55%, var(--chart-sheen-bottom));
+      }
+    }
+    .status-legend {
+      display: block;
+    }
+    .status-key {
+      display: inline-block;
+      width: 0.75em;
+      height: 0.75em;
+      margin-inline-end: 0.5em;
+      border-radius: 2px;
+      forced-color-adjust: none;
+    }
+    .status-2xx {
+      fill: var(--chart-status-2xx);
+      background: var(--chart-status-2xx);
+    }
+    .status-3xx {
+      fill: var(--chart-status-3xx);
+      background: var(--chart-status-3xx);
+    }
+    .status-4xx {
+      fill: var(--chart-status-4xx);
+      background: var(--chart-status-4xx);
+    }
+    .status-5xx {
+      fill: var(--chart-status-5xx);
+      background: var(--chart-status-5xx);
+    }
+
     /* The sums: the total of each class of status codes and the calls, the calls in bold */
     tbody :is(td.total, td.calls) {
       background-color: var(--table-sum);

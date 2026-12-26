@@ -213,7 +213,6 @@ final class DiagnosticsXsltTest {
         + "</statistics>");
     assertTrue(zero.contains("<td class=\"muted\">0</td>"), zero);
     assertTrue(zero.contains("<td>12</td>"), zero);
-    assertTrue(zero.contains("<td class=\"status muted\">0</td>"), zero);
 
     String empty = page("bzadmin-application", "statistics", "<statistics since='2026-10-27T10:00:00+11:00'/>");
     assertTrue(empty.contains("<dt>Slowest generator</dt><dd class=\"key-metric-value muted\" title=\"Not available\"><span role=\"img\" aria-label=\"Not available\">—</span></dd>"), empty);
@@ -283,18 +282,22 @@ final class DiagnosticsXsltTest {
     // The times, in microseconds as before, the classes, then the calls
     assertTrue(html.contains("<th colspan=\"3\">ETag (µs)</th>"), html);
     assertTrue(html.contains("<th colspan=\"3\">Process (µs)</th>"), html);
-    assertTrue(html.contains("<th class=\"status number\"><abbr title=\"Success\">2xx</abbr></th><th class=\"status number\"><abbr title=\"Redirection\">3xx</abbr></th>"
-        + "<th class=\"status number\"><abbr title=\"Client error\">4xx</abbr></th><th class=\"status number\"><abbr title=\"Server error\">5xx</abbr></th>"
-        + "<th class=\"calls number\">Calls</th></tr>"), html);
-    // A row with server errors other than 500 is highlighted; empty classes are empty
-    assertTrue(html.contains("<td class=\"status\">4</td><td class=\"status\">1</td><td class=\"status\">1</td><td class=\"status mark\">3</td>"
-        + "<td class=\"calls\">9</td>"), html);
-    assertTrue(html.contains("<td class=\"status\">3</td><td class=\"status\"></td><td class=\"status\">1</td><td class=\"status\"></td>"
-        + "<td class=\"calls\">4</td>"), html);
+    assertTrue(html.contains("<th class=\"status-share\">By class</th><th class=\"calls number\">Calls</th></tr>"), html);
+    // The explanation is on the group heading, with the colour of each class
+    assertTrue(html.contains("<th class=\"status-share\">Status <button type=\"button\" class=\"info-button link-button\" popovertarget=\"statistics-info-status\""), html);
+    assertTrue(html.contains("<span class=\"status-key status-5xx\"></span>5xx Server error</span>"), html);
+    // A row with server errors other than 500 is highlighted; the classes are in order, those without any call left out
+    assertTrue(html.contains("<td class=\"status-share mark\" data-sort=\"3333340111112\">"
+        + "<span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 4, 3xx: 1, 4xx: 1, 5xx: 3\" title=\"2xx: 4, 3xx: 1, 4xx: 1, 5xx: 3\">"
+        + "<svg viewBox=\"0 0 99.9 1\" preserveAspectRatio=\"none\" aria-hidden=\"true\">"
+        + "<rect class=\"status-2xx\" x=\"0.0\" width=\"44.4\" height=\"1\"></rect><rect class=\"status-3xx\" x=\"44.4\" width=\"11.1\" height=\"1\"></rect>"
+        + "<rect class=\"status-4xx\" x=\"55.5\" width=\"11.1\" height=\"1\"></rect><rect class=\"status-5xx\" x=\"66.6\" width=\"33.3\" height=\"1\"></rect>"
+        + "</svg></span></td><td class=\"calls\">9</td>"), html);
+    assertTrue(html.contains("<td class=\"status-share\" data-sort=\"250000\"><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 3, 4xx: 1\""), html);
     assertEquals(1, html.split("<tr class=\"warn\">", -1).length - 1, html);
     // The totals of each class and all the calls
-    assertTrue(html.contains("<td class=\"status\">7</td><td class=\"status\">1</td><td class=\"status\">2</td><td class=\"status server_error\">3</td>"
-        + "<td class=\"calls\">13</td>"), html);
+    assertTrue(html.contains("<td class=\"status-share\"><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 7, 3xx: 1, 4xx: 2, 5xx: 3\""), html);
+    assertTrue(html.contains("<td class=\"calls\">13</td>"), html);
     assertTrue(html.contains("data-href=\"/ctx/bzadmin/application/statistics.html\" id=\"refresh-statistics\""), html);
   }
 
@@ -388,8 +391,21 @@ final class DiagnosticsXsltTest {
     String performance = statistics(content, "performance");
     int[] classes = new int[6];
     for (ContentStatus value : ContentStatus.values()) classes[value.code() / 100]++;
-    assertTrue(performance.contains("<td class=\"status\">" + classes[2] + "</td><td class=\"status\">" + classes[3]
-        + "</td><td class=\"status\">" + classes[4] + "</td><td class=\"status server_error\">" + classes[5] + "</td>"), performance);
+    assertTrue(performance.contains("aria-label=\"2xx: " + classes[2] + ", 3xx: " + classes[3] + ", 4xx: " + classes[4]
+        + ", 5xx: " + classes[5] + "\""), performance);
+  }
+
+  @Test
+  void keepsRareErrorsVisibleInTheStatusBar() throws Exception {
+    String html = statistics("<statistics><statistic generator='org.example.Busy' count='1000000'>"
+        + "<status ok='999999' bad_gateway='1'/></statistic>"
+        + "<statistic generator='org.example.Never' count='0'><status/></statistic></statistics>", "performance");
+    // At least 3% wide, and before the client errors when sorted
+    assertTrue(html.contains("data-sort=\"10000000\"><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 999,999, 5xx: 1\""), html);
+    assertTrue(html.contains("<svg viewBox=\"0 0 103.0 1\""), html);
+    assertTrue(html.contains("<rect class=\"status-5xx\" x=\"100.0\" width=\"3.0\" height=\"1\"></rect>"), html);
+    // No bar without any status
+    assertTrue(html.contains("<td class=\"status-share\" data-sort=\"\"></td>"), html);
   }
 
   private static final String PACKAGES = "<statistics since='2026-10-27T10:00:00+11:00'>"

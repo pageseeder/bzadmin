@@ -521,18 +521,14 @@
   #request-log-view,
   #request-trend-view,
   .events-chart {
-    --chart-slice-1: #066aa2;
-    --chart-slice-2: #00b894;
-    --chart-slice-3: #f2a600;
-    --chart-slice-4: #ec4647;
+    --chart-slice-1: var(--chart-status-2xx);
+    --chart-slice-2: var(--chart-status-3xx);
+    --chart-slice-3: var(--chart-status-4xx);
+    --chart-slice-4: var(--chart-status-5xx);
     --chart-slice-5: var(--border-strong);
     --status-on-1: #fff;
     --status-on-dark: #111;
     @media (prefers-color-scheme: dark) {
-      --chart-slice-1: #338ced;
-      --chart-slice-2: #00a888;
-      --chart-slice-3: #d28e05;
-      --chart-slice-4: #e5484d;
       --status-on-1: #111;
     }
   }
