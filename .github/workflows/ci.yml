@@ -8,6 +8,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Gradle's dependencies are cached in every job (`cache: gradle`): downloading them in all jobs at once can make Maven
+# Central refuse requests (429 Too Many Requests)
 jobs:
   qualify:
     runs-on: ubuntu-latest
@@ -16,6 +18,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
+          cache: gradle
           # The last version is the default, which runs Gradle (17 or later, for berlioz-dev); the code and the overlay's
           # tests use 11, the packaged-host and staged-host tests 17 on Jetty 12 EE 8, the reference container
           java-version: |
@@ -56,6 +59,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
+          cache: gradle
           # The last version is the default, which runs Gradle
           java-version: |
             ${{ matrix.jdk }}
@@ -82,6 +86,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
+          cache: gradle
           # The last version is the default, which runs Gradle
           java-version: |
             ${{ matrix.jdk }}
@@ -109,6 +114,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
+          cache: gradle
           # The last version is the default, which runs Gradle
           java-version: |
             ${{ matrix.jdk }}
@@ -132,6 +138,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
+          cache: gradle
           # The last version is the default, which runs Gradle
           java-version: |
             11
