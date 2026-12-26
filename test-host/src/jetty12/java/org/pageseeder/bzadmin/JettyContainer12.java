@@ -14,6 +14,7 @@ import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
+import org.eclipse.jetty.server.handler.EagerContentHandler;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 
@@ -75,7 +76,15 @@ final class JettyContainer12 implements Container {
     }
     // Processes WEB-INF/jetty-env.xml
     webapp.addConfiguration(new EnvConfiguration(), new PlusConfiguration());
-    server.setHandler(webapp.get());
+    if (secure != null) {
+      // The container's own 401 answers without reading the request body, and Jetty 12 then closes the connection:
+      // a body that the client sends after its headers can reset it before the client reads the 401. So the request
+      // body is loaded before the web application is called. Only here: in the other hosts, the admin filter
+      // discards the body of the requests it refuses (RefusedRequestBodyTest)
+      server.setHandler(new EagerContentHandler(webapp.get(), new EagerContentHandler.RetainedContentLoaderFactory()));
+    } else {
+      server.setHandler(webapp.get());
+    }
     server.start();
     if (webapp.getUnavailableException() != null) {
       server.stop();
