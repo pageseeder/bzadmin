@@ -420,6 +420,7 @@ final class LogsXsltTest {
     assertTrue(html.indexOf("id=\"refresh-events\"") < html.indexOf("recent-events-panel"), "Refresh outside the panel: " + html);
     // The chart, hidden until the script draws it from the time and level of the rows
     assertTrue(html.matches("(?s).*<section id=\"events-chart\" class=\"panel events-chart\" hidden aria-labelledby=\"events-chart-title\" data-now=\"\\d{13}\" data-offset=\"-?\\d+\" data-captured=\"300\">.*"), html);
+    assertTrue(html.matches("(?s).*<details>\\s*<summary><h2 id=\"events-chart-title\">Events over time</h2></summary>\\s*<bar-chart .*"), "Closed at first: " + html);
     assertTrue(html.contains("aria-describedby=\"events-chart-note\" aria-details=\"events-table\" unit=\"events\"></bar-chart>"), html);
     assertTrue(html.contains("<table id=\"events-table\" class=\"basic-table events is-panel\""), html);
     assertTrue(html.contains("<td data-sort=\"1792710123456\">"), html);

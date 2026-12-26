@@ -65,6 +65,18 @@
     --chart-stack-3: var(--chart-slice-1);
     --chart-stack-4: var(--chart-slice-5);
     --chart-stack-5: color-mix(in srgb, var(--chart-slice-5) 50%, var(--surface));
+    summary {
+      width: fit-content;
+      cursor: pointer;
+    }
+    /* On the line of the marker */
+    h2 {
+      display: inline;
+      font-size: 1.25rem;
+    }
+    details[open] > summary {
+      margin-block-end: var(--space-3);
+    }
     p {
       margin: var(--space-3) 0 0;
       font-size: 0.875rem;

@@ -303,6 +303,7 @@ A `<bar-chart unit="events">` between the controls and the table (`#events-chart
 - **Source:** `bzadmin-logs.js` draws it from the rows of the table (`event-slots.js`), so it adds no read and `GetRecentEvents` does not change. The section is rendered `hidden` and stays so without script or without events.
 - **Time:** at most 60 slots, of a round length from a second to whole days, from the oldest event kept to when the events were read, by the clock and in the zone of the server (`data-now`, `data-offset`), which the note names. A quiet time since the last event is therefore visible. When earlier events were replaced in the ring (`data-captured`), the note says that the chart starts at the oldest event kept, as there may have been more before.
 - **Levels:** errors at the bottom, then warnings, information, debug and trace, each always in the same colour and named in the legend and tooltips. The legend stops at the finest level shown.
+- **Collapsed:** the chart is in a `<details>`, closed when the page loads, so that the table stays near the controls. The heading is its summary. Refresh and the filters keep it open or closed; the choice is not remembered between page loads.
 - **Filters:** the bars count only the events that the filters show. The slots still cover every event, so the time axis does not move while typing.
 - **Description:** the note under the chart gives the length of a slot and the slot with the most events; `aria-details` refers to the table, which has every event.
 
