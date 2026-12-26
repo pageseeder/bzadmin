@@ -352,6 +352,7 @@ final class AdminOperationsTest {
     assertEquals(log, xpath(trends, "//request-trends/@log"));
     assertEquals("14", xpath(trends, "count(//request-trends/day)"), "The last 14 days");
     assertEquals(id, xpath(trends, "//request-trends/day[@date = '2026-12-10']/@id"));
+    assertEquals(String.valueOf(lines.length()), xpath(trends, "//request-trends/day[@date = '2026-12-10']/@size"));
     assertEquals("true", xpath(trends, "//request-trends/day[@date = '2026-12-10']/@selected"));
     assertEquals("1", xpath(trends, "count(//request-trends/request-trend)"), "Not a day outside the period");
     assertEquals(id, xpath(trends, "//request-trends/request-trend/@id"));

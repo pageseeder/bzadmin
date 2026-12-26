@@ -47,14 +47,15 @@ import org.jspecify.annotations.Nullable;
  * <pre>{@code
  * <request-trends log="logs/*.request.log" start="2026-12-10" end="2026-12-23">
  *   <series key="logs/*.request.log" selected="true"/>
- *   <day date="2026-12-10" id="0123456789abcdef" name="2026_12_10.request.log"/>
+ *   <day date="2026-12-10" id="0123456789abcdef" name="2026_12_10.request.log" size="1234"/>
  *   <day date="2026-12-11"/>
- *   <day date="2026-12-23" id="..." name="2026_12_23.request.log" selected="true"/>
+ *   <day date="2026-12-23" id="..." name="2026_12_23.request.log" size="1234" selected="true"/>
  *   <request-trend id="..." name="2026_12_23.request.log" ...>...</request-trend>
  * </request-trends>
  * }</pre>
  *
- * <p>A day without a file has no {@code id}. The summaries are those of the days selected, in order
+ * <p>A day without a file has no {@code id}. {@code compressed="true"} marks a gzip archive, whose
+ * {@code size} is its size on disk. The summaries are those of the days selected, in order
  * of date. Without a daily request log, {@code <request-trends/>} has no series. When too many log
  * files are being read, {@code <no-log reason="busy"/>} follows the days, with a 503.
  *
@@ -122,6 +123,8 @@ public final class GetRequestTrends implements Generator {
       if (file != null) {
         out.field("id", file.id());
         out.field("name", file.name());
+        out.field("size", file.size());
+        if (file.compressed()) out.field("compressed", true);
         if (selected.contains(date)) out.field("selected", true);
       }
       out.endObject();

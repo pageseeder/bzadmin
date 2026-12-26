@@ -1146,8 +1146,10 @@ final class LogsXsltTest {
     assertTrue(html.contains("<form id=\"trend-form\" class=\"trend-form\" action=\"/ctx/bzadmin/logs/trends.html\">"), html);
     assertTrue(html.contains("<span class=\"trend-log\">Request log <code>logs/*.request.log</code></span><input type=\"hidden\" name=\"log\" value=\"logs/*.request.log\">"), html);
     assertFalse(html.contains("name=\"period\""), "No choice of period: " + html);
-    assertTrue(html.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-09\" checked><span class=\"trend-day-week\">Wed</span> <span class=\"trend-day-date\">9 Dec</span></label>"), "The day shown is checked: " + html);
-    assertTrue(html.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-08\"><span class=\"trend-day-week\">Tue</span>"), html);
+    assertTrue(html.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-09\" aria-describedby=\"trend-size-2026-12-09\" checked><span class=\"trend-day-week\">Wed</span> <span class=\"trend-day-date\">9 Dec</span></label><span class=\"trend-day-size\" id=\"trend-size-2026-12-09\">92.3 MB</span>"), "The day shown is checked: " + html);
+    assertTrue(html.contains("<label class=\"trend-day\"><input type=\"checkbox\" name=\"day\" value=\"2026-12-08\" aria-describedby=\"trend-size-2026-12-08\"><span class=\"trend-day-week\">Tue</span>"), html);
+    assertTrue(html.contains("id=\"trend-size-2026-12-08\" title=\"Compressed archive: its size on disk\">4.1 KB gz</span>"), "An archive: " + html);
+    assertFalse(html.contains("trend-size-2026-12-07"), "No size without a file: " + html);
     assertTrue(html.contains("<input type=\"checkbox\" name=\"day\" value=\"2026-12-07\" disabled><span class=\"trend-day-week\">Mon</span> <span class=\"trend-day-date\">7 Dec</span><span class=\"visually-hidden\"> (no file)</span>"), "A day without a file: " + html);
     assertTrue(html.contains("<span class=\"tag\">Beta</span></h2>"), html);
     assertTrue(html.contains("<dt>Requests</dt><dd class=\"key-metric-value\">5</dd><dd class=\"key-metric-detail\">20.0% from robots and tools</dd>"), html);
@@ -1377,7 +1379,7 @@ final class LogsXsltTest {
     for (int d = 3; d <= 9; d++) {
       String date = "2026-12-0" + d;
       xml.append("<day date='").append(date).append('\'');
-      if (d >= 8) xml.append(" id='0123456789abcde").append(d).append("' name='2026_12_0").append(d).append(".request.log'");
+      if (d >= 8) xml.append(" id='0123456789abcde").append(d).append("' name='2026_12_0").append(d).append(d == 8 ? ".request.log.gz' size='4096' compressed='true'" : ".request.log' size='92274000'");
       if (java.util.Arrays.asList(selected).contains(date)) xml.append(" selected='true'");
       xml.append("/>");
     }

@@ -1871,7 +1871,8 @@
 
 <!--
   The form of the Trends view: the request log, when there are several, and a button for each of
-  the last 14 days, a checkbox, those without a file disabled. The script shows the days at once when one is
+  the last 14 days, a checkbox, those without a file disabled, with the size
+  of its file below, on disk for an archive ('gz'). The script shows the days at once when one is
   checked; without it, the button "Show" does.
 -->
 <xsl:template match="request-trends" mode="bzadmin-trend-form">
@@ -1900,16 +1901,22 @@
     <fieldset class="trend-days">
       <legend class="visually-hidden">Days to show</legend>
       <xsl:for-each select="day">
-        <label class="trend-day">
-          <input type="checkbox" name="day" value="{@date}">
-            <xsl:if test="@selected"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
-            <xsl:if test="not(@id)"><xsl:attribute name="disabled">disabled</xsl:attribute></xsl:if>
-          </input>
-          <span class="trend-day-week"><xsl:value-of select="format-date(xs:date(@date), '[FNn,3-3]')"/></span>
-          <xsl:text> </xsl:text>
-          <span class="trend-day-date"><xsl:value-of select="format-date(xs:date(@date), '[D] [MNn,3-3]')"/></span>
-          <xsl:if test="not(@id)"><span class="visually-hidden"> (no file)</span></xsl:if>
-        </label>
+        <div class="trend-day-item">
+          <label class="trend-day">
+            <input type="checkbox" name="day" value="{@date}">
+              <xsl:if test="@size"><xsl:attribute name="aria-describedby" select="concat('trend-size-', @date)"/></xsl:if>
+              <xsl:if test="@selected"><xsl:attribute name="checked">checked</xsl:attribute></xsl:if>
+              <xsl:if test="not(@id)"><xsl:attribute name="disabled">disabled</xsl:attribute></xsl:if>
+            </input>
+            <span class="trend-day-week"><xsl:value-of select="format-date(xs:date(@date), '[FNn,3-3]')"/></span>
+            <xsl:text> </xsl:text>
+            <span class="trend-day-date"><xsl:value-of select="format-date(xs:date(@date), '[D] [MNn,3-3]')"/></span>
+            <xsl:if test="not(@id)"><span class="visually-hidden"> (no file)</span></xsl:if>
+          </label>
+          <xsl:if test="@size">
+            <span class="trend-day-size" id="trend-size-{@date}"><xsl:if test="@compressed = 'true'"><xsl:attribute name="title">Compressed archive: its size on disk</xsl:attribute></xsl:if><xsl:value-of select="f:size(@size)"/><xsl:if test="@compressed = 'true'"> gz</xsl:if></span>
+          </xsl:if>
+        </div>
       </xsl:for-each>
     </fieldset>
     <p class="trend-form-actions"><button type="submit" id="trend-submit" class="button">Show<span class="visually-hidden"> the days selected</span></button></p>
