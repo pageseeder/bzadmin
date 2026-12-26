@@ -287,16 +287,16 @@ final class DiagnosticsXsltTest {
     assertTrue(html.contains("<th class=\"status-share\">Status <button type=\"button\" class=\"info-button link-button\" popovertarget=\"statistics-info-status\""), html);
     assertTrue(html.contains("<span class=\"status-key status-5xx\"></span>5xx Server error</span>"), html);
     // A row with server errors other than 500 is highlighted; the classes are in order, those without any call left out
-    assertTrue(html.contains("<td class=\"status-share mark\" data-sort=\"3333340111112\">"
+    assertTrue(html.contains("<td class=\"status-share mark\" data-sort=\"3333340111112\"><button type=\"button\" class=\"status-button\" popovertarget=\"statistics-statuses\" data-label=\"org.example.Api\" data-statuses=\"200 OK=3,201 Created=1,302 Found=1,403 Forbidden=1,501 Not Implemented=1,504 Gateway Timeout=2\"><span class=\"status-error-rate\">44.4% errors</span>"
         + "<span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 4, 3xx: 1, 4xx: 1, 5xx: 3\" title=\"2xx: 4, 3xx: 1, 4xx: 1, 5xx: 3\">"
         + "<svg viewBox=\"0 0 99.9 1\" preserveAspectRatio=\"none\" aria-hidden=\"true\">"
         + "<rect class=\"status-2xx\" x=\"0.0\" width=\"44.4\" height=\"1\"></rect><rect class=\"status-3xx\" x=\"44.4\" width=\"11.1\" height=\"1\"></rect>"
         + "<rect class=\"status-4xx\" x=\"55.5\" width=\"11.1\" height=\"1\"></rect><rect class=\"status-5xx\" x=\"66.6\" width=\"33.3\" height=\"1\"></rect>"
-        + "</svg></span></td><td class=\"calls\">9</td>"), html);
-    assertTrue(html.contains("<td class=\"status-share\" data-sort=\"250000\"><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 3, 4xx: 1\""), html);
+        + "</svg></span><span class=\"visually-hidden\">Status codes of org.example.Api</span></button></td><td class=\"calls\">9</td>"), html);
+    assertTrue(html.contains("<td class=\"status-share\" data-sort=\"250000\"><button type=\"button\" class=\"status-button\" popovertarget=\"statistics-statuses\" data-label=\"org.example.Page\" data-statuses=\"200 OK=3,403 Forbidden=1\"><span class=\"status-error-rate\">25.0% errors</span><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 3, 4xx: 1\""), html);
     assertEquals(1, html.split("<tr class=\"warn\">", -1).length - 1, html);
     // The totals of each class and all the calls
-    assertTrue(html.contains("<td class=\"status-share\"><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 7, 3xx: 1, 4xx: 2, 5xx: 3\""), html);
+    assertTrue(html.contains("<td class=\"status-share\"><button type=\"button\" class=\"status-button\" popovertarget=\"statistics-statuses\" data-label=\"all generators\" data-statuses=\"200 OK=6,201 Created=1,302 Found=1,403 Forbidden=2,501 Not Implemented=1,504 Gateway Timeout=2\"><span class=\"status-error-rate\">38.5% errors</span><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 7, 3xx: 1, 4xx: 2, 5xx: 3\""), html);
     assertTrue(html.contains("<td class=\"calls\">13</td>"), html);
     assertTrue(html.contains("data-href=\"/ctx/bzadmin/application/statistics.html\" id=\"refresh-statistics\""), html);
   }
@@ -396,14 +396,44 @@ final class DiagnosticsXsltTest {
   }
 
   @Test
+  void showsADonutOfEachClassOfStatus() throws Exception {
+    String html = statistics(STATUSES, "status-codes");
+    // All the classes, then the codes of each class, the most common first
+    assertTrue(html.contains("<donut-chart values=\"7,1,2,3\" labels=\"2xx Success,3xx Redirection,4xx Client error,5xx Server error\" center=\"13\" center-label=\"calls\""), html);
+    assertTrue(html.contains("<li class=\"status-donut status-shades status-class-2xx\"><donut-chart values=\"6,1\" labels=\"200 OK,201 Created\" center=\"7\""), html);
+    assertTrue(html.contains("<donut-chart values=\"2,1\" labels=\"504 Gateway Timeout,501 Not Implemented\" center=\"3\""), html);
+    assertTrue(html.contains("<h4>5xx Server error</h4><p><span class=\"visually-hidden\">3 calls, </span>23.1% of calls</p>"), html);
+    assertTrue(html.contains("<span class=\"status-key shade-1\"></span><span class=\"status-donut-code\">504 Gateway Timeout</span> <span class=\"status-donut-count\">2</span>"), html);
+    // Only the rows of the selected package; the classes without any call are empty rings
+    String filtered = statistics(PACKAGES, "status-codes", "org.example.none");
+    assertEquals(5, filtered.split("is-empty\"><donut-chart values=\"", -1).length - 1, filtered);
+    assertTrue(filtered.contains("center=\"0\" center-label=\"calls\" empty-ring=\"\""), filtered);
+    // In the status codes view only, which has no popover
+    assertFalse(html.contains("id=\"statistics-statuses\""), html);
+    String performance = statistics(STATUSES, "performance");
+    assertFalse(performance.contains("statistics-status-overview"), performance);
+    assertEquals(1, performance.split("id=\"statistics-statuses\"", -1).length - 1, performance);
+  }
+
+  @Test
+  void groupsTheLeastCommonCodesOfAClass() throws Exception {
+    String html = statistics("<statistics><statistic generator='org.example.Many' count='100000'>"
+        + "<status ok='99972' bad_request='7' unauthorized='6' forbidden='5' not_found='4' conflict='3' gone='2' locked='1'/></statistic></statistics>", "status-codes");
+    assertTrue(html.contains("<donut-chart values=\"7,6,5,4,3,3\" labels=\"400 Bad Request,401 Unauthorized,403 Forbidden,404 Not Found,409 Conflict,Other codes\" center=\"28\""), html);
+    // Few errors are not rounded away, nor the share of the others to all
+    assertTrue(html.contains("</span>0.03% of calls</p>"), html);
+    assertTrue(html.contains("</span>&gt;99.9% of calls</p>"), html);
+  }
+
+  @Test
   void keepsRareErrorsVisibleInTheStatusBar() throws Exception {
     String html = statistics("<statistics><statistic generator='org.example.Busy' count='1000000'>"
         + "<status ok='999999' bad_gateway='1'/></statistic>"
         + "<statistic generator='org.example.Never' count='0'><status/></statistic></statistics>", "performance");
-    // At least 3% wide, and before the client errors when sorted
-    assertTrue(html.contains("data-sort=\"10000000\"><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 999,999, 5xx: 1\""), html);
-    assertTrue(html.contains("<svg viewBox=\"0 0 103.0 1\""), html);
-    assertTrue(html.contains("<rect class=\"status-5xx\" x=\"100.0\" width=\"3.0\" height=\"1\"></rect>"), html);
+    // At least 6% wide, and before the client errors when sorted
+    assertTrue(html.contains("data-sort=\"10000000\"><button type=\"button\" class=\"status-button\" popovertarget=\"statistics-statuses\" data-label=\"org.example.Busy\" data-statuses=\"200 OK=999999,502 Bad Gateway=1\"><span class=\"status-error-rate\">&lt;0.01% errors</span><span class=\"status-bar\" role=\"img\" aria-label=\"2xx: 999,999, 5xx: 1\""), html);
+    assertTrue(html.contains("<svg viewBox=\"0 0 106.0 1\""), html);
+    assertTrue(html.contains("<rect class=\"status-5xx\" x=\"100.0\" width=\"6.0\" height=\"1\"></rect>"), html);
     // No bar without any status
     assertTrue(html.contains("<td class=\"status-share\" data-sort=\"\"></td>"), html);
   }

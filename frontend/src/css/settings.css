@@ -144,6 +144,7 @@
   --chart-slice-2: #0198dc;
   --chart-slice-3: #f0f9ff;
   /* The classes of HTTP statuses, in the log views and the generator statistics */
+  --chart-empty: var(--meter-track); /* the ring of a donut without any value */
   --chart-status-2xx: #066aa2;
   --chart-status-3xx: #00b894;
   --chart-status-4xx: #f2a600;

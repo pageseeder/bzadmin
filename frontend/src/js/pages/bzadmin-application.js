@@ -1,6 +1,49 @@
 import { clearFlash, copy, flash, on } from '../lib/dom.js';
 import { fetchDocument, post } from '../lib/http.js';
+import { formatCount } from '../lib/format.js';
+import { classCounts, formatShare, parseStatuses, STATUS_CLASSES } from '../lib/statuses.js';
 import { switchViews } from '../lib/views.js';
+
+/** An element with a class, unless empty, and its content. */
+const create = (name, className, ...content) => {
+  const node = document.createElement(name);
+  if (className) node.className = className;
+  node.append(...content);
+  return node;
+};
+
+/** The status codes of a generator: a donut of their classes beside a table of the codes, its key. */
+const statusCodes = (label, statuses) => {
+  const total = statuses.reduce((sum, status) => sum + status.count, 0);
+  const donut = document.createElement('donut-chart');
+  donut.setAttribute('values', classCounts(statuses).join(','));
+  donut.setAttribute('labels', STATUS_CLASSES.join(','));
+  donut.setAttribute('center', formatCount(total));
+  donut.setAttribute('center-label', total === 1 ? 'call' : 'calls');
+  donut.setAttribute('aria-hidden', 'true');
+  const header = create(
+    'tr',
+    '',
+    create('th', '', 'Status'),
+    create('th', 'number', 'Calls'),
+    create('th', 'number', 'Share')
+  );
+  const rows = statuses.map((status) =>
+    create(
+      'tr',
+      '',
+      create('td', '', create('span', `status-key status-${status.class}`), `${status.code} ${status.reason}`),
+      create('td', 'number', formatCount(status.count)),
+      create('td', 'number', formatShare(status.count, total))
+    )
+  );
+  const table = create('table', 'basic-table', create('thead', '', header), create('tbody', '', ...rows));
+  table.setAttribute('aria-label', 'Status codes');
+  return [
+    create('p', 'status-popover-title', `Status codes of ${label}`),
+    create('div', 'status-popover-body', donut, table)
+  ];
+};
 
 const page = document.querySelector('.page-bzadmin-application');
 if (page) {
@@ -24,8 +67,8 @@ if (page) {
         // The totals are in the footer, which is not sorted
         if (fetched.tFoot && table.tFoot) table.tFoot.replaceWith(document.adoptNode(fetched.tFoot));
       }
-      // The key metrics, and when the statistics started (changed by a reset)
-      for (const id of ['#statistics-metrics', '#statistics-since']) {
+      // The key metrics, when the statistics started (changed by a reset), and the donuts of the status codes
+      for (const id of ['#statistics-metrics', '#statistics-since', '#statistics-status-overview']) {
         const fetchedPart = doc.querySelector(id);
         if (fetchedPart) page.querySelector(id)?.replaceWith(document.adoptNode(fetchedPart));
       }
@@ -56,6 +99,20 @@ if (page) {
   // Refresh statistics table
   on(page, 'click', '#refresh-statistics', (event, button) => {
     reloadStatistics(button.dataset.href, button);
+  });
+
+  // The status codes of a generator: every status bar opens the same popover, filled before it opens
+  let opener = null;
+  on(page, 'click', '.status-button', (event, button) => {
+    const popover = page.querySelector('#statistics-statuses');
+    if (!popover?.showPopover) return;
+    // The button of the open popover closes it; another one closes it first, so that it opens it again
+    if (popover.matches(':popover-open')) {
+      if (button === opener) return;
+      popover.hidePopover();
+    }
+    opener = button;
+    popover.replaceChildren(...statusCodes(button.dataset.label, parseStatuses(button.dataset.statuses)));
   });
 
   // The package filter applies as soon as a package is selected: its button is for pages without script

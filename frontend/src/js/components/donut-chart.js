@@ -11,6 +11,9 @@
  * The hole has a radius of 0.6 of the chart's, or `hole` (from `0`, a pie without a hole, to `0.85`).
  * `center` (such as a total, `1,234`) and `center-label` (`requests`) are written in the hole, for
  * the eyes only: the element's label, or the page, gives the same.
+ *
+ * Without any value above zero, nothing is drawn but the text in the hole, unless `empty-ring` is set:
+ * a grey ring (`--chart-empty`) then stands for the chart.
  */
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -58,7 +61,7 @@ function element(name, attributes = {}) {
 }
 
 class DonutChart extends HTMLElement {
-  static observedAttributes = ['values', 'labels', 'hole', 'center', 'center-label'];
+  static observedAttributes = ['values', 'labels', 'hole', 'center', 'center-label', 'empty-ring'];
 
   #id = (nextChartId += 1);
 
@@ -102,6 +105,9 @@ class DonutChart extends HTMLElement {
       slice.append(title);
       svg.append(slice);
     });
+    if (total === 0 && this.hasAttribute('empty-ring')) {
+      svg.append(element('path', { class: 'donut-chart-empty', d: wholePath(inner), 'fill-rule': 'evenodd' }));
+    }
     if (total > 0) {
       // The light from above, over every slice: one gradient for the whole disc or ring
       const id = `donut-chart-${this.#id}-sheen`;

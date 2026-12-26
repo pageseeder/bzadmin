@@ -31,6 +31,166 @@
     color: var(--text-muted);
   }
 
+  /* The key of a class of statuses, or of a code in a shade of its class */
+  .status-legend {
+    display: block;
+  }
+  .status-key {
+    display: inline-block;
+    flex: none;
+    width: 0.75em;
+    height: 0.75em;
+    margin-inline-end: 0.5em;
+    border-radius: 2px;
+    forced-color-adjust: none;
+    &.shade-1 {
+      background: var(--status-shade-1);
+    }
+    &.shade-2 {
+      background: var(--status-shade-2);
+    }
+    &.shade-3 {
+      background: var(--status-shade-3);
+    }
+    &.shade-4 {
+      background: var(--status-shade-4);
+    }
+    &.shade-5 {
+      background: var(--status-shade-5);
+    }
+    &.shade-6 {
+      background: var(--status-shade-6);
+    }
+  }
+  .status-2xx {
+    fill: var(--chart-status-2xx);
+    background: var(--chart-status-2xx);
+  }
+  .status-3xx {
+    fill: var(--chart-status-3xx);
+    background: var(--chart-status-3xx);
+  }
+  .status-4xx {
+    fill: var(--chart-status-4xx);
+    background: var(--chart-status-4xx);
+  }
+  .status-5xx {
+    fill: var(--chart-status-5xx);
+    background: var(--chart-status-5xx);
+  }
+
+  /* The calls by status: a donut of the classes, then one of the codes of each class */
+  .status-donuts,
+  .status-popover {
+    --chart-border: var(--surface);
+    --chart-slice-1: var(--chart-status-2xx);
+    --chart-slice-2: var(--chart-status-3xx);
+    --chart-slice-3: var(--chart-status-4xx);
+    --chart-slice-4: var(--chart-status-5xx);
+    donut-chart {
+      flex: none;
+      width: 6.5rem;
+      height: 6.5rem;
+      forced-color-adjust: none;
+    }
+  }
+  .status-donuts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .status-donut {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    &.status-class-2xx {
+      --status-base: var(--chart-status-2xx);
+    }
+    &.status-class-3xx {
+      --status-base: var(--chart-status-3xx);
+    }
+    &.status-class-4xx {
+      --status-base: var(--chart-status-4xx);
+    }
+    &.status-class-5xx {
+      --status-base: var(--chart-status-5xx);
+    }
+    &.is-empty {
+      color: var(--text-quiet);
+      .donut-chart-center {
+        fill: var(--text-quiet);
+      }
+    }
+    h4,
+    p {
+      margin: 0;
+      font-size: 0.875rem;
+      text-align: center;
+    }
+    p {
+      color: var(--text-muted);
+    }
+  }
+  .status-donut-details {
+    width: 100%;
+  }
+  .status-donut-key {
+    max-width: 11rem;
+    margin: var(--space-2) auto 0;
+    padding: 0;
+    font-size: 0.8125rem;
+    list-style: none;
+    li {
+      display: flex;
+      align-items: baseline;
+      margin: 0;
+    }
+  }
+  .status-donut-code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .status-donut-count {
+    margin-inline-start: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The status codes of a generator, opened by its status bar */
+  .status-popover {
+    /* Towards the left: the bars are near the right edge, which would leave no room beside the donut */
+    @supports (position-area: bottom) {
+      position-area: bottom span-left;
+    }
+    &:focus {
+      outline: none;
+    }
+    .status-popover-title {
+      margin: 0 0 var(--space-3);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .status-popover-body {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-4);
+    }
+    table {
+      width: auto;
+      margin: 0;
+    }
+    .number {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
   .statistics-table {
     font-size: 90%;
 
@@ -77,6 +237,36 @@
     .status-share {
       text-align: left;
     }
+    /* The bar and its error rate open the popover of the status codes */
+    .status-button {
+      display: block;
+      position: relative;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-xs);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+      &:hover .status-error-rate {
+        text-decoration: underline;
+      }
+      &:hover .status-bar {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      &.popover-anchor {
+        anchor-name: --info-button;
+      }
+    }
+    /* Over the bar rather than beside it: the room is for the names of the generators */
+    .status-error-rate {
+      display: block;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .status-bar {
       display: block;
       position: relative;
@@ -97,34 +287,6 @@
         background: linear-gradient(var(--chart-sheen-top), rgb(255 255 255 / 0%) 55%, var(--chart-sheen-bottom));
       }
     }
-    .status-legend {
-      display: block;
-    }
-    .status-key {
-      display: inline-block;
-      width: 0.75em;
-      height: 0.75em;
-      margin-inline-end: 0.5em;
-      border-radius: 2px;
-      forced-color-adjust: none;
-    }
-    .status-2xx {
-      fill: var(--chart-status-2xx);
-      background: var(--chart-status-2xx);
-    }
-    .status-3xx {
-      fill: var(--chart-status-3xx);
-      background: var(--chart-status-3xx);
-    }
-    .status-4xx {
-      fill: var(--chart-status-4xx);
-      background: var(--chart-status-4xx);
-    }
-    .status-5xx {
-      fill: var(--chart-status-5xx);
-      background: var(--chart-status-5xx);
-    }
-
     /* The sums: the total of each class of status codes and the calls, the calls in bold */
     tbody :is(td.total, td.calls) {
       background-color: var(--table-sum);

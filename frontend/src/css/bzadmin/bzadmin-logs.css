@@ -595,17 +595,11 @@
       height: 7rem;
     }
     /*
-      The codes of one class, the most common first, in shades of the colour of the class, faded
-      into the surface so that they work in light and dark mode; the table gives each code its key
+      The codes of one class, in shades of its colour (see `.status-shades` in components.css); the
+      table gives each code its key
     */
     .is-single-class {
       --status-base: var(--chart-slice-5);
-      --status-shade-1: var(--status-base);
-      --status-shade-2: color-mix(in oklab, var(--status-base) 80%, var(--surface));
-      --status-shade-3: color-mix(in oklab, var(--status-base) 63%, var(--surface));
-      --status-shade-4: color-mix(in oklab, var(--status-base) 48%, var(--surface));
-      --status-shade-5: color-mix(in oklab, var(--status-base) 35%, var(--surface));
-      --status-shade-6: color-mix(in oklab, var(--status-base) 22%, var(--surface));
       &.class-slot-1 {
         --status-base: var(--chart-slice-1);
       }
@@ -617,14 +611,6 @@
       }
       &.class-slot-4 {
         --status-base: var(--chart-slice-4);
-      }
-      donut-chart {
-        --chart-slice-1: var(--status-shade-1);
-        --chart-slice-2: var(--status-shade-2);
-        --chart-slice-3: var(--status-shade-3);
-        --chart-slice-4: var(--status-shade-4);
-        --chart-slice-5: var(--status-shade-5);
-        --chart-slice-6: var(--status-shade-6);
       }
     }
     .request-key {
