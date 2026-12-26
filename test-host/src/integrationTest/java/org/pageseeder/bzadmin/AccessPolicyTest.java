@@ -193,7 +193,8 @@ final class AccessPolicyTest {
    * <p>For a POST, the container's error page (Berlioz's {@code ErrorHandlerServlet}, whose error
    * service only allows GET and HEAD) replaces the container's response without its challenge.
    *
-   * <p>On Tomcat, that error page also receives the parameters posted, which Berlioz 0.14.8 and earlier
+   * <p>On Tomcat, and on Jetty 12 where the test host loads the request body first ({@code JettyContainer12}),
+   * that error page also receives the parameters posted, which Berlioz 0.14.8 and earlier
    * list in the header of its XML output, so the client gets back the values it sent (known limitation
    * of 0.14.2, fixed in Berlioz 0.14.9): the only secret allowed in the body is the one the test posts,
    * {@value #POSTED_SECRET}. Remove the exception when the overlay requires Berlioz 0.14.9.
@@ -203,7 +204,8 @@ final class AccessPolicyTest {
     assertTrue(response.headers().firstValue("ETag").isEmpty(), "No ETag: " + label);
     assertFalse(response.body().contains("page-bzadmin"), label);
     String body = response.body();
-    if (!byFilter && Container.tomcat() && "POST".equals(response.request().method())) {
+    boolean bodyRead = Container.tomcat() || "jetty12".equals(Container.NAME);
+    if (!byFilter && bodyRead && "POST".equals(response.request().method())) {
       body = body.replace(POSTED_SECRET, "");
     }
     assertFalse(body.contains("fixture-secret"), label);
