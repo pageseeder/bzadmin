@@ -2,9 +2,9 @@
 
 Version `0.14.0` is the first public release. Earlier versions were internal or development candidates.
 
-## Upcoming 0.14.3
+## 0.14.3
 
-See the [draft release notes](0.14.3.md). Not released yet; still requires Berlioz 0.14.7: logging checks and more
+See the [release notes](0.14.3.md). Released 26 December 2026, requiring Berlioz 0.14.7: logging checks and more
 tests from outside in the Security view, a Trends view of daily request logs (beta), request log analysis of up to
 1 GiB (`berlioz.admin.logs.analysis-limit`), a chart and a warnings-and-errors filter for recent events, the share of
 time and status charts of generators, a live hit ratio for caches, how full each volume is, keyboard, screen reader

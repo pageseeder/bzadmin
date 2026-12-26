@@ -4,14 +4,14 @@ Berlioz Admin runs inside an existing Berlioz application. Start with Java 11, B
 
 ## Add the overlay
 
-The overlay is published on Maven Central as `org.pageseeder.berlioz:pso-bzadmin`; the latest release is 0.14.2.
+The overlay is published on Maven Central as `org.pageseeder.berlioz:pso-bzadmin`; the latest release is 0.14.3.
 
 Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
 dependencies {
-  implementation("org.pageseeder.berlioz:pso-bzadmin:0.14.2")
+  implementation("org.pageseeder.berlioz:pso-bzadmin:0.14.3")
   implementation("org.pageseeder.berlioz:pso-berlioz-kickstart:0.14.7")
   runtimeOnly("net.sf.saxon:Saxon-HE:12.10")
   runtimeOnly("org.glassfish:javax.json:1.1.4")
@@ -25,7 +25,7 @@ Maven (Central is the default repository):
   <dependency>
     <groupId>org.pageseeder.berlioz</groupId>
     <artifactId>pso-bzadmin</artifactId>
-    <version>0.14.2</version>
+    <version>0.14.3</version>
   </dependency>
   <dependency>
     <groupId>org.pageseeder.berlioz</groupId>
